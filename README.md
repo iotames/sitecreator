@@ -4,6 +4,12 @@
 
 SiteCreator is not a website-only generator and is not a universal low-code editor. It provides a reusable engineering system for discovering, modeling, building, operating, and improving digital experiences. A website is one delivery form; product catalogs, customer portals, knowledge systems, campaign experiences, workflow applications, data experiences, and multi-channel services are other forms.
 
+## Current integration state
+
+The default branch is the handover and integration baseline. The first platform implementation is being reviewed in [PR #1](https://github.com/iotames/sitecreator/pull/1) from `architecture/bootstrap`. Until that PR is merged, the Go application source and Agent-runtime implementation described below are present in the feature branch, not in `main`.
+
+Always resume from [current status](docs/STATUS.md), [branch ledger](docs/BRANCHES.md), [work log](docs/WORK_LOG.md), and [execution TODO](docs/plan/TODO.md). Chat history is not project state.
+
 ## Product model
 
 - **Platform core:** project/workspace management, Agent execution, evidence and discovery, experience blueprints, content and assets, runtime delivery, integrations, quality gates, release and operations.
@@ -25,7 +31,7 @@ The visual editor changes structured page, section, content, and theme data. It 
 
 ## Quick start
 
-Clone recursively so EasyAdmin and its nested libraries are present:
+The application command below is available from the implementation branch now and from `main` after PR #1 is integrated. Clone recursively so EasyAdmin and its nested libraries are present:
 
 ~~~bash
 git clone --recurse-submodules https://github.com/iotames/sitecreator.git
@@ -41,7 +47,7 @@ Initial read-only endpoints:
 - GET /api/sitecreator/agent/executors
 - GET /api/sitecreator/experience/kinds
 
-The current branch establishes the project foundation and technology-neutral experience model. It does not yet claim to implement the full Agent runtime, source scanner, CMS, visual editor, website runtime, or release system.
+The current implementation is a platform foundation. It does not yet claim to implement the complete autonomous Agent lifecycle, safe website scanner, CMS, visual editor, production website runtime, or release system.
 
 ## Verification
 
@@ -56,6 +62,9 @@ No frontend toolchain is required. Reusable Go services under lib/ are nested Go
 
 ## Engineering documentation
 
+- [Current status](docs/STATUS.md)
+- [Branch and PR ledger](docs/BRANCHES.md)
+- [Work log](docs/WORK_LOG.md)
 - [Product and architecture](docs/ARCHITECTURE.md)
 - [Experience capability model](docs/EXPERIENCE_CAPABILITY_MODEL.md)
 - [Data model](docs/DATA_MODEL.md)
@@ -67,4 +76,5 @@ No frontend toolchain is required. Reusable Go services under lib/ are nested Go
 - [CI/CD engineering contract](docs/CI_CD.md)
 - [Jianye reference audit](docs/case-studies/jianye-textiles/REFERENCE_AUDIT.md)
 - [Engineering rules for Agents](AGENTS.md)
-- [Phase plans and execution status](docs/plan/README.md)
+- [Plan-directory constitution](docs/plan/README.md)
+- [SiteCreator phase plan index](docs/plan/SITECREATOR_PLAN_INDEX.md)
