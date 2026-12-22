@@ -52,11 +52,11 @@ type Tool interface {
 // ExecutorSpec declares provider-neutral identity and the operational capabilities
 // of an executor adapter. Provider-specific configuration stays inside the adapter.
 type ExecutorSpec struct {
-	Key              string   `json:"key"`
-	Version          string   `json:"version"`
-	Description      string   `json:"description"`
-	Capabilities     []string `json:"capabilities"`
-	MaxConcurrentRuns int     `json:"max_concurrent_runs"`
+	Key               string   `json:"key"`
+	Version           string   `json:"version"`
+	Description       string   `json:"description"`
+	Capabilities      []string `json:"capabilities"`
+	MaxConcurrentRuns int      `json:"max_concurrent_runs"`
 }
 
 // ExecutionRequest is a provider-neutral unit of work for one executor.
