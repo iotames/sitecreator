@@ -89,13 +89,16 @@ Page composition and reusable content are separate. A Page references ordered Se
 
 | Entity | Main fields | Relationships |
 |---|---|---|
-| AgentProfile | id, agent_key, role, executor_key, policy_ref, status | Reusable role/executor configuration |
-| AgentSession | id, project_id, profile_id, executor_key, status, context_version, summary | Platform-owned conversation/execution session |
-| AgentEvent | id, session_id, sequence_no, event_type, schema_version, payload_json, created_at | Append-only normalized events |
-| AgentHandoff | id, session_id, from_executor, to_executor, context_ref, reason, status | Explicit executor transition |
+| AgentProfile | id, project_id, profile_key, role, executor_key, policy_ref, status, config_json, config_version | Project-scoped role and executor configuration |
+| AgentSession | id, project_id, profile_id, executor_key, status, context_version, summary, last_sequence | Platform-owned execution identity; provider session IDs are not primary keys |
+| AgentEvent | event_id, project_id, session_id, sequence_no, event_type, schema_version, actor_kind, actor_id, correlation_id, causation_id, payload_json, occurred_at, created_at | Append-only normalized event stream; sequence assigned by repository transaction |
+| AgentCheckpoint | id, project_id, session_id, sequence_no, schema_version, summary, state_json, created_at | Rebuildable state projection pinned to an exact committed event sequence |
+| AgentHandoff | id, project_id, session_id, from_executor, to_executor, reason, actor_kind, actor_id, status, context_json, created_at, completed_at | Explicit, durable executor transition with work summary and evidence |
 | ToolExecution | id, project_id, session_id, task_id, tool_key, version, input_hash, idempotency_key, status | Durable tool invocation audit |
 | PolicyDecision | id, actor, project_id, resource, action, decision, policy_version, reason | Authorization decision log |
 | TaskLink | id, project_id, aggregate_type, aggregate_id, easyadmin_task_id, task_kind, state | Connects business operation to EasyAdmin task lifecycle |
+
+Agent persistence starts with an EasyAdmin-managed SQLite database. `lib/agent` contains domain records and repository ports only; `internal/agentstore` is the SQL adapter. Session creation/start event, state transitions/lifecycle events and handoff state/event changes are transactional. Events are immutable and unique by `(session_id, sequence_no)`. Checkpoints cannot exceed the committed session sequence and must advance monotonically. The replay projection rejects event gaps, wrong scope and invalid lifecycle transitions.
 
 EasyAdmin remains the generic task engine. SiteCreator adds business task identity and links; it must not fork a second generic task scheduler.
 
