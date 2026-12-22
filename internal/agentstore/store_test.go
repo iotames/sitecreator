@@ -448,3 +448,28 @@ func TestToolExecutionOutcomeTransitionsAndPolicyAudit(t *testing.T) {
 		t.Fatalf("policy decision audit = %d/%d/%q", allowed, approvalRequired, reasonCode)
 	}
 }
+
+func TestToolExecutionApprovalCanResumeExactlyOnce(t *testing.T) {
+	_, store, _ := openTestStore(t)
+	createProfileAndSession(t, store, "provider.local")
+	record, reserved, err := store.ReserveToolExecution(context.Background(), toolExecutionRecord("tool-approval", "idem-key-approval", "input-hash"))
+	if err != nil || !reserved {
+		t.Fatalf("ReserveToolExecution = (%+v, %v, %v)", record, reserved, err)
+	}
+	if err := store.FinishToolExecution(context.Background(), record.ProjectID, record.ID,
+		agent.ToolExecutionApprovalRequired, "APPROVAL_REQUIRED", "awaiting approval", time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	resumed, err := store.ResumeToolExecution(context.Background(), record.ProjectID, record.ID)
+	if err != nil || !resumed {
+		t.Fatalf("first ResumeToolExecution = (%v, %v)", resumed, err)
+	}
+	resumed, err = store.ResumeToolExecution(context.Background(), record.ProjectID, record.ID)
+	if err != nil || resumed {
+		t.Fatalf("second ResumeToolExecution = (%v, %v), want false", resumed, err)
+	}
+	existing, reserved, err := store.ReserveToolExecution(context.Background(), toolExecutionRecord("tool-duplicate", "idem-key-approval", "input-hash"))
+	if err != nil || reserved || existing.Status != agent.ToolExecutionPending {
+		t.Fatalf("resumed reservation = (%+v, %v, %v)", existing, reserved, err)
+	}
+}
