@@ -13,11 +13,11 @@ Persist Agent profile/session identity, normalized append-only event history, ch
 - `lib/agent/handoff.go`
 - `lib/agent/repository.go`
 - `lib/agent/replay.go`
-- `apps/factory/agentstore/schema.go`
-- `apps/factory/agentstore/store.go`
-- `apps/factory/agentstore/event_sink.go`
-- `apps/factory/agentstore/store_test.go`
-- `apps/factory/agentstore/sqlite/sitecreator/*.sql`
+- `internal/agentstore/schema.go`
+- `internal/agentstore/store.go`
+- `internal/agentstore/event_sink.go`
+- `internal/agentstore/store_test.go`
+- `internal/agentstore/sqlite/sitecreator/*.sql`
 - `apps/factory/module.go`
 - `cmd/sitecreator/main.go`
 - `go.mod / go.sum`
