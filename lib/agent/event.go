@@ -7,6 +7,11 @@ import (
 	"time"
 )
 
+const (
+	MaxAgentEventPayloadBytes = 256 * 1024
+	MaxAgentCheckpointBytes   = 4 * 1024 * 1024
+)
+
 type EventActorKind string
 
 const (
@@ -57,6 +62,9 @@ func (e AgentEventDraft) Validate() error {
 	if strings.TrimSpace(e.ActorID) == "" {
 		return fmt.Errorf("agent: event actor id is required")
 	}
+	if len(e.Payload) > MaxAgentEventPayloadBytes {
+		return fmt.Errorf("agent: event payload exceeds %d bytes", MaxAgentEventPayloadBytes)
+	}
 	if len(e.Payload) > 0 && !json.Valid(e.Payload) {
 		return fmt.Errorf("agent: event payload must be valid JSON")
 	}
@@ -96,6 +104,9 @@ func (c AgentCheckpoint) Validate() error {
 	}
 	if len(c.State) == 0 || !json.Valid(c.State) {
 		return fmt.Errorf("agent: checkpoint state must be valid JSON")
+	}
+	if len(c.State) > MaxAgentCheckpointBytes {
+		return fmt.Errorf("agent: checkpoint state exceeds %d bytes", MaxAgentCheckpointBytes)
 	}
 	return nil
 }
