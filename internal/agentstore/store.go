@@ -789,4 +789,3 @@ func (s *Store) CompleteHandoff(ctx context.Context, projectID, handoffID string
 }
 
 var _ agent.AgentRepository = (*Store)(nil)
-
