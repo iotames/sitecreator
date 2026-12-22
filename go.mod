@@ -9,5 +9,8 @@ require (
 
 replace (
 	github.com/iotames/easyadmin => ./lib/easyadmin
+	github.com/iotames/easyconf => ./lib/easyadmin/lib/easyconf
+	github.com/iotames/easydb => ./lib/easyadmin/lib/easydb
+	github.com/iotames/easyserver => ./lib/easyadmin/lib/easyserver
 	github.com/iotames/sitecreator/lib/agent => ./lib/agent
 )
