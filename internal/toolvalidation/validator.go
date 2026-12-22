@@ -1,5 +1,5 @@
 // Package toolvalidation validates tool arguments and results against bounded,
- // explicitly registered JSON Schema documents. It never resolves remote or file refs.
+// explicitly registered JSON Schema documents. It never resolves remote or file refs.
 package toolvalidation
 
 import (
@@ -22,7 +22,7 @@ const (
 )
 
 type Validator struct {
-	mu      sync.RWMutex
+	mu       sync.RWMutex
 	compiled map[string]*jsonschema.Schema
 }
 
