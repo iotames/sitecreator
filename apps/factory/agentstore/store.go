@@ -206,6 +206,21 @@ func (s *Store) CreateSession(ctx context.Context, session agent.AgentSession, s
 	if err := startedEvent.Validate(); err != nil {
 		return agent.AgentEvent{}, err
 	}
+	startedPayload, err := json.Marshal(map[string]any{
+		"profile_id": session.ProfileID,
+		"executor_key": session.ExecutorKey,
+		"status": session.Status,
+		"context_version": session.ContextVersion,
+		"summary": session.Summary,
+		"data": json.RawMessage(startedEvent.Payload),
+	})
+	if err != nil {
+		return agent.AgentEvent{}, fmt.Errorf("agentstore: encode session.started payload: %w", err)
+	}
+	startedEvent.Payload = startedPayload
+	if err := startedEvent.Validate(); err != nil {
+		return agent.AgentEvent{}, err
+	}
 
 	var savedEvent agent.AgentEvent
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
@@ -306,6 +321,18 @@ func (s *Store) TransitionSession(ctx context.Context, projectID, sessionID stri
 	if lifecycleEvent.OccurredAt.IsZero() {
 		lifecycleEvent.OccurredAt = time.Now().UTC()
 	}
+	if err := lifecycleEvent.Validate(); err != nil {
+		return agent.AgentEvent{}, err
+	}
+	transitionPayload, err := json.Marshal(map[string]any{
+		"status": next,
+		"summary": summary,
+		"data": json.RawMessage(lifecycleEvent.Payload),
+	})
+	if err != nil {
+		return agent.AgentEvent{}, fmt.Errorf("agentstore: encode session lifecycle payload: %w", err)
+	}
+	lifecycleEvent.Payload = transitionPayload
 	if err := lifecycleEvent.Validate(); err != nil {
 		return agent.AgentEvent{}, err
 	}
