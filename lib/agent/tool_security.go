@@ -102,9 +102,9 @@ type ToolPolicyDecisionRecord struct {
 // reserved=false returns the existing record for the same project/actor/tool/key.
 type ToolExecutionRepository interface {
 	ReserveToolExecution(context.Context, ToolExecutionRecord) (existing ToolExecutionRecord, reserved bool, err error)
-	ResumeToolExecution(context.Context, projectID, executionID string) (resumed bool, err error)
-	CompleteToolExecution(context.Context, projectID, executionID string, resultJSON []byte, resultDigest string, completedAt time.Time) error
-	FinishToolExecution(context.Context, projectID, executionID string, status ToolExecutionStatus, errorCode, errorSummary string, completedAt time.Time) error
+	ResumeToolExecution(ctx context.Context, projectID, executionID string) (resumed bool, err error)
+	CompleteToolExecution(ctx context.Context, projectID, executionID string, resultJSON []byte, resultDigest string, completedAt time.Time) error
+	FinishToolExecution(ctx context.Context, projectID, executionID string, status ToolExecutionStatus, errorCode, errorSummary string, completedAt time.Time) error
 }
 
 // ToolPolicyAuditRepository records allow/deny decisions independently from tool output.
@@ -115,7 +115,7 @@ type ToolPolicyAuditRepository interface {
 // JSONSchemaValidator compiles and validates untrusted JSON against a registered,
 // bounded schema. The implementation must not load external files or URLs.
 type JSONSchemaValidator interface {
-	Validate(context.Context, schemaKey string, schema, instance []byte) error
+	Validate(ctx context.Context, schemaKey string, schema, instance []byte) error
 }
 
 // ToolDispatcherDependencies are ports required by the application-level dispatcher.
