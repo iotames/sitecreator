@@ -11,8 +11,8 @@ Implement the Agent execution substrate on top of P0 contracts and EasyAdmin pub
 | Step | Deliverable | Depends on | Status | Verification |
 |---|---|---|---|---|
 | 1 | Executor adapters, cancellation, timeout and lifecycle | P0 | Implemented; CI previously green on exact commit | fake executor, lifecycle rollback and timeout tests |
-| 2 | Durable sessions, normalized events, checkpoints and handoff | Step 1 | Implemented; current HEAD verification pending | concurrency, transactional rollback, restart and replay tests |
-| 3 | Tool dispatcher, JSON Schema, project/resource scope, policy and idempotency | Steps 1-2 | Planned | dispatcher matrix, fuzzing and conflict tests |
+| 2 | Durable sessions, normalized events, checkpoints and handoff | Step 1 | Implemented; exact HEAD CI green at `aa847315` before Step3 changes | concurrency, transactional rollback, restart and replay tests |
+| 3 | Tool dispatcher, JSON Schema, project/resource scope, policy and idempotency | Steps 1-2 | In progress; core path, persistence and tests implemented; latest CI pending | allow/deny/approval/replay/scope and database integration tests |
 | 4 | EasyAdmin Task Center link, progress and recovery | Steps 2-3 | Planned | task integration and crash-recovery tests |
 | 5 | MCP adapter and unified end-to-end path | Steps 3-4 | Planned | protocol tests and HTTP/MCP policy parity |
 
