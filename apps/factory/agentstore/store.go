@@ -167,18 +167,21 @@ func scanSession(row scanner) (agent.AgentSession, error) {
 
 const sessionColumns = `id, project_id, profile_id, executor_key, status, context_version, summary, last_sequence, created_at, updated_at`
 
-func (s *Store) CreateSession(ctx context.Context, session agent.AgentSession) error {
+func (s *Store) CreateSession(ctx context.Context, session agent.AgentSession, startedEvent agent.AgentEventDraft) (agent.AgentEvent, error) {
 	if ctx == nil {
-		return fmt.Errorf("agentstore: CreateSession requires context")
+		return agent.AgentEvent{}, fmt.Errorf("agentstore: CreateSession requires context")
 	}
 	if session.Status == "" {
 		session.Status = agent.SessionActive
+	}
+	if session.Status != agent.SessionActive {
+		return agent.AgentEvent{}, fmt.Errorf("agentstore: a new session must start active")
 	}
 	if session.ContextVersion == 0 {
 		session.ContextVersion = 1
 	}
 	if session.LastSequence != 0 {
-		return fmt.Errorf("agentstore: a new session must start at sequence zero")
+		return agent.AgentEvent{}, fmt.Errorf("agentstore: a new session must start at sequence zero")
 	}
 	now := time.Now().UTC()
 	if session.CreatedAt.IsZero() {
@@ -188,9 +191,24 @@ func (s *Store) CreateSession(ctx context.Context, session agent.AgentSession) e
 		session.UpdatedAt = session.CreatedAt
 	}
 	if err := session.Validate(); err != nil {
-		return err
+		return agent.AgentEvent{}, err
 	}
-	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+	if startedEvent.ProjectID != session.ProjectID || startedEvent.SessionID != session.ID ||
+		startedEvent.EventType != "session.started" {
+		return agent.AgentEvent{}, fmt.Errorf("agentstore: initial event must be session.started for the new session scope")
+	}
+	if len(startedEvent.Payload) == 0 {
+		startedEvent.Payload = json.RawMessage("{}")
+	}
+	if startedEvent.OccurredAt.IsZero() {
+		startedEvent.OccurredAt = now
+	}
+	if err := startedEvent.Validate(); err != nil {
+		return agent.AgentEvent{}, err
+	}
+
+	var savedEvent agent.AgentEvent
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		var status, profileExecutor string
 		err := tx.QueryRowContext(ctx,
 			`SELECT status, executor_key FROM sc_agent_profile WHERE project_id = ? AND id = ?`,
@@ -213,8 +231,13 @@ func (s *Store) CreateSession(ctx context.Context, session agent.AgentSession) e
 		if err != nil {
 			return fmt.Errorf("agentstore: create session: %w", err)
 		}
-		return nil
+		savedEvent, err = appendEventTx(ctx, tx, startedEvent)
+		return err
 	})
+	if err != nil {
+		return agent.AgentEvent{}, fmt.Errorf("agentstore: create session: %w", err)
+	}
+	return savedEvent, nil
 }
 
 func (s *Store) GetSession(ctx context.Context, projectID, sessionID string) (agent.AgentSession, error) {
@@ -267,27 +290,50 @@ func validSessionTransition(from, to agent.SessionStatus) bool {
 	}
 }
 
-func (s *Store) TransitionSession(ctx context.Context, projectID, sessionID string, expected, next agent.SessionStatus, summary string) error {
+func (s *Store) TransitionSession(ctx context.Context, projectID, sessionID string, expected, next agent.SessionStatus, summary string, lifecycleEvent agent.AgentEventDraft) (agent.AgentEvent, error) {
 	if ctx == nil {
-		return fmt.Errorf("agentstore: TransitionSession requires context")
+		return agent.AgentEvent{}, fmt.Errorf("agentstore: TransitionSession requires context")
 	}
 	if !validSessionTransition(expected, next) {
-		return fmt.Errorf("agentstore: %w: invalid session transition %q -> %q", agent.ErrConflict, expected, next)
+		return agent.AgentEvent{}, fmt.Errorf("agentstore: %w: invalid session transition %q -> %q", agent.ErrConflict, expected, next)
 	}
-	res, err := s.db.ExecContext(ctx,
-		`UPDATE sc_agent_session SET status = ?, summary = CASE WHEN ? = '' THEN summary ELSE ? END, updated_at = ?
-		WHERE project_id = ? AND id = ? AND status = ?`,
-		next, summary, summary, db.NowText(), projectID, sessionID, expected)
-	if err != nil {
-		return err
+	if lifecycleEvent.ProjectID != projectID || lifecycleEvent.SessionID != sessionID {
+		return agent.AgentEvent{}, fmt.Errorf("agentstore: lifecycle event scope does not match session")
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		if _, err := s.GetSession(ctx, projectID, sessionID); err != nil {
+	if len(lifecycleEvent.Payload) == 0 {
+		lifecycleEvent.Payload = json.RawMessage("{}")
+	}
+	if lifecycleEvent.OccurredAt.IsZero() {
+		lifecycleEvent.OccurredAt = time.Now().UTC()
+	}
+	if err := lifecycleEvent.Validate(); err != nil {
+		return agent.AgentEvent{}, err
+	}
+
+	var savedEvent agent.AgentEvent
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			`UPDATE sc_agent_session SET status = ?, summary = CASE WHEN ? = '' THEN summary ELSE ? END, updated_at = ?
+			WHERE project_id = ? AND id = ? AND status = ?`,
+			next, summary, summary, db.NowText(), projectID, sessionID, expected)
+		if err != nil {
 			return err
 		}
-		return agent.ErrConflict
+		if n, _ := res.RowsAffected(); n == 0 {
+			var exists int
+			if err := tx.QueryRowContext(ctx,
+				`SELECT 1 FROM sc_agent_session WHERE project_id = ? AND id = ?`, projectID, sessionID).Scan(&exists); err != nil {
+				return classifyNoRows(err)
+			}
+			return agent.ErrConflict
+		}
+		savedEvent, err = appendEventTx(ctx, tx, lifecycleEvent)
+		return err
+	})
+	if err != nil {
+		return agent.AgentEvent{}, fmt.Errorf("agentstore: transition session: %w", err)
 	}
-	return nil
+	return savedEvent, nil
 }
 
 func (s *Store) AppendEvent(ctx context.Context, draft agent.AgentEventDraft) (agent.AgentEvent, error) {
