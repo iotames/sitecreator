@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/iotames/easyadmin"
+	"github.com/iotames/easyadmin/kernel/module"
 	"github.com/iotames/sitecreator/apps/factory"
 	"github.com/iotames/sitecreator/lib/agent"
 )
@@ -30,7 +31,9 @@ func run(ctx context.Context) (runErr error) {
 		runErr = errors.Join(runErr, supervisor.Stop(shutdownCtx))
 	}()
 
-	app := easyadmin.New().Use(factory.New(toolRegistry, executorRegistry))
+	app := easyadmin.New().UseFactory(func(deps easyadmin.RuntimeDeps) (module.Module, error) {
+		return factory.NewWithDB(toolRegistry, executorRegistry, deps.DB)
+	})
 	return app.Run(ctx)
 }
 
