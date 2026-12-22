@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -292,4 +291,3 @@ func TestDispatcherRejectsPolicyBackendFailure(t *testing.T) {
 	}
 }
 
-var _ = fmt.Sprintf
