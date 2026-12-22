@@ -13,9 +13,28 @@ import (
 type Effect string
 
 const (
-	EffectRead     Effect = "read"
-	EffectWrite    Effect = "write"
-	EffectExternal Effect = "external"
+	EffectRead        Effect = "read"
+	EffectWrite       Effect = "write"
+	EffectExternal    Effect = "external"
+	EffectDestructive Effect = "destructive"
+)
+
+type ToolScopeKind string
+
+const (
+	ToolScopeProject    ToolScopeKind = "project"
+	ToolScopeWorkspace  ToolScopeKind = "workspace"
+	ToolScopeExperience ToolScopeKind = "experience"
+	ToolScopeResource   ToolScopeKind = "resource"
+)
+
+type DataSensitivity string
+
+const (
+	SensitivityPublic       DataSensitivity = "public"
+	SensitivityInternal     DataSensitivity = "internal"
+	SensitivityConfidential DataSensitivity = "confidential"
+	SensitivitySecret       DataSensitivity = "secret"
 )
 
 // ToolSpec is the public, versioned contract exposed to an agent.
@@ -24,9 +43,16 @@ type ToolSpec struct {
 	Version            string          `json:"version"`
 	Description        string          `json:"description"`
 	InputSchema        json.RawMessage `json:"input_schema"`
+	OutputSchema       json.RawMessage `json:"output_schema,omitempty"`
 	Effect             Effect          `json:"effect"`
+	Scope              ToolScopeKind   `json:"scope"`
 	RequiredPermission string          `json:"required_permission,omitempty"`
 	Idempotent         bool            `json:"idempotent"`
+	RequiresApproval   bool            `json:"requires_approval"`
+	TimeoutMillis      int64           `json:"timeout_ms"`
+	AuditCategory      string          `json:"audit_category"`
+	InputSensitivity   DataSensitivity `json:"input_sensitivity"`
+	OutputSensitivity  DataSensitivity `json:"output_sensitivity"`
 }
 
 // ToolCall is the platform-authorized request to execute one registered capability.
@@ -46,6 +72,20 @@ type ToolInvocation struct {
 	Name           string          `json:"name"`
 	IdempotencyKey string          `json:"idempotency_key,omitempty"`
 	Arguments      json.RawMessage `json:"arguments"`
+	ApprovalToken  string          `json:"approval_token,omitempty"`
+}
+
+// ToolScope is trusted application context bound to one Agent execution run.
+// It must be created from authenticated platform state, not decoded from tool arguments.
+type ToolScope struct {
+	ProjectID     string
+	WorkspaceID   string
+	ExperienceID  string
+	Environment   string
+	SessionID     string
+	RunID         string
+	ActorKind     EventActorKind
+	ActorID       string
 }
 
 // ToolResult is the structured result of a tool invocation.
