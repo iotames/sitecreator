@@ -1,91 +1,88 @@
-# SiteCreator Execution TODO
+# SiteCreator — Execution TODO and Handover
 
-Project state: In progress — platform foundation and P1 Agent runtime are being implemented on the feature branch. CI/CD hardening is part of the engineering baseline.
+Project state: **In progress**. Main is the integration/handover baseline. PR #1 is the active product implementation unit.
 
-This file is the durable execution index. It is updated only from verified repository, test and exact-HEAD CI evidence.
+## §0 Resume protocol
 
-## Current baseline
+1. Read `docs/STATUS.md`, `docs/BRANCHES.md`, and this file.
+2. Fetch current `main`, `architecture/bootstrap`, PR #1, and the latest Actions runs. SHAs in old logs are evidence, not live refs.
+3. Keep the current implementation in `architecture/bootstrap` while PR #1 is open. Do not create another implementation branch for incremental fixes.
+4. Remove the three reported Markdown trailing-space defects, then run the exact Go and all lint gates on the resulting HEAD.
+5. Review P1 behavior and execute real EasyAdmin PersistedCenter/SQLite integration tests before merging.
+6. Merge PR #1 only after exact-head checks pass and source review is complete.
+7. Immediately after merge, verify main's CI and delete the merged implementation branch. Update `docs/BRANCHES.md` and `docs/WORK_LOG.md`.
+8. Continue from the P1 phase plan and STEP dependency order. Do not infer progress from chat.
 
-- Repository: iotames/sitecreator
-- Working branch: architecture/bootstrap
-- Pull request: https://github.com/iotames/sitecreator/pull/1
-- Main is not changed by this work.
-- EasyAdmin foundations: [PR #4](https://github.com/iotames/easyadmin/pull/4) and [PR #5](https://github.com/iotames/easyadmin/pull/5) are merged; #4 added context-aware DB/task hooks, #5 added per-submission mutex keys. Both PR-head Go CI runs passed.
-- SiteCreator's `lib/easyadmin` gitlink is pinned to exact merge commit `ee04335fd9ad7673bcc237fb42617c9942071501`. Parent-repository CI must validate this combined source on the current SiteCreator HEAD.
-- Current scope: generalized DXP platform, Experience model, Jianye evidence baseline, Agent executor lifecycle, durable Agent sessions/events/checkpoints/handoffs, governed tools and task links.
+## §1 Current work items
 
-## Phase status
+| # | Work item | State | Evidence / next action |
+|---|---|---|---|
+| 1 | Main-branch handover | Done | README, STATUS, BRANCHES, WORK_LOG, CI_CD, plan constitution and TODO are on main |
+| 2 | CI workflow graph and Action reference | Done | PRs #2, #3, #4 merged |
+| 3 | CI duplicate feature push run | Corrected | Canonical workflow pushes on main; feature branches use PR checks |
+| 4 | Plan constitution in every SiteCreator branch | Done | Verified after writing branch README on all current refs |
+| 5 | Feature platform baseline | In PR | PR #1; not in main until merge |
+| 6 | Current exact-head Go CI | Blocked | Last completed code baseline failed final diff-check on three trailing-space lines; remove and rerun |
+| 7 | Current exact-head lint | Previously passed | All three lint jobs passed on b7069ef; rerun for current HEAD |
+| 8 | P1 real Task Center integration | Not done | PersistedCenter/SQLite worker, rollback, cancellation, restart and failure injection |
+| 9 | P1 security/production integration | Not done | Concrete project permission adapter, one-time approval verifier, real executor and authenticated project-scoped boundary |
+| 10 | Merge PR #1 | Waiting | Requires exact-head Go + lint success and complete review |
+| 11 | Delete merged branches | Outstanding | Three SiteCreator merged CI refs, one SiteCreator probe ref, two EasyAdmin merged feature refs; details in BRANCHES.md |
+| 12 | Post-merge handover | Not done | Verify main CI, update STATUS/TODO/WORK_LOG, delete architecture/bootstrap |
 
-| Phase | Focus | Status |
+## §2 Phase status
+
+| Phase | Scope | Status |
 |---|---|---|
-| P0 | Platform foundation, DXP experience model, Jianye initial evidence baseline | Implemented; prior baseline CI passed |
-| P1 | Durable Agent runtime and governance | In progress — executor lifecycle, durable persistence and the EasyAdmin Task Center adapter are committed; central policy wiring, real Executor adapter, authenticated entry point and real Task Center restart test remain open. The current HEAD is not CI-verified. |
-| P2 | Multi-source discovery and evidence | Planned |
-| P3 | Experience Blueprint and design system | Planned |
-| P4 | Structured content, assets and workflow | Planned |
-| P5 | Dynamic runtime and visual authoring | Planned |
-| P6 | Integration, quality, release and operations | Planned |
-| P7 | Solution packs and second-experience proof | Planned |
+| P0 | Repository/product architecture foundation and initial Jianye evidence | Implemented on feature branch; awaiting PR #1 integration |
+| P1 | Durable Agent runtime and governance | In progress; not yet end-to-end accepted |
+| P2 | Multi-source discovery, safe scanning and evidence | Planned |
+| P3 | Experience Blueprint, journeys, IA and design system | Planned |
+| P4 | CMS, structured content, media rights/provenance and inquiry workflows | Planned |
+| P5 | Dynamic no-build runtime, versioned components and visual editor | Planned |
+| P6 | Integrations, quality evaluation, release, deployment and rollback | Planned |
+| P7 | Solution packs and second-experience generalization | Planned |
 
-Design/implementation pair index: docs/plan/README.md.
+## §3 P1 implementation detail
 
-## CI/CD baseline
+Implemented source slices on the active feature branch:
+- Provider-neutral executor contract, bounded concurrency, cancellation and timeout normalization.
+- Executor lifecycle supervisor.
+- Durable Agent Profile, Session, Event, Checkpoint and Handoff contracts.
+- SQLite schema/store and event sequencing.
+- Checkpoint persistence, reopening and replay projection.
+- Handoff persistence and context-version tracking.
+- Central Tool Dispatcher, JSON Schema validation, scoped resource checks and fail-closed policy port.
+- Tool execution idempotency reservation, policy audit and approval-required resume contracts.
+- EasyAdmin Task Center adapter under `internal/agenttask`, TaskLink persistence, executor event sink, cancellation and terminal state handling.
+- Per-project/per-session Task Center mutex key.
 
-Workflow configuration present on `architecture/bootstrap`:
+Still required before P1 acceptance:
+- Real PersistedCenter + SQLite integration tests and restart recovery proof.
+- Concrete permission-policy adapter and one-time approval verifier.
+- At least one real provider/executor adapter.
+- Authenticated, project-scoped task submission boundary.
+- State convergence and failure-injection proof across Task Center, TaskLink and Agent events.
 
-- [x] Push trigger covers all branches; pull requests target `main`; merge queue and manual dispatch events are declared.
-- [x] Concurrency cancels obsolete runs for the same PR/ref.
-- [x] The root Go job delegates to the shared `make ci` quality gate.
-- [x] Lint has an explicit matrix for the root, `lib/agent` and `lib/experience` modules.
-- [x] Recursive submodule checkout, full Git history for diff checks, module metadata/checksum checks, unit tests, race detector, vet and build are configured.
-- [x] Third-party Actions are pinned to immutable commit SHAs.
-- [ ] GitHub Actions creates actual `go` and `lint` jobs for the exact current PR head.
-- [ ] Exact current PR head passes the complete Go and lint quality gates.
-- [ ] Repository administrator verifies branch protection requires the `go` and `lint` checks on `main`.
+## §4 Jianye pilot status
 
-**Current CI evidence:** run [51000788662](https://github.com/iotames/sitecreator/actions/runs/51000788662) was created for commit `78ec480`, but GitHub returned zero jobs and zero check runs. No runner steps executed; this is not a code-test failure and is not a passing CI result. The workflow configuration itself is present, but its execution path remains unverified.
+Completed baseline: initial public-page audit, sampled route inventory, primary buyer journeys, first-pass domain data requirements, candidate Experience Blueprint and sitemap.
 
-## P1 Agent runtime implementation state
+Still required: complete route/pagination discovery; desktop/mobile screenshots; interaction/form states; complete product/media inventory with provenance; owner confirmation of units, measurement basis, MOQ, sample policy, claims and certificates; media rights; approved Blueprint/design system; CMS/catalog/inquiry implementation; dynamic runtime/editor; browser/accessibility/security/SEO/performance acceptance; immutable release and rollback; reusable B2B solution pack.
 
-- [x] Provider-neutral executor contract, bounded concurrency, cancellation and timeout normalization.
-- [x] Optional executor lifecycle supervisor: ordered startup, readiness, rollback and reverse shutdown.
-- [x] Durable Agent Profile, Session, Event, Checkpoint and Handoff domain contracts.
-- [x] SQLite schema and EasyAdmin-managed DB adapter.
-- [x] Transactional session create/start event and lifecycle state/event changes.
-- [x] Transactional event sequence allocation and durable run-scoped EventSink.
-- [x] Checkpoint persistence, restart reopening and event replay projection.
-- [x] Transactional handoff request/completion, including executor change and context version.
-- [x] Central Tool Dispatcher, offline JSON Schema validation, trusted project/resource scope and fail-closed policy port.
-- [x] Immutable ToolSpec registry snapshots and startup freeze.
-- [x] Durable ToolExecution idempotency reservation, policy decision audit, approval-required resume, output sensitivity retention and indeterminate-side-effect handling.
-- [ ] Connect a concrete project permission-policy adapter and one-time approval verifier; do not expose mutating tools before this is complete.
-- [ ] Verify the committed EasyAdmin Task Center adapter with the real PersistedCenter/SQLite worker, startup recovery, cancellation and failure injection; no second generic scheduler is allowed.
-- [ ] Add provider adapter only after its execution protocol, permissions and process boundary are selected and reviewed.
-- [ ] Expose application services to HTTP/MCP only after authorization and event parity tests.
+Do not silently invent product units, certification evidence, commercial policy, performance claims, conversion targets or asset rights.
 
-## Jianye pilot status
+## §5 Execution and branch rules
 
-- [x] Initial public-page audit recorded; not a complete crawl.
-- [x] Candidate Experience Blueprint recorded; not business-owner approved.
-- [x] Sampled sitemap and open questions recorded.
-- [ ] Full source/route/pagination discovery.
-- [ ] Desktop/mobile screenshots and interaction inventory.
-- [ ] Complete product/content/media inventory with source provenance.
-- [ ] Confirm product units, measurement bases, MOQ/sampling policies, certification scope and company claims with the owner.
-- [ ] Confirm rights to use original images, logos, text and certificates.
-- [ ] Approve Blueprint and design system.
-- [ ] Implement CMS/catalog/inquiry workflows.
-- [ ] Implement no-build runtime and visual editor.
-- [ ] Complete browser, accessibility, data, security, SEO and performance acceptance.
-- [ ] Produce immutable release candidate and verified rollback.
-- [ ] Extract reusable B2B catalog/inquiry solution pack.
-- [ ] Validate a materially different second experience kind.
+- Every surviving branch must contain `docs/plan/README.md`.
+- After a PR is merged and its merge commit is verified, delete its feature branch immediately. Preserve main and unmerged active branches.
+- Keep source and exact verification evidence in docs; a checkbox alone is not a pass.
+- Do not disable or weaken quality gates to obtain a green result.
+- Keep main's handover and branch ledger current after every merge or branch cleanup.
+- Production publishing, DNS/domain changes, credential disclosure and destructive operations need explicit authorization.
 
-## Execution rules
+## §6 Progress log
 
-1. Read the current phase pair and STEP before implementation.
-2. Verify branch/dependency state; never infer progress from chat.
-3. Work in dependency order; do not mark unrun commands as passed.
-4. Update STEP and TODO.md after verified state changes.
-5. Preserve blockers, unresolved facts and human approvals as durable records.
-6. Production publish, DNS, credential reveal and destructive operations require explicit authorization.
+| Date | Result |
+|---|---|
+| 2026-12-22 | Main-branch handover committed; plan constitution copied to all current SiteCreator refs; merged-branch cleanup remains outstanding. |
