@@ -1,11 +1,13 @@
-# STEP5 — Immutable release, approval, deployment and rollback
+# STEP5 — 不可变 Release、审批、部署与回滚
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Bind every production deployment to a reproducible immutable release and provide an auditable rollback path.
+## 目标
 
-## Change surface
+将每次 Production Deployment 绑定到可重现的不可变 Release，并提供可审计的回滚路径。
+
+## 变更范围
+
 - lib/delivery/release/
 - lib/delivery/deploy/
 - apps/delivery/
@@ -13,19 +15,22 @@ Bind every production deployment to a reproducible immutable release and provide
 - docs/DATA_MODEL.md
 - docs/API.md
 
-## Implementation
-1. Build canonical release manifest binding source commit, pack set, runtime, components, content, config and artifact digests.
-2. Validate required quality reports and human-review evidence.
-3. Bind approval to release digest, target environment and policy.
-4. Package immutable assets and verify checksums before activation.
-5. Perform environment switch through an explicit deployment adapter.
-6. Run post-switch health checks and record result.
-7. Roll back by selecting a previously approved release; preserve deployment/rollback event history.
-8. Correlate operations with OpenTelemetry but keep audit records separate.
+## 实施步骤
 
-## Verification
-- go test ./...
-- Reproducible artifact, approval-denial, deployment failure and rollback integration tests.
+1. 构建规范化 Release Manifest，绑定 Source Commit、Pack Set、Runtime、Components、Content、Config 和 Artifact Digest。
+2. 校验必需 Quality Report 和人工审查证据。
+3. Approval 绑定 Release Digest、目标 Environment 和策略。
+4. 打包不可变 Assets，并在激活前校验校验和。
+5. 通过显式 Deployment Adapter 切换 Environment。
+6. 切换后执行 Health Check 并记录结果。
+7. 通过选择先前已批准的 Release 回滚；保留 Deployment/Rollback 事件历史。
+8. 运维信息通过 OpenTelemetry 关联，但审计记录独立保存。
 
-## Completion criteria
-A release is attributable, quality-gated, approved, immutable and recoverable to a prior known-good version.
+## 验证
+
+- `go test ./...`
+- Artifact 可重现、Approval 拒绝、部署失败和回滚集成测试。
+
+## 完成标准
+
+Release 可追溯、经过质量门禁和授权、不可变，并能恢复到先前已知良好的版本。
