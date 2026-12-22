@@ -207,12 +207,12 @@ func (s *Store) CreateSession(ctx context.Context, session agent.AgentSession, s
 		return agent.AgentEvent{}, err
 	}
 	startedPayload, err := json.Marshal(map[string]any{
-		"profile_id": session.ProfileID,
-		"executor_key": session.ExecutorKey,
-		"status": session.Status,
+		"profile_id":     session.ProfileID,
+		"executor_key":   session.ExecutorKey,
+		"status":         session.Status,
 		"context_version": session.ContextVersion,
-		"summary": session.Summary,
-		"data": json.RawMessage(startedEvent.Payload),
+		"summary":        session.Summary,
+		"data":           json.RawMessage(startedEvent.Payload),
 	})
 	if err != nil {
 		return agent.AgentEvent{}, fmt.Errorf("agentstore: encode session.started payload: %w", err)
@@ -328,9 +328,9 @@ func (s *Store) TransitionSession(ctx context.Context, projectID, sessionID stri
 		return agent.AgentEvent{}, err
 	}
 	transitionPayload, err := json.Marshal(map[string]any{
-		"status": next,
+		"status":  next,
 		"summary": summary,
-		"data": json.RawMessage(lifecycleEvent.Payload),
+		"data":    json.RawMessage(lifecycleEvent.Payload),
 	})
 	if err != nil {
 		return agent.AgentEvent{}, fmt.Errorf("agentstore: encode session lifecycle payload: %w", err)
@@ -623,10 +623,10 @@ func (s *Store) CreateHandoff(ctx context.Context, handoff agent.AgentHandoff) (
 		return agent.AgentHandoff{}, agent.AgentEvent{}, err
 	}
 	payload, _ := json.Marshal(map[string]any{
-		"handoff_id": handoff.ID,
+		"handoff_id":    handoff.ID,
 		"from_executor": handoff.FromExecutor,
-		"to_executor": handoff.ToExecutor,
-		"reason": handoff.Reason,
+		"to_executor":   handoff.ToExecutor,
+		"reason":        handoff.Reason,
 	})
 	draft := agent.AgentEventDraft{
 		ID: eventID, ProjectID: handoff.ProjectID, SessionID: handoff.SessionID,
