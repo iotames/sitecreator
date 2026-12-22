@@ -2,55 +2,63 @@ name: CI
 
 on:
   push:
-    branches: [main, "architecture/**"]
+    branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new commit supersedes older validations for the same branch or PR.
+concurrency:
+  group: sitecreator-ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   go:
+    name: go
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: local
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout source and pinned dependencies
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           submodules: recursive
-      - uses: actions/setup-go@v5
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
           cache: true
-      - name: Verify application module metadata
-        run: go mod tidy && git diff --exit-code -- go.mod go.sum
-      - name: Verify Agent module metadata
-        working-directory: lib/agent
-        run: go mod tidy && git diff --exit-code -- go.mod go.sum
-      - name: Verify Experience module metadata
-        working-directory: lib/experience
-        run: go mod tidy && git diff --exit-code -- go.mod go.sum
-      - name: Test application module
-        run: go test ./...
-      - name: Test Agent module
-        working-directory: lib/agent
-        run: go test ./...
-      - name: Test Experience module
-        working-directory: lib/experience
-        run: go test ./...
-      - name: Vet application module
-        run: go vet ./...
-      - name: Vet Agent module
-        working-directory: lib/agent
-        run: go vet ./...
-      - name: Vet Experience module
-        working-directory: lib/experience
-        run: go vet ./...
+          cache-dependency-path: '**/go.sum'
+
       - name: Verify Go formatting
-        run: |
-          unformatted="$(gofmt -l cmd apps internal lib/agent lib/experience)"
-          if [ -n "$unformatted" ]; then
-            printf 'Unformatted Go files:\n%s\n' "$unformatted"
-            printf '\nGofmt diff:\n'
-            while IFS= read -r file; do
-              gofmt -d "$file"
-            done <<< "$unformatted"
-            exit 1
-          fi
-      - name: Build
-        run: go build -o bin/sitecreator ./cmd/sitecreator
+        run: make fmt-check
+
+      - name: Verify module metadata is tidy
+        run: make tidy-check
+
+      - name: Verify module checksums
+        run: make mod-verify
+
+      - name: Run unit and integration tests
+        run: make test
+
+      - name: Run race detector
+        run: make race
+
+      - name: Run static analysis
+        run: make vet
+
+      - name: Build application
+        run: make build
+
+      - name: Verify patch whitespace
+        run: git diff --check
