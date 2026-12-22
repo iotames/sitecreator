@@ -10,8 +10,8 @@ This file is the durable execution index. It is updated only from verified repos
 - Working branch: architecture/bootstrap
 - Pull request: https://github.com/iotames/sitecreator/pull/1
 - Main is not changed by this work.
-- EasyAdmin foundation fix: https://github.com/iotames/easyadmin/pull/4 (merged as `17744e75bb63af0292fd1a322dd48d7dd5e29fe2`; PR-head CI passed all Go quality gates).
-- SiteCreator's `lib/easyadmin` gitlink is updated to the exact merged commit above. Parent-repository CI must still validate the combined source and nested modules on the current SiteCreator HEAD.
+- EasyAdmin foundations: [PR #4](https://github.com/iotames/easyadmin/pull/4) and [PR #5](https://github.com/iotames/easyadmin/pull/5) are merged; #4 added context-aware DB/task hooks, #5 added per-submission mutex keys. Both PR-head Go CI runs passed.
+- SiteCreator's `lib/easyadmin` gitlink is pinned to exact merge commit `ee04335fd9ad7673bcc237fb42617c9942071501`. Parent-repository CI must validate this combined source on the current SiteCreator HEAD.
 - Current scope: generalized DXP platform, Experience model, Jianye evidence baseline, Agent executor lifecycle, durable Agent sessions/events/checkpoints/handoffs, governed tools and task links.
 
 ## Phase status

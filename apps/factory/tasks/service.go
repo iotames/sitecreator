@@ -173,6 +173,7 @@ func (s *RunService) Submit(ctx context.Context, request SubmitRequest) (Submiss
 		easytasks.SubmitReq{
 			Kind:           AgentRunTaskKind,
 			CreatedBy:      "sitecreator",
+			MutexKey:       "sitecreator:project:" + request.ProjectID + ":session:" + request.SessionID,
 			PayloadSummary: "session " + request.SessionID,
 		},
 		easytasks.SubmitHooks{

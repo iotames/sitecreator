@@ -116,8 +116,9 @@ func (r *memoryRunRepository) TransitionTaskLink(_ context.Context, projectID, t
 }
 
 type memoryTaskCenter struct {
-	handler easytasks.Handler
-	taskNo  string
+	handler    easytasks.Handler
+	taskNo     string
+	lastSubmit easytasks.SubmitReq
 }
 
 func (c *memoryTaskCenter) RegisterHandler(handler easytasks.Handler) error {
@@ -129,6 +130,7 @@ func (c *memoryTaskCenter) RegisterHandler(handler easytasks.Handler) error {
 }
 
 func (c *memoryTaskCenter) SubmitWithHooks(ctx context.Context, request easytasks.SubmitReq, hooks easytasks.SubmitHooks) (string, error) {
+	c.lastSubmit = request
 	if c.handler.Kind != request.Kind {
 		return "", errors.New("unknown handler")
 	}
@@ -204,6 +206,9 @@ func TestSubmitCreatesRunEventAndTaskLinkBeforeEnqueue(t *testing.T) {
 	}
 	if center.handler.Kind != AgentRunTaskKind || center.handler.Retryable {
 		t.Fatalf("handler registration = %+v", center.handler)
+	}
+	if want := "sitecreator:project:project-1:session:session-1"; center.lastSubmit.MutexKey != want {
+		t.Fatalf("Task Center mutex key = %q, want %q", center.lastSubmit.MutexKey, want)
 	}
 	link, err := repository.GetTaskLinkByTaskNo(context.Background(), submission.TaskNo)
 	if err != nil {
