@@ -1,28 +1,33 @@
-# STEP1 — Pack manifest and version registry
+# STEP1 — Pack Manifest 与版本 Registry
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Define explicit capability/solution pack manifests and deterministic compatibility/dependency resolution.
+## 目标
 
-## Change surface
+定义显式的 Capability/Solution Pack Manifest，并实现确定性的兼容性和依赖解析。
+
+## 变更范围
+
 - lib/solutionpacks/manifest/
 - lib/solutionpacks/registry/
 - docs/EXPERIENCE_CAPABILITY_MODEL.md
 - docs/DATA_MODEL.md
 
-## Implementation
-1. Define pack key/version/kind/owner/license/description.
-2. Declare supported experience kinds, channels and runtime/API compatibility.
-3. Declare required, optional and conflicting dependencies.
-4. Declare services, tools, events, routes, schemas, migrations, components, permissions and acceptance suites.
-5. Validate manifest and dependency graph before activation.
-6. Resolve immutable versions deterministically; expose conflict report and activation plan.
-7. Register explicitly at composition/instance boundary; no init/reflection scanning.
+## 实施步骤
 
-## Verification
-- go test ./...
-- Manifest validation, dependency graph, conflict and compatibility tests.
+1. 定义 Pack Key、Version、Kind、Owner、License 和 Description。
+2. 声明支持的 Experience Kind、Channel 及 Runtime/API 兼容范围。
+3. 声明 required、optional 和 conflicting 依赖。
+4. 声明 Service、Tool、Event、Route、Schema、Migration、Component、Permission 和 Acceptance Suite。
+5. 激活前校验 Manifest 和依赖图。
+6. 确定性解析不可变版本；输出冲突报告和激活计划。
+7. 在 Composition/Instance 边界显式注册；不允许 init/反射扫描。
 
-## Completion criteria
-Packs can be inspected and resolved before activation; incompatible packs fail with actionable diagnostics.
+## 验证
+
+- `go test ./...`
+- Manifest 校验、依赖图、冲突和兼容性测试。
+
+## 完成标准
+
+Pack 激活前可检查和解析；不兼容 Pack 必须给出可操作的诊断信息并拒绝激活。
