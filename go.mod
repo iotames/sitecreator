@@ -1,0 +1,7 @@
+module github.com/iotames/sitecreator
+
+go 1.26.0
+
+require github.com/iotames/easyadmin v0.0.0
+
+replace github.com/iotames/easyadmin => ./lib/easyadmin
