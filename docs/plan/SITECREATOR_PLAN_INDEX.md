@@ -32,7 +32,7 @@ The design plan defines purpose, boundaries, data/contracts, decisions and accep
 3. `main` is the handover/integration baseline. Keep status, branch ledger, work log and TODO synchronized there after merges and branch cleanup.
 4. Every surviving branch must contain `docs/plan/README.md`.
 5. Once a PR is merged and its merge commit is verified on the target branch, delete the corresponding feature branch. Never delete main or an unmerged active branch.
-6. Never mark an item implemented without source anchors and a passing verification command.
+6. Never mark an item implemented without exact source anchors and a passing verification.
 7. Use EasyAdmin's durable Task Center for long-running work; do not create a second generic scheduler.
 8. Keep reference data, inferred facts, verified facts, rights status and human approval distinct.
 9. Publishing, DNS/domain changes, credential reveal and destructive production operations require explicit authorization.
