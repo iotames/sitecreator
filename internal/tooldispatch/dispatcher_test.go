@@ -195,7 +195,7 @@ func baseInvocation() agent.ToolInvocation {
 	}
 }
 
-func newDispatcherForTest(t *testing.T, tool *countingTool, policy *fixedPolicy, approval agent.ToolApprovalVerifier) (*Dispatcher, *memoryExecutions, *memoryPolicyAudit) {
+func newDispatcherForTest(t *testing.T, tool agent.Tool, policy *fixedPolicy, approval agent.ToolApprovalVerifier) (*Dispatcher, *memoryExecutions, *memoryPolicyAudit) {
 	t.Helper()
 	registry := agent.NewRegistry()
 	if err := registry.Register(tool); err != nil {

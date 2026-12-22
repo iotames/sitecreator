@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/iotames/easyadmin/infra/db"
@@ -945,7 +946,11 @@ func (s *Store) CompleteToolExecution(ctx context.Context, projectID, executionI
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		var exists int
-		if err := s.db.QueryRowContext(ctx, "SELECT 1 FROM sc_tool_execution WHERE project_id = ? AND id = ?", projectID, executionID).Scan(&exists); err != nil {
+		row, queryErr := s.db.QueryRowContext(ctx, "SELECT 1 FROM sc_tool_execution WHERE project_id = ? AND id = ?", projectID, executionID)
+		if queryErr != nil {
+			return queryErr
+		}
+		if err := row.Scan(&exists); err != nil {
 			return classifyNoRows(err)
 		}
 		return agent.ErrConflict
@@ -1016,12 +1021,17 @@ func (s *Store) RecordToolPolicyDecision(ctx context.Context, decision agent.Too
 		ToolVersion string
 		InputHash   string
 	}
-	if err := s.db.QueryRowContext(ctx,
+	row, err := s.db.QueryRowContext(ctx,
 		"SELECT session_id, actor_kind, actor_id, tool_name, tool_version, input_hash "+
 			"FROM sc_tool_execution WHERE project_id = ? AND id = ?",
-		decision.ProjectID, decision.ExecutionID).Scan(
+		decision.ProjectID, decision.ExecutionID)
+	if err != nil {
+		return err
+	}
+	if err := row.Scan(
 		&execution.SessionID, &execution.ActorKind, &execution.ActorID,
-		&execution.ToolName, &execution.ToolVersion, &execution.InputHash); err != nil {
+		&execution.ToolName, &execution.ToolVersion, &execution.InputHash,
+	); err != nil {
 		return classifyNoRows(err)
 	}
 	if execution.SessionID != decision.SessionID || execution.ActorKind != decision.ActorKind ||
