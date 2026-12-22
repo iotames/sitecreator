@@ -1,121 +1,91 @@
-# Experience Capability Model
+# Experience 与 Capability 模型
 
-## 1. Core vocabulary
+## 一、核心术语
 
-| Term | Meaning | Not to be confused with |
+| 术语 | 含义 | 不应混淆为 |
 |---|---|---|
-| Digital experience | A coherent set of user or machine journeys delivered through one or more channels | A page, a theme, or a CMS record |
-| Experience kind | The dominant product pattern, such as a product catalog or customer portal | A feature list |
-| Channel | A delivery surface such as web, email, API, kiosk, or embedded UI | A device breakpoint |
-| Capability | A reusable ability such as search, content, forms, identity, or localization | A fully formed solution |
-| Capability pack | A versioned, installable set of related capabilities and contracts | A website template |
-| Solution pack | A governed combination of capabilities, domain models, experience patterns, workflows, and templates for a use case or industry | A platform fork |
-| Blueprint | A versioned engineering specification describing what will be built and how success is assessed | An unstructured prompt |
-| Experience instance | A configured, deployable instance of a blueprint and its compatible solution/runtime packages | A project workspace |
-| Runtime | The delivery engine that renders and serves the published experience | The Agent factory/control plane |
+| Digital Experience | 通过一个或多个 Channel 提供的一组连贯用户/机器旅程 | 单个 Page、Theme 或 CMS Record |
+| Experience Kind | 主导产品形态，如 Product Catalog、Customer Portal | 功能清单 |
+| Channel | Web、Email、API、Kiosk、Embedded UI 等交付载体 | 设备断点 |
+| Capability | Search、Content、Form、Identity、Localization 等可复用能力 | 完整解决方案 |
+| Capability Pack | 带版本、可安装的能力和契约集合 | 网站模板 |
+| Solution Pack | 面向行业/场景组合的能力、领域模型、流程和模板 | 平台分叉 |
+| Blueprint | 描述构建范围和成功衡量方式的版本化工程规格 | 非结构化 Prompt |
+| Experience Instance | 绑定精确 Blueprint/Pack/Runtime 版本的配置实例 | Project Workspace |
+| Runtime | 渲染并提供已发布体验的执行引擎 | Agent Control Plane |
 
-## 2. Experience kinds
+## 二、Experience Kind
 
-The core catalog is intentionally broad but finite. It describes the dominant pattern, not the complete implementation.
-
-| Kind | Example | Common capability combinations |
+| Kind | 示例 | 常见能力 |
 |---|---|---|
-| content_site | Editorial / information website | Content, search, localization, navigation |
-| brand_experience | Brand storytelling and customer engagement | Content, media, campaign, analytics |
-| product_catalog | B2B product catalog without checkout | Catalog, filters, comparison, inquiry, media |
-| commerce_storefront | Transactional commerce | Catalog, cart, pricing, inventory, payment, order |
-| customer_portal | Authenticated customer self-service | Identity, account, content, workflow, support |
-| partner_portal | Supplier, distributor, and channel workspace | Identity, catalog, pricing, documents, workflow |
-| knowledge_base | Searchable support and operational knowledge | Content, search, taxonomy, feedback |
-| documentation | Product / developer documentation | Versioned content, search, API reference, localization |
-| campaign | Time-bound lead / conversion campaign | Landing pages, forms, consent, analytics |
-| event_experience | Event discovery and registration | Event data, schedule, registration, notification |
-| community | Member and discussion experience | Identity, profiles, moderation, content, notifications |
-| data_experience | Dashboard and decision-support interface | Data connectors, visualization, authorization |
-| workflow_experience | Forms, cases, approvals, and self-service flows | Forms, workflow, files, notifications, audit |
-| embedded_experience | Experience embedded in a host application | Embed contract, isolated presentation, host integration |
-| api_experience | Developer-facing APIs, portals, and machine-consumable service interfaces | API contract, identity, rate policy, developer documentation |
+| content_site | 编辑/信息网站 | Content、Search、Localization、Navigation |
+| brand_experience | 品牌故事和客户互动 | Content、Media、Campaign、Analytics |
+| product_catalog | 不含 Checkout 的 B2B 目录 | Catalog、Filter、Comparison、Inquiry、Media |
+| commerce_storefront | 交易型电商 | Catalog、Cart、Pricing、Inventory、Payment、Order |
+| customer_portal | 登录客户自助服务 | Identity、Account、Content、Workflow、Support |
+| partner_portal | 供应商/分销商工作区 | Identity、Catalog、Pricing、Document、Workflow |
+| knowledge_base | 可搜索的知识库 | Content、Search、Taxonomy、Feedback |
+| documentation | 产品/开发者文档 | Versioned Content、Search、API Reference |
+| campaign | 获客/转化活动 | Landing Page、Form、Consent、Analytics |
+| event_experience | 活动发现和报名 | Event、Schedule、Registration、Notification |
+| community | 成员和讨论 | Identity、Profile、Moderation、Content |
+| data_experience | Dashboard 和决策支持 | Data Connector、Visualization、Authorization |
+| workflow_experience | 表单、Case、审批和自助流程 | Form、Workflow、File、Notification、Audit |
+| embedded_experience | 嵌入宿主应用 | Embed Contract、隔离展示、Host Integration |
+| api_experience | API 产品/开发者门户 | API Contract、Identity、Rate Policy、Documentation |
 
-The kinds may be combined within one project. Jianye is primarily a product_catalog experience with brand_experience, content_site, and workflow_experience capabilities.
+一个 Project 可以组合多种 Kind。Jianye 主要是 `product_catalog`，同时组合品牌、内容和询盘工作流能力。
 
-## 3. Channels
+## 三、Channel
 
-Canonical channel vocabulary:
+规范值：`web`、`mobile_web`、`native_mobile`、`email`、`messaging`、`kiosk`、`embedded`、`api`。
 
-- web
-- mobile_web
-- native_mobile
-- email
-- messaging
-- kiosk
-- embedded
-- api
+Responsive Layout 是 Channel 内展示行为，不是单独 Channel。只有业务需要时才新增 Channel Adapter。
 
-Responsive layout is a presentation behavior within a channel, not a separate channel. A project can add channel adapters when the business case requires them.
+## 四、Capability 领域
 
-## 4. Capability domains
-
-| Domain | Reusable capability family | Primary owner |
+| 领域 | 可复用能力 | 主要归属 |
 |---|---|---|
-| Identity and access | Account, authentication, authorization, organization membership, consent | Platform / solution pack |
-| Content | Types, entries, revisions, localization, editorial workflow, scheduled publication | Content service |
-| Assets | Upload, metadata, derivatives, licensing, provenance, rendition | Asset service |
-| Experience composition | Routes, page models, sections, component registry, theme tokens | Experience service / runtime |
-| Discovery | Search, filtering, taxonomy, navigation, recommendations | Domain service / solution pack |
-| Forms and workflows | Form schema, submission, state machine, approvals, notification | Workflow service |
-| Product and catalog | Products, variants, attributes, classifications, availability claims | Catalog solution pack |
-| Commerce | Cart, checkout, price, tax, payment, order, refund | Commerce solution pack |
-| Integration | API connectors, webhooks, import/export, mapping, sync runs | Integration service |
-| Personalization | Audience rules, contextual content, experiments | Optional capability pack |
-| Analytics | Events, funnels, conversions, dashboards, telemetry | Analytics service |
-| Governance | Permissions, audit, approvals, retention, policy evaluation | Platform |
-| Delivery | Preview, build, release, deploy, rollback, CDN/storage adapters | Delivery service |
+| Identity & Access | Account、认证、授权、成员、Consent | Platform/Solution Pack |
+| Content | Type、Entry、Revision、本地化、Editorial、定时发布 | Content Service |
+| Asset | Upload、Metadata、Derivative、License、Provenance、Rendition | Asset Service |
+| Experience Composition | Route、Page、Section、Component Registry、Theme Token | Experience/Runtime |
+| Discovery | Search、Filter、Taxonomy、Navigation、Recommendation | Domain Service/Solution Pack |
+| Forms/Workflow | Form Schema、Submission、State Machine、Approval、Notification | Workflow Service |
+| Product/Catalog | Product、Variant、Attribute、Classification | Catalog Solution Pack |
+| Commerce | Cart、Checkout、Price、Tax、Payment、Order、Refund | Commerce Solution Pack |
+| Integration | API Connector、Webhook、Import/Export、Mapping、Sync | Integration Service |
+| Personalization | Audience Rule、Contextual Content、Experiment | 可选 Pack |
+| Analytics | Event、Funnel、Conversion、Dashboard、Telemetry | Analytics Service |
+| Governance | Permission、Audit、Approval、Retention、Policy | Platform |
+| Delivery | Preview、Build、Release、Deploy、Rollback | Delivery Service |
 
-Not every experience uses every capability. Packs declare required, optional, and incompatible dependencies. The platform does not install dormant features by default.
+不是每种体验都使用全部能力；Pack 必须声明 Required、Optional、Incompatible 依赖。平台不默认安装未使用能力。
 
-## 5. Blueprint minimum
+## 五、Blueprint 最小内容
 
-An Experience Blueprint has a schema version and contains:
+带版本的 Experience Blueprint 至少包含：
+1. Identity：Project、Experience Key/Name/Kind、Channel、Environment；
+2. Purpose：问题、业务目标、成功指标、约束；
+3. Audience：群体、需求、访问类别、Locale；
+4. Journey：Actor、Trigger、步骤、决策、成功和失败路径；
+5. IA：Route、Resource、Navigation、Search；
+6. Domain Model：Content Type、Entity、Relation、Owner、事实源；
+7. Design System：Token、Typography、Breakpoint、Component、交互；
+8. Integration：外部系统、API/Webhook、信任与失败行为；
+9. Quality：无障碍、性能、安全、隐私、SEO、本地化；
+10. Acceptance：测试、证据、阈值和审批人。
 
-1. Identity: project, experience key, name, kind, channels, target environments.
-2. Purpose: problem statement, business outcomes, success metrics, constraints.
-3. Audiences: audience segments, needs, access classes, locales.
-4. Journeys: actor, trigger, steps, decisions, success outcome, failure paths.
-5. Information architecture: routes, resource types, navigation, search surfaces.
-6. Domain model: content types, entities, relations, ownership, source-of-truth.
-7. Design system: tokens, typography, breakpoints, components, interaction behavior.
-8. Integrations: external systems, API/webhook contracts, trust and failure behavior.
-9. Quality profile: accessibility, performance, security, privacy, SEO, localization.
-10. Acceptance model: test cases, evidence, thresholds, approvers.
+Blueprint 必须可审查、可 Diff，不能是黑箱 JSON；领域 Schema 和 Component 引用必须带版本。
 
-A blueprint is reviewable and diffable. It is not an opaque model-generated JSON blob. References to domain schemas and components are versioned.
+## 六、Capability Pack 契约
 
-## 6. Capability pack contract
+Manifest 至少包含 Pack Key/Version/Owner/Description/License、支持的 Kind/Channel、Runtime/API 兼容范围、依赖、Service/Tool/Event/Route/Permission、Schema/Migration 版本、UI Asset/Component、Secret 要求、测试和升级/回滚说明。
 
-A pack manifest includes:
+注册必须显式执行；禁止目录扫描或任意脚本发现。
 
-- pack key, version, owner, description, license;
-- supported experience kinds and channels;
-- runtime/API compatibility range;
-- required and optional pack dependencies;
-- declared services, tools, events, routes, and permissions;
-- data schema and migration versions;
-- UI assets and runtime component manifests;
-- security capabilities and required secrets;
-- test fixtures, acceptance suites, and upgrade/rollback notes.
+## 七、Jianye 方案
 
-Pack registration is explicit at the composition root or project instance. No package scanning or arbitrary script discovery.
+首个试点为 B2B 纺织品发现与询盘，组合 `product_catalog`、`brand_experience`、`content_site` 和 `workflow_experience`，以及素材管理、分类、规格、服装应用指南、线索表单、联系方式和人工销售跟进。
 
-## 7. Jianye solution profile
-
-The first pilot is a B2B textile discovery and inquiry solution, composed from:
-
-- product_catalog
-- brand_experience
-- content_site
-- workflow_experience (inquiry and swatch request)
-- content and asset management
-- catalog taxonomy, product specification records, garment-application guides
-- lead-capture form, contact methods, and manual sales follow-up
-
-It intentionally excludes cart, checkout, payment, tax, inventory reservation, order fulfillment, and ERP unless a real requirement is confirmed. These would be a separately bounded commerce/operations integration, not a hidden extension of the CMS.
+没有真实需求证据前，排除 Cart、Checkout、Payment、Tax、Inventory Reservation、Order Fulfillment 和 ERP；这些属于独立 Commerce/Operations 边界。

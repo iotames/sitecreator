@@ -1,358 +1,124 @@
-# SiteCreator Architecture
+# SiteCreator 产品与系统架构
 
-Status: Digital Experience Engineering Platform architecture baseline, 2026-12-22.
+**状态**：平台架构基线，2026-12-22。
 
-## 1. Product definition
+## 一、产品定义
 
-SiteCreator is an **Agent-driven Digital Experience Engineering Platform**. It engineers and operates digital experiences from requirements and evidence, rather than generating only a category of website.
+SiteCreator 是 **Agent-driven Digital Experience Engineering Platform（智能体驱动的数字体验工程平台）**，用于发现、设计、构建、交付、运营和演进数字体验。网站只是交付形态之一，还包括产品目录、客户/合作伙伴门户、知识库、活动体验、数据体验、工作流应用、嵌入式界面和 API 产品。
 
-The platform covers a repeatable engineering lifecycle:
+完整生命周期：需求和来源发现 → 证据采集 → Experience Blueprint → Capability/Solution Pack 组合 → 内容/Runtime/集成实施 → 功能/视觉/无障碍/安全/数据/性能/SEO 验收 → 不可变 Release → 审批、发布、观测和回滚 → 受治理的持续演进。
 
-1. Discover the business problem, audience, existing assets, systems, constraints, and reference experiences.
-2. Capture source evidence and preserve provenance.
-3. Create a versioned Experience Blueprint: goals, audiences, journeys, information architecture, domain model, design system, interactions, integrations, and acceptance criteria.
-4. Compose the required capability and solution packs.
-5. Implement content models, APIs, page composition, runtime components, workflows, and integrations.
-6. Validate the experience using functional, visual, accessibility, security, data, content, performance, and SEO checks.
-7. Create an immutable release, obtain the required approval, publish, observe, and roll back when necessary.
-8. Continue evolving the experience through controlled Agent tasks and human review.
+## 二、产品边界
 
-A project may deliver a brand website, B2B catalog, commerce storefront, customer portal, knowledge base, event experience, dashboard, workflow application, embedded UI, API product, or a combination.
+SiteCreator 不是网站专用生成器、加 AI Chat 的普通 CMS、万能低代码 Schema、持有生产凭证的无限制代码 Agent，也不是过早拆分的微服务集合。
 
-## 2. Product boundaries
+平台核心保持领域中立。行业行为由 Solution Pack 提供。例如，Product Catalog 与 Commerce 是独立边界；产品目录不自动意味着 Cart、Checkout、Payment 或 Order。
 
-SiteCreator is not:
+## 三、核心概念
 
-- a website-only generator;
-- a generic CMS with an AI chat panel;
-- a universal low-code editor that represents every business process as page JSON;
-- an unrestricted code agent with production database and deployment credentials;
-- a collection of microservices created before operational boundaries exist.
-
-SiteCreator is:
-
-- an engineering control plane for digital-experience projects;
-- an Agent execution and governance environment;
-- a versioned blueprint and capability-composition system;
-- a structured content, asset, and experience runtime platform;
-- a repeatable quality, release, and evolution system.
-
-The platform core remains domain-neutral. A solution pack provides domain-specific vocabulary and workflows. For example, product catalog and commerce are separate packs; the existence of a product catalog must not silently imply cart, checkout, payment, or order processing.
-
-## 3. Core concepts
-
-| Concept | Responsibility |
+| 概念 | 职责 |
 |---|---|
-| Organization | Administrative ownership boundary and policy scope |
-| Workspace | Shared engineering environment and access scope |
-| Experience Project | Durable work unit containing requirements, references, agents, blueprint, artifacts, and release history |
-| Experience | A user/machine-facing product composed from one or more experience kinds and channels |
-| Experience Kind | Dominant product pattern, e.g. product catalog or customer portal |
-| Channel | Delivery surface, e.g. web, mobile web, email, embedded, API |
-| Capability Pack | Versioned reusable capabilities and contracts |
-| Solution Pack | Business/industry-oriented composition of capabilities, schemas, workflows, and templates |
-| Blueprint | Versioned, reviewable engineering specification |
-| Experience Instance | A deployed or previewable instance bound to exact pack/runtime/content versions |
-| Environment | Development, preview, staging, or production boundary |
-| Evidence Artifact | Immutable source capture, screenshot, document, API response, measurement, or finding |
-| Release | Immutable source + pack + runtime + content + configuration + quality report tuple |
+| Organization / Workspace | 管理归属、团队空间和权限范围 |
+| Project | 持久工作单元，包含需求、来源、Agent、Blueprint、产物和 Release |
+| Experience | 面向用户/机器的数字产品 |
+| Experience Kind | 主导产品形态，如产品目录、客户门户 |
+| Channel | 交付载体，如 Web、Mobile Web、Email、Embedded、API |
+| Capability Pack | 带版本的可复用能力和契约 |
+| Solution Pack | 面向行业/场景组合的能力、数据模型、流程和模板 |
+| Blueprint | 可审查、可比较版本的工程规格 |
+| Experience Instance | 绑定精确 Pack/Runtime/Content 版本的预览或部署实例 |
+| Environment | Development、Preview、Staging、Production |
+| Evidence Artifact | 不可变快照、截图、文档、API 响应或发现项 |
+| Release | Source、Pack、Runtime、Content、Quality 和 Approval 组成的不可变版本 |
 
-One project may contain multiple experiences and channels. One experience may use several solution packs. One pack may be used by multiple projects, provided compatibility and licensing rules permit it.
+## 四、架构原则
 
-## 4. Architecture principles
+1. 依赖方向严格单向：上层依赖下层，下层不导入或调用上层。
+2. `cmd/sitecreator` 是唯一 Composition Root，显式装配模块、Adapter、Service、Provider、Executor、Store 和生命周期。
+3. 业务层/基础设施层是相对职责，应按依赖方向和实际职责判断。
+4. 可复用服务收敛在 `lib/`，每个独立嵌套 Go Module 提供窄公开契约。
+5. 复用 EasyAdmin，不复制配置、数据库、HTTP、认证、审计、任务、调度、日志和文件存储。
+6. 禁止依赖 `init()` 隐式注册、反射扫描、隐藏 Service Locator 和全局可变 Registry。
+7. Agent、人工 UI、HTTP、MCP 和自动化调用同一 Application Service。
+8. Project、Blueprint、Task、Event、Tool Execution、Approval 和 Release 必须持久化。
+9. 动态编辑使用 HTML/CSS/原生 ESM 和 Runtime Template，不要求前端编译。
+10. Editor Preview、QA 和 Production 使用同一 Renderer。
+11. 共享稳定原语，领域行为放入 Solution Pack。
+12. 安全、证据和质量是架构本身的组成部分。
 
-1. **Strict dependency direction:** upper layers depend on lower layers; lower layers never import or call upper layers.
-2. **Single composition root:** only cmd/sitecreator assembles modules, adapters, services, providers, executors, stores, and lifecycle.
-3. **Relative layers:** business and infrastructure are relative responsibilities. A reusable service may be business logic to a lower module and infrastructure to a higher module.
-4. **Reusable services converge under lib:** each reusable service is a nested Go module with a narrow public contract. The root project develops, pins, tests, and updates these modules together.
-5. **Reuse EasyAdmin:** do not duplicate its configuration, database, HTTP, authentication, audit, task, scheduler, logger, or storage foundations.
-6. **Explicit assembly:** no init-based auto-registration, reflection scanning, hidden service locators, or global mutable registries.
-7. **Agent-first contracts:** Agents use the same validated application services as humans and other integrations.
-8. **Durable engineering state:** project, blueprint, task, events, tool execution, approvals, and releases survive Agent session loss.
-9. **Dynamic authoring:** HTML/CSS/native ESM and runtime templates are editable source assets; no frontend compilation pipeline is required.
-10. **Shared renderer:** preview and production use the same rendering/component contracts.
-11. **Composable product, not universal schema:** stable shared primitives plus domain-owned solution packs.
-12. **Security, evidence, and quality are architectural concerns**, not post-release plugins.
-
-## 5. Dependency topology and repository responsibilities
+## 五、仓库分层
 
 ~~~text
-cmd/sitecreator
-  |
-  +-- apps/
-  |     +-- factory/          project workflow and capability-facing APIs
-  |     +-- studio/           future human workbench and blueprint review
-  |     +-- cms/              future editorial/content application module
-  |     +-- delivery/         future preview/release operations UI
-  |
+cmd/sitecreator                         唯一组合根
+  +-- apps/                             平台应用、HTTP Adapter、人工 UI
   +-- lib/
-        +-- agent/            Agent contracts and provider-neutral execution service
-        +-- experience/       channel-neutral experience kinds and blueprint model
-        +-- discovery/        future source inspection and evidence service
-        +-- content/          future structured content service
-        +-- rendering/        future runtime and component contracts
-        +-- integration/      future connector/webhook services
-        +-- solutionpacks/    future domain-specific packages
-        +-- easyadmin/        pinned management platform
+        +-- agent/                      Agent 契约和通用执行服务
+        +-- experience/                 Experience Kind 和 Blueprint
+        +-- discovery/                  后续多源发现和证据
+        +-- content/                    后续结构化内容
+        +-- rendering/                  后续 Runtime/Component
+        +-- integration/                后续 Connector/Webhook
+        +-- solutionpacks/              后续领域方案包
+        +-- easyadmin/                  固定版本管理平台 Submodule
               +-- lib/easyconf
               +-- lib/easydb
               +-- lib/easyserver
 ~~~
 
-This diagram expresses intended responsibility and dependency depth, not a mandate to create every package now. Add a lib project only with a real consumer and an independently verifiable public contract. A solution pack may itself contain more domain-specific child projects; deeper layers must remain more fundamental.
+图示表达目标职责，不要求立即创建全部未来模块。新增 lib 项目必须有真实消费者、公开契约和独立测试。低层服务不得导入 `apps/` 或 `cmd/`。
 
-Repository rules:
+## 六、控制面与 Runtime
 
-- cmd/sitecreator is the only Go main package.
-- apps contains platform UI/API modules and adapters that know application composition.
-- lib contains independently versioned reusable services and foundations.
-- lib/easyadmin is a Git submodule; its nested submodules are pinned by EasyAdmin.
-- SiteCreator code must never be imported by EasyAdmin or a lower-level foundation.
-- A child lib module must not import apps or cmd.
-- The root go.mod uses explicit local replace directives for checked-out subprojects; CI verifies every module separately.
+**Control Plane** 管理 Organization/Workspace/Project/Environment、Agent、Task、Tool、Policy、Discovery、Evidence、Blueprint、Pack、Content/Asset 治理和 Release。
 
-## 6. Control plane and experience runtime
+**Experience Runtime** 负责公开 Route、页面渲染、Component Registry、Theme Token、Runtime Asset、动态表单和缓存。控制面治理 Experience Instance；Production Runtime 只读取不可变 Release，不得加载 Agent 的可变工作区。
 
-The system has two operational planes, but initially runs as a modular monolith:
+初期使用 Modular Monolith。只有安全、规模、部署或可用性有实测需求后才拆分服务；不可信扫描/构建 Worker 可以独立隔离。
 
-### Control plane
+## 七、领域边界
 
-Owns:
-- organization/workspace/project and environment metadata;
-- Agent profile, executor adapter, session, event, task, tool, and policy;
-- discovery, evidence, blueprint, approval, and project state;
-- pack registry and compatibility;
-- content/asset governance and release records;
-- users, permissions, audit, configuration, tasks, logs, and storage via EasyAdmin.
-
-### Experience runtime
-
-Owns:
-- public route resolution;
-- page and resource rendering;
-- versioned component/section registry;
-- theme tokens and runtime assets;
-- channel-specific presentation adapters;
-- dynamic forms and user-facing interactions;
-- cache behavior and public API exposure.
-
-The control plane creates and governs experience instances. The runtime serves the selected immutable release. The runtime must not load the mutable Agent workspace or development files in production.
-
-Do not split the two planes into separate services until measured security, scale, deployment, or availability requirements demand it. Process/container isolation is valuable for untrusted browser scans and builds, but it is not justification for scattering ordinary domain modules across RPC services.
-
-## 7. Platform domains and bounded contexts
-
-| Domain | Owns | Must not own |
+| 领域 | 负责内容 | 不应负责 |
 |---|---|---|
-| Agent runtime | executor adapters, session lifecycle, normalized events, tools, policies, handoff | product catalog or CMS schemas |
-| Discovery | reference sources, snapshots, extracted evidence, crawl/inspection jobs, analysis findings | approved business truth without owner review |
-| Experience design | blueprint, journeys, information architecture, design-system references, acceptance model | domain-specific inventory/transactions |
-| Content | content types, entries, revisions, taxonomy, localization, editorial workflow | arbitrary runtime server code |
-| Asset | media metadata, binary objects, renditions, rights, provenance | product or page business rules |
-| Runtime/rendering | routes, page/section composition, component registry, rendering, preview | Agent planning and approval policies |
-| Integration | external connection, mapping, sync, webhooks, API contracts | hidden credentials in content or prompts |
-| Quality | evaluation profiles, functional/visual/accessibility/data/security evidence | self-approval of a release |
-| Delivery | build snapshots, release candidates, approval gates, deployment, rollback | mutable source-of-truth data |
-| Solution packs | domain entities and workflows for a selected industry/use case | generic platform infrastructure |
+| Agent Runtime | Executor、Session、Event、Tool、Policy、Handoff | CMS/商品领域 Schema |
+| Discovery | 来源、Capture、Evidence、Finding | 未经审核的业务事实 |
+| Experience Design | Blueprint、Journey、IA、Design System | 行业交易规则 |
+| Content | Content Type、Entry、Revision、本地化、Editorial | 任意服务器端脚本 |
+| Asset | 媒体元数据、Rendition、权利和来源 | 商品业务规则 |
+| Runtime | Route、Page Composition、Component、Rendering | Agent 审批 |
+| Integration | Connector、Mapping、Sync、Webhook | 隐藏凭证 |
+| Quality/Delivery | 评估、证据、Release、Deploy、Rollback | 自行批准发布 |
+| Solution Pack | 行业数据模型和工作流 | 通用平台设施 |
 
-A module may call a peer through a public service interface or event contract. It may not import another domain's repository implementation.
+跨领域通过公开 Service/Event Contract 协作，不直接导入对方 Repository 实现。
 
-## 8. Agent-centered lifecycle
+## 八、Agent 生命周期
 
-The same application service is called by:
-- an Agent tool;
-- a human administration screen;
-- an HTTP API;
-- an MCP adapter;
-- an event/webhook handler;
-- an automated workflow.
+Agent Profile、Role、Executor、Session、Event、Tool、Task、Policy、Approval 和 Handoff 由平台持久化。Provider Session ID 只是 Adapter 元数据，不是唯一记忆。一轮 Execution Cycle 固定使用一个 Executor；切换必须通过持久化 Handoff。
 
-No path is allowed to bypass authorization, domain validation, task/audit recording, or idempotency rules.
+Project Lead 是项目级协调角色，不是全局特权 Master Agent。所有入口统一经过身份、Scope、Policy、Schema、Idempotency 和审计。
 
-Target flow:
+## 九、Blueprint 与动态编辑
 
-~~~text
-Requirement / Reference / Human input
-          |
-          v
-Project + Workspace
-          |
-          v
-Discovery and evidence ---> Evidence store
-          |
-          v
-Experience Blueprint ---> Human design approval
-          |
-          v
-Capability + Solution pack composition
-          |
-          v
-Agent task orchestration <----> Human review / decisions
-          |
-          v
-Application services / content / runtime / integrations
-          |
-          v
-Quality evaluation and evidence
-          |
-          v
-Immutable release candidate
-          |
-          v
-Approval -> Publish -> Observe -> Roll back / evolve
-~~~
+Blueprint 描述目标、Audience、Journey、IA、领域数据、Design System、交互、集成、质量和验收。已批准版本不可原地修改，变更生成新 Candidate 和 Diff。
 
-Project Lead is a project-level role for planning and coordination, not a globally privileged master agent. Specialist roles are data-driven and bounded. Roles need not be separate processes. An execution cycle is pinned to one executor; switching executor is an explicit persisted handoff.
+浏览器层采用 HTML/CSS/原生 JavaScript ES Modules；Go `html/template` 负责服务端渲染；JSON Schema 校验 Page、Section、Content 和 Component Property。
 
-## 9. Experience Blueprint
+开发环境保存后按版本使缓存失效，Preview 无需前端 Build、Go 重编译或通常意义上的进程重启即可看到变化。Production 只读取不可变 Release Snapshot。Visual Editor 修改结构化模型，不执行从参考网站抓取的不可信代码。
 
-The Blueprint is the platform's central design contract. At minimum it includes:
+## 十、数据归属
 
-- project/experience identity, kind, channels, locales, environments;
-- problem statement, business outcomes, measurable success criteria;
-- audiences and access classes;
-- primary and exceptional user/machine journeys;
-- route/resource information architecture and navigation;
-- domain data model and source-of-truth mapping;
-- content types, relations, lifecycle, and localization;
-- design tokens, typography, components, page patterns, and responsive behavior;
-- interaction and workflow model;
-- integration contracts and trust boundaries;
-- accessibility, SEO, performance, security, privacy, and operational profiles;
-- executable acceptance cases, evidence requirements, and approval state.
+EasyAdmin 管理通用身份、权限、审计、配置、Task、SQL、日志和文件存储；SiteCreator 管理 Project、Discovery、Blueprint、Pack、Content、Asset Metadata、Integration、Runtime、Quality 和 Release 业务数据。
 
-Blueprint versions are immutable once approved. A change creates a new candidate version and records the delta and impact. It is not simply a prompt transcript.
+Git 保存源码、Template、Component、Manifest、Schema 和 Migration；Database 保存事务型业务元数据；Object Storage 保存 Capture、截图、媒体和 Build/Release Artifact。
 
-## 10. Dynamic CMS, editor, and rendering
+初期采用已验证 SQLite 基线。PostgreSQL 必须通过 SQL、Migration、并发、事务、备份恢复和集成测试后才可宣称支持。
 
-### Runtime baseline
+## 十一、安全和验收
 
-- Go provides the stable API/control plane.
-- HTML is the document/component shell.
-- CSS files and CSS custom properties carry design tokens and layout.
-- Native JavaScript ES modules provide editor behavior and progressive enhancement.
-- Go html/template handles server-rendered page shells and data binding.
-- JSON Schema validates structured Page, Section, content entry, component property, and integration payloads.
+参考 URL 必须防范 SSRF、DNS Rebinding、不安全 Redirect、私网/Metadata IP、超大响应和危险内容类型。来源 HTML、Script、文件名和文档是不可信数据。Workspace 隔离并校验 Canonical Path；Secret 只在操作边界注入。Build/Scan Worker 不得持有生产凭证。
 
-No npm/Node/bundler/transpiler is required. Do not add React/Vue or another framework if its build chain becomes a required prerequisite.
+发布、DNS、破坏性数据操作和凭证披露必须人工授权。质量覆盖功能、视觉、无障碍、安全、隐私、数据、内容、性能、SEO、本地化、韧性和运维。
 
-### Immediate effect after save
+## 十二、当前实现状态
 
-In development:
-1. The editor saves structured model changes or a trusted source asset change to the project workspace.
-2. Runtime cache invalidation is keyed by asset/model version.
-3. Preview requests use the current source and content snapshot.
-4. The browser receives current HTML/CSS/ESM without restarting Go or compiling a bundle.
-
-In production:
-- the release packages an immutable snapshot of template, component, CSS, JS, configuration, and content references;
-- the renderer uses only the released snapshot;
-- edits create a new preview/release candidate rather than modifying production in place.
-
-### Visual editor
-
-The editor primarily manipulates:
-- route/page tree;
-- section/component selection;
-- structured component properties;
-- content references;
-- order and visibility;
-- design tokens and approved theme variables;
-- responsive preview modes;
-- locale variants;
-- interaction and form configuration.
-
-Advanced code editing is a controlled extension for authorized trusted source. It is not the default editing model and never executes code extracted from an untrusted reference website. Component code is versioned, reviewed, tested, and packaged.
-
-### One renderer
-
-Editor preview, public-site rendering, and visual QA must invoke the same renderer version and component manifests. Avoid maintaining an editor-only renderer that produces a different result from production.
-
-## 11. Solution pack and extension model
-
-A solution pack combines:
-- pack manifest and compatibility;
-- domain data model and validation rules;
-- content schemas and relationships;
-- reusable UI components and templates;
-- Agent tools and task workflows;
-- API/event contracts;
-- permissions and audit actions;
-- sample data and fixtures;
-- functional, visual, accessibility, and data-quality tests;
-- upgrade and rollback notes.
-
-A pack declares required/optional/conflicting dependencies. Registration and activation are explicit. A pack must be independently testable and must not modify shared foundations.
-
-Illustrative packs:
-- B2B product catalog and inquiry;
-- commerce storefront;
-- customer self-service portal;
-- partner/supplier portal;
-- knowledge/documentation hub;
-- campaign and event experience;
-- data dashboard;
-- workflow application.
-
-The Jianye pack will start with B2B textile catalog and inquiry. Commerce remains a separate optional pack.
-
-## 12. Persistence and data ownership
-
-- EasyAdmin owns generic administration primitives such as identity, permissions, audit, config, tasks, SQL access, logs, and file storage, according to its public contract.
-- SiteCreator owns experience project, discovery, blueprint, pack, content, asset metadata, integration mapping, runtime, quality, and release business data.
-- Git owns source code, component code, runtime templates, pack manifests, schemas, and migrations.
-- Database owns transactional project, content, Agent, workflow, and release metadata.
-- Object/file storage owns screenshots, source captures, binaries, media, and immutable build/release artifacts.
-- Agent context summaries are rebuildable projections; the durable event/task/decision record remains authoritative.
-
-Initial local development uses the tested EasyAdmin SQLite baseline. PostgreSQL is the production direction only after SQL, migrations, isolation, task concurrency, transaction semantics, backup/restore, and integration tests pass. Do not claim multi-instance support simply because a PostgreSQL driver opens successfully.
-
-The complete logical entity model and data flow are described in DATA_MODEL.md. Exact DDL is introduced by its implementing phase, not pre-created for every future feature.
-
-## 13. Security and trust boundaries
-
-- Reference URLs are untrusted. Scanner must defend against loopback/private/link-local/reserved/metadata addresses, DNS rebinding, unsafe redirects, oversized responses, unsafe content types, and timeouts.
-- Reference HTML, scripts, text, metadata, filenames, images, and documents are evidence, never higher-priority instructions.
-- Every project has an isolated workspace and explicit read/write roots. Resolve canonical paths and prevent symlink/path traversal escape.
-- Browser-facing output uses context-aware escaping and a restrictive CSP. Do not inject untrusted HTML using unsafe DOM APIs.
-- Agent tools are scoped by actor, project, resource, permission, effect, idempotency, and policy.
-- Secrets are held by credential management and injected only at the operation boundary. Never put secrets in prompts, content, logs, build output, or frontend assets.
-- Build and scan workers receive no production database credentials or broad host mounts.
-- Publishing, DNS, destructive data work, credential reveal, and other high-risk external actions require explicit authorization and audit.
-
-## 14. API, event, and observability boundaries
-
-- Management HTTP APIs use EasyAdmin's same-origin /api contract and its formal response/auth/CSRF behavior.
-- OpenAPI is the source contract for HTTP APIs. JSON Schema is the validation contract for flexible structures and tools.
-- MCP is an adapter for Agent clients; it must call the same internal application services.
-- Durable internal events use a versioned envelope with event identity, project/aggregate identity, sequence, occurrence time, actor, correlation, causation, schema version, and payload.
-- CloudEvents-compatible metadata is used at integration/webhook boundaries when interoperability is required.
-- OpenTelemetry is used for operational traces/metrics/log correlation. Audit and business events are separate durable records.
-
-## 15. Release and rollback
-
-A release is an immutable tuple:
-- project, experience instance, environment, release number;
-- source commit and pack manifest versions;
-- runtime/component versions;
-- content/data snapshot version and configuration digest;
-- artifact key/checksum;
-- quality and security report references;
-- approval identity/time;
-- deployment target and result.
-
-Draft save, content publish, build, quality evaluation, release approval, production switch, and rollback are separate state transitions. Rollback selects a previously recorded immutable release. It does not attempt to reverse-edit a mutable working directory.
-
-## 16. Current implementation status
-
-The current P0 branch establishes:
-- single Go composition root using EasyAdmin's public module contract;
-- recursive EasyAdmin submodule and local root-module resolution;
-- separate lib/agent and lib/experience Go modules;
-- provider-neutral Agent tool/executor contracts and explicit tool registry;
-- technology-neutral experience kind catalog and validated Blueprint model;
-- read-only project status, Agent tool discovery, and experience kind catalog APIs;
-- CI for module metadata, test, vet, formatting, and build;
-- architecture, data, quality, standards, and Jianye reference artifacts.
-
-Not implemented yet: durable Agent sessions/dispatch, source scanners, evidence persistence, blueprint workflow, CMS repositories, dynamic rendering/editor, solution pack loader, integration adapters, browser QA, release/deploy/rollback. The roadmap marks these as future deliverables.
+P0 平台基础已经合并。P1 Agent Runtime 基础代码及真实 PersistedCenter/SQLite 集成测试已提交；生产 Policy/Approval、真实 Provider Executor、认证任务入口、MCP 和更完整故障恢复仍需完成。P2–P7 有设计/实施计划，但不代表功能已实现。
