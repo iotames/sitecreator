@@ -1,0 +1,11 @@
+/.idea/
+/.vscode/
+/bin/
+/data/
+/tmp/
+*.log
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+Thumbs.db

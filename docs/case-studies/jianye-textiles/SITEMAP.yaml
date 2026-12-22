@@ -1,0 +1,63 @@
+audit_date: 2026-12-22
+reference_origin: https://jianyetextiles.com
+status: observed-sample-not-full-crawl
+nodes:
+  - path: /
+    type: home
+    parent: null
+  - path: /product-category/rib-stripe-knit-fabrics/
+    type: product_collection
+    parent: /
+    observed_results: 12
+  - path: /product-category/textured-essential-knit-fabrics/
+    type: product_collection
+    parent: /
+    observed_results: 14
+  - path: /product-category/jacquard-tweed-look-knit-fabrics/
+    type: product_collection
+    parent: /
+    observed_results: 8
+  - path: /product/breeze-rib-knit/
+    type: fabric_product
+    parent: /product-category/rib-stripe-knit-fabrics/
+  - path: /product/bloom-rib-knit/
+    type: fabric_product
+    parent: /product-category/rib-stripe-knit-fabrics/
+  - path: /product/leaf-jacquard-knit/
+    type: fabric_product
+    parent: /product-category/jacquard-tweed-look-knit-fabrics/
+  - path: /product/tweed-look-check/
+    type: fabric_product
+    parent: /product-category/jacquard-tweed-look-knit-fabrics/
+  - path: /womens-tops-knit-fabrics/
+    type: garment_application
+    parent: /
+  - path: /womens-dresses-knit-fabrics/
+    type: garment_application
+    parent: /
+  - path: /about-us-3/
+    type: company_profile
+    parent: /
+  - path: /supply-chain/
+    type: supply_chain
+    parent: /
+  - path: /contact-us/
+    type: contact_and_inquiry
+    parent: /
+  - path: /blog/
+    type: article_archive
+    parent: /
+  - path: /knit-fabric-sample-quotation-request/
+    type: article
+    parent: /blog/
+  - path: /how-to-choose-knit-fabric-womens-tops/
+    type: article
+    parent: /blog/
+  - path: /inside-our-elite-paris-booth-sustainability-meets-sculpture/
+    type: article
+    parent: /blog/
+notes:
+  - Category result counts may overlap and are not unique product counts.
+  - Product detail sample is partial; a full crawl and pagination inventory remain required.
+  - Only the web channel has been directly inspected; mobile behavior must be browser-tested.
+  - FAQ content was observed on product and collection pages; a standalone FAQ route was not confirmed.
