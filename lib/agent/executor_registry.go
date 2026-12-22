@@ -6,6 +6,13 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
+)
+
+const (
+	defaultExecutorTimeoutMillis int64 = 30_000
+	defaultExecutorMaxTimeoutMillis int64 = 5 * 60 * 1000
+	maxExecutorTimeoutMillis int64 = 24 * 60 * 60 * 1000
 )
 
 type executorEntry struct {
@@ -19,6 +26,7 @@ type executorEntry struct {
 type ExecutorRegistry struct {
 	mu        sync.RWMutex
 	executors map[string]executorEntry
+	frozen    bool
 }
 
 func NewExecutorRegistry() *ExecutorRegistry {
@@ -32,6 +40,12 @@ func (r *ExecutorRegistry) Register(executor Executor) error {
 	}
 
 	spec := executor.Spec()
+	if spec.DefaultTimeoutMillis == 0 {
+		spec.DefaultTimeoutMillis = defaultExecutorTimeoutMillis
+	}
+	if spec.MaxTimeoutMillis == 0 {
+		spec.MaxTimeoutMillis = defaultExecutorMaxTimeoutMillis
+	}
 	if err := validateExecutorSpec(spec); err != nil {
 		return err
 	}
@@ -39,6 +53,9 @@ func (r *ExecutorRegistry) Register(executor Executor) error {
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.frozen {
+		return fmt.Errorf("agent: executor registry is frozen")
+	}
 	if r.executors == nil {
 		r.executors = make(map[string]executorEntry)
 	}
@@ -51,6 +68,20 @@ func (r *ExecutorRegistry) Register(executor Executor) error {
 		permits:  make(chan struct{}, spec.MaxConcurrentRuns),
 	}
 	return nil
+}
+
+// Freeze prevents adapter registration after application startup begins.
+func (r *ExecutorRegistry) Freeze() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.frozen = true
+}
+
+// IsFrozen reports whether the registry has entered its startup-frozen state.
+func (r *ExecutorRegistry) IsFrozen() bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.frozen
 }
 
 // Lookup returns the executor adapter for an exact registered key.
@@ -67,6 +98,9 @@ func (r *ExecutorRegistry) Acquire(ctx context.Context, key string) (*ExecutorLe
 	if ctx == nil {
 		return nil, fmt.Errorf("agent: executor acquire requires a context")
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 
 	r.mu.RLock()
 	entry, ok := r.executors[key]
@@ -77,6 +111,12 @@ func (r *ExecutorRegistry) Acquire(ctx context.Context, key string) (*ExecutorLe
 
 	select {
 	case entry.permits <- struct{}{}:
+		// select may choose the available slot even when cancellation is already
+		// observable. Return the slot rather than handing out an expired lease.
+		if err := ctx.Err(); err != nil {
+			<-entry.permits
+			return nil, err
+		}
 		return &ExecutorLease{
 			executor: entry.executor,
 			spec:     entry.spec,
@@ -102,6 +142,27 @@ func (r *ExecutorRegistry) List() []ExecutorSpec {
 	return out
 }
 
+type executorSnapshot struct {
+	key      string
+	executor Executor
+}
+
+// snapshot returns an immutable ordered view used by the supervisor.
+func (r *ExecutorRegistry) snapshot() []executorSnapshot {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	keys := make([]string, 0, len(r.executors))
+	for key := range r.executors {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	out := make([]executorSnapshot, 0, len(keys))
+	for _, key := range keys {
+		out = append(out, executorSnapshot{key: key, executor: r.executors[key].executor})
+	}
+	return out
+}
+
 // ExecutorLease represents one reserved run slot. Release is idempotent.
 type ExecutorLease struct {
 	executor Executor
@@ -124,10 +185,45 @@ func (l *ExecutorLease) Release() {
 	})
 }
 
-// Run executes work and releases the concurrency slot on every return path.
+// Run executes work under the declared timeout and releases the concurrency slot
+// on every return path. A request may shorten, but never extend, the adapter limit.
 func (l *ExecutorLease) Run(ctx context.Context, request ExecutionRequest) (ExecutionResult, error) {
 	defer l.Release()
-	return l.executor.Execute(ctx, request)
+	if ctx == nil {
+		return ExecutionResult{}, fmt.Errorf("agent: executor run requires a context")
+	}
+	timeout := l.spec.DefaultTimeoutMillis
+	if request.TimeoutMillis > 0 {
+		timeout = request.TimeoutMillis
+	}
+	if timeout > l.spec.MaxTimeoutMillis {
+		return ExecutionResult{}, &ExecutionFailure{
+			ExecutorKey: l.spec.Key,
+			RunID:       request.RunID,
+			Kind:        ExecutionFailureProtocol,
+			Cause:       fmt.Errorf("requested timeout %dms exceeds maximum %dms", timeout, l.spec.MaxTimeoutMillis),
+		}
+	}
+	if timeout < 1 {
+		return ExecutionResult{}, &ExecutionFailure{
+			ExecutorKey: l.spec.Key,
+			RunID:       request.RunID,
+			Kind:        ExecutionFailureProtocol,
+			Cause:       fmt.Errorf("executor timeout must be positive"),
+		}
+	}
+
+	runCtx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Millisecond)
+	defer cancel()
+
+	result, runErr := l.executor.Execute(runCtx, request)
+	if runCtx.Err() != nil {
+		return ExecutionResult{}, classifyExecutionFailure(l.spec.Key, request.RunID, runCtx.Err())
+	}
+	if runErr != nil {
+		return ExecutionResult{}, classifyExecutionFailure(l.spec.Key, request.RunID, runErr)
+	}
+	return result, nil
 }
 
 func validateExecutorSpec(spec ExecutorSpec) error {
@@ -142,6 +238,12 @@ func validateExecutorSpec(spec ExecutorSpec) error {
 	}
 	if spec.MaxConcurrentRuns < 1 {
 		return fmt.Errorf("agent: executor %q max_concurrent_runs must be positive", spec.Key)
+	}
+	if spec.DefaultTimeoutMillis < 1 || spec.MaxTimeoutMillis < spec.DefaultTimeoutMillis {
+		return fmt.Errorf("agent: executor %q timeout limits must be positive and max must be >= default", spec.Key)
+	}
+	if spec.MaxTimeoutMillis > maxExecutorTimeoutMillis {
+		return fmt.Errorf("agent: executor %q maximum timeout exceeds 24h", spec.Key)
 	}
 	if len(spec.Capabilities) == 0 {
 		return fmt.Errorf("agent: executor %q must declare at least one capability", spec.Key)
