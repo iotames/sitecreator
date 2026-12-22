@@ -24,7 +24,7 @@ func validExecutorSpec(key string) ExecutorSpec {
 		Version:            "1.0.0",
 		Description:        "Test executor",
 		Capabilities:       []string{"text", "tool_calls"},
-		MaxConcurrentRuns:  1,
+		MaxConcurrentRuns: 1,
 	}
 }
 
