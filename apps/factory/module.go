@@ -33,7 +33,6 @@ func New(tools *agent.Registry, executors *agent.ExecutorRegistry) *Module {
 	}
 }
 
-
 // NewWithDB constructs the application module using EasyAdmin's managed database.
 // The Agent repository registers its own namespaced schema through that DB; it does
 // not create or own another connection pool.
