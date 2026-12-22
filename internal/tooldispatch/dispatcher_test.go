@@ -50,6 +50,18 @@ func cloneExecution(r agent.ToolExecutionRecord) agent.ToolExecutionRecord {
 	return r
 }
 
+func (m *memoryExecutions) ResumeToolExecution(_ context.Context, projectID, id string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, ok := m.records[id]
+	if !ok || r.ProjectID != projectID || r.Status != agent.ToolExecutionApprovalRequired {
+		return false, nil
+	}
+	r.Status, r.ErrorCode, r.ErrorSummary, r.CompletedAt = agent.ToolExecutionPending, "", "", nil
+	m.records[id] = r
+	return true, nil
+}
+
 func (m *memoryExecutions) CompleteToolExecution(_ context.Context, projectID, id string, result []byte, digest string, at time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -291,3 +303,38 @@ func TestDispatcherRejectsPolicyBackendFailure(t *testing.T) {
 	}
 }
 
+
+func TestDispatcherCanResumeAfterApprovalRequired(t *testing.T) {
+	spec := baseToolSpec()
+	spec.Effect = agent.EffectDestructive
+	spec.RequiredPermission = "sitecreator.project.delete"
+	spec.RequiresApproval = true
+	tool := &countingTool{spec: spec, result: agent.ToolResult{Data: json.RawMessage(`{"ok":true}`)}}
+	policy := &fixedPolicy{decision: agent.ToolPolicyDecision{Allowed: true, ApprovalRequired: true, PolicyVersion: "v1"}}
+	approval := &fixedApproval{}
+	dispatcher, executions, audit := newDispatcherForTest(t, tool, policy, approval)
+	invocation := baseInvocation()
+
+	if _, err := dispatcher.Dispatch(context.Background(), baseScope(), invocation); !errors.Is(err, agent.ErrToolApprovalRequired) {
+		t.Fatalf("first dispatch error = %v, want approval required", err)
+	}
+	records := executions.snapshot()
+	if len(records) != 1 || records[0].Status != agent.ToolExecutionApprovalRequired {
+		t.Fatalf("approval-required record = %+v", records)
+	}
+
+	invocation.ApprovalToken = "approved-token"
+	if _, err := dispatcher.Dispatch(context.Background(), baseScope(), invocation); err != nil {
+		t.Fatalf("approved retry failed: %v", err)
+	}
+	if tool.count() != 1 || approval.calls != 1 {
+		t.Fatalf("tool calls=%d approval calls=%d", tool.count(), approval.calls)
+	}
+	records = executions.snapshot()
+	if len(records) != 1 || records[0].Status != agent.ToolExecutionSucceeded {
+		t.Fatalf("resumed execution record = %+v", records)
+	}
+	if len(audit.snapshot()) != 2 {
+		t.Fatalf("policy decisions = %d, want first attempt plus approved retry", len(audit.snapshot()))
+	}
+}
