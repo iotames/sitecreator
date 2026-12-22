@@ -54,6 +54,8 @@ type AgentHandoff struct {
 	FromExecutor   string         `json:"from_executor"`
 	ToExecutor     string         `json:"to_executor"`
 	Reason         string         `json:"reason"`
+	ActorKind      EventActorKind `json:"actor_kind"`
+	ActorID        string         `json:"actor_id"`
 	Status         HandoffStatus  `json:"status"`
 	Context        HandoffContext `json:"context"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -72,6 +74,14 @@ func (h AgentHandoff) Validate() error {
 	}
 	if strings.TrimSpace(h.Reason) == "" {
 		return fmt.Errorf("agent: handoff reason is required")
+	}
+	switch h.ActorKind {
+	case EventActorHuman, EventActorAgent, EventActorSystem:
+	default:
+		return fmt.Errorf("agent: invalid handoff actor kind %q", h.ActorKind)
+	}
+	if strings.TrimSpace(h.ActorID) == "" {
+		return fmt.Errorf("agent: handoff actor id is required")
 	}
 	if h.Status != "" && h.Status != HandoffPending {
 		return fmt.Errorf("agent: a new handoff must be pending")
