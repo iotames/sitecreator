@@ -1,9 +1,9 @@
 # SiteCreator 当前项目状态
 
-**状态日期**：2026-12-22（UTC）  
-**默认分支**：`main`  
-**P0 平台合并提交**：`4526848ccaa90e56c763be1cb44233df67db7ccd`  
-**当前 main**：`7dec43080a3566d3cfb8fe5438a01dd1af44eaac`  
+**状态日期**：2026-12-22（UTC）
+**默认分支**：`main`
+**P0 平台合并提交**：`4526848ccaa90e56c763be1cb44233df67db7ccd`
+**当前 main**：`7dec43080a3566d3cfb8fe5438a01dd1af44eaac`
 **当前阶段**：P1 — Agent Runtime 与治理
 
 ## 一、总体结论
