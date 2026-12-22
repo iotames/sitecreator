@@ -20,10 +20,10 @@ func (f fakeExecutor) Execute(context.Context, ExecutionRequest) (ExecutionResul
 
 func validExecutorSpec(key string) ExecutorSpec {
 	return ExecutorSpec{
-		Key:                key,
-		Version:            "1.0.0",
-		Description:        "Test executor",
-		Capabilities:       []string{"text", "tool_calls"},
+		Key:               key,
+		Version:           "1.0.0",
+		Description:       "Test executor",
+		Capabilities:      []string{"text", "tool_calls"},
 		MaxConcurrentRuns: 1,
 	}
 }
