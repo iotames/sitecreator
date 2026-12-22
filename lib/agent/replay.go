@@ -35,13 +35,17 @@ func ReplaySession(checkpoint *AgentCheckpoint, events []AgentEvent) (SessionPro
 		}
 		if projection.ProjectID != checkpoint.ProjectID || projection.SessionID != checkpoint.SessionID ||
 			projection.LastSequence != checkpoint.Sequence || projection.LastSequence < 0 ||
-			projection.ContextVersion < 1 || projection.ExecutorKey == "" {
+			projection.ContextVersion < 1 || projection.ExecutorKey == "" ||
+			!validSessionStatus(projection.Status) {
 			return SessionProjection{}, fmt.Errorf("agent: checkpoint projection does not match checkpoint identity or sequence")
 		}
 		expectedSequence = checkpoint.Sequence
 	}
 
 	for _, event := range events {
+		if err := event.AgentEventDraft.Validate(); err != nil {
+			return SessionProjection{}, fmt.Errorf("agent: invalid event at sequence %d: %w", event.Sequence, err)
+		}
 		if event.Sequence != expectedSequence+1 {
 			return SessionProjection{}, fmt.Errorf("agent: event sequence gap: got %d, want %d", event.Sequence, expectedSequence+1)
 		}
@@ -136,6 +140,15 @@ func ReplaySession(checkpoint *AgentCheckpoint, events []AgentEvent) (SessionPro
 		return SessionProjection{}, fmt.Errorf("agent: no complete session identity in checkpoint or event stream")
 	}
 	return projection, nil
+}
+
+func validSessionStatus(status SessionStatus) bool {
+	switch status {
+	case SessionActive, SessionWaiting, SessionCompleted, SessionFailed, SessionCancelled:
+		return true
+	default:
+		return false
+	}
 }
 
 func validReplaySessionStatus(from, to SessionStatus) bool {
