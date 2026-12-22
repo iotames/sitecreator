@@ -143,3 +143,12 @@ func TestRegistryRequiresHumanGateForDestructiveTools(t *testing.T) {
 		t.Fatalf("destructive tool with explicit approval: %v", err)
 	}
 }
+
+func TestRegistryRequiresPermissionEvenForReadTools(t *testing.T) {
+	spec := validSpec("site.project.inspect")
+	spec.Effect = EffectRead
+	spec.RequiredPermission = ""
+	if err := NewRegistry().Register(testTool{spec: spec}); err == nil {
+		t.Fatal("read tool without explicit permission must fail")
+	}
+}
