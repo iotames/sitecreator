@@ -128,7 +128,7 @@ type fixedApproval struct {
 func (a *fixedApproval) Verify(_ context.Context, _ agent.ToolScope, _ agent.ToolSpec, digest, token string) error {
 	a.calls++
 	a.digest = digest
-	if token != "approved-token" { return fmt.Errorf("wrong approval token") }
+	if token != "approved-token" { return errors.New("wrong approval token") }
 	return a.err
 }
 
