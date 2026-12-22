@@ -116,13 +116,12 @@ func validateSpec(spec ToolSpec) error {
 		return fmt.Errorf("agent: tool %q has no description", spec.Name)
 	}
 	switch spec.Effect {
-	case EffectRead:
-	case EffectWrite, EffectExternal, EffectDestructive:
-		if strings.TrimSpace(spec.RequiredPermission) == "" {
-			return fmt.Errorf("agent: mutating tool %q must declare a permission", spec.Name)
-		}
+	case EffectRead, EffectWrite, EffectExternal, EffectDestructive:
 	default:
 		return fmt.Errorf("agent: tool %q has invalid effect %q", spec.Name, spec.Effect)
+	}
+	if strings.TrimSpace(spec.RequiredPermission) == "" {
+		return fmt.Errorf("agent: tool %q must declare a required permission", spec.Name)
 	}
 	switch spec.Scope {
 	case ToolScopeProject, ToolScopeWorkspace, ToolScopeExperience, ToolScopeResource:
