@@ -223,7 +223,7 @@ func (s *Store) CreateSession(ctx context.Context, session agent.AgentSession, s
 	}
 
 	var savedEvent agent.AgentEvent
-	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+	err = s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		var status, profileExecutor string
 		err := tx.QueryRowContext(ctx,
 			`SELECT status, executor_key FROM sc_agent_profile WHERE project_id = ? AND id = ?`,
