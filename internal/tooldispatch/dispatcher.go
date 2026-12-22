@@ -90,7 +90,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, scope agent.ToolScope, invoca
 		ID: executionID, ProjectID: scope.ProjectID, SessionID: scope.SessionID, RunID: scope.RunID,
 		ActorKind: scope.ActorKind, ActorID: scope.ActorID,
 		ToolName: spec.Name, ToolVersion: spec.Version, Effect: spec.Effect,
-		IdempotencyKey: invocation.IdempotencyKey, InputHash: inputHash,
+		IdempotencyKey: invocation.IdempotencyKey, InputHash: inputHash, ActionDigest: actionDigest,
 		Status: agent.ToolExecutionPending, CreatedAt: now,
 	}
 	existing, reserved, err := d.deps.Executions.ReserveToolExecution(ctx, record)
@@ -113,6 +113,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, scope agent.ToolScope, invoca
 		}
 		record = existing
 		record.Status = agent.ToolExecutionPending
+		executionID = existing.ID
 		reserved = true
 	}
 
@@ -257,7 +258,8 @@ func sameExecutionRequest(existing, requested agent.ToolExecutionRecord) bool {
 		existing.ActorKind == requested.ActorKind &&
 		existing.ActorID == requested.ActorID &&
 		existing.ToolName == requested.ToolName &&
-		existing.Effect == requested.Effect
+		existing.Effect == requested.Effect &&
+		existing.ActionDigest == requested.ActionDigest
 }
 
 func replayExisting(existing, requested agent.ToolExecutionRecord) (agent.ToolResult, error) {

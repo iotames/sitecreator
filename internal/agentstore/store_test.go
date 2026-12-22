@@ -355,7 +355,7 @@ func toolExecutionRecord(id, key, inputHash string) agent.ToolExecutionRecord {
 		ID: id, ProjectID: "project-1", SessionID: "session-1", RunID: "run-1",
 		ActorKind: agent.EventActorAgent, ActorID: "agent-lead",
 		ToolName: "site.project.inspect", ToolVersion: "1.0.0",
-		Effect: agent.EffectRead, IdempotencyKey: key, InputHash: inputHash,
+		Effect: agent.EffectRead, IdempotencyKey: key, InputHash: inputHash, ActionDigest: "action-digest",
 		Status: agent.ToolExecutionPending,
 	}
 }

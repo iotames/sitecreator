@@ -391,6 +391,7 @@ func TestDispatcherCanResumeAfterApprovalRequired(t *testing.T) {
 	if len(records) != 1 || records[0].Status != agent.ToolExecutionApprovalRequired {
 		t.Fatalf("approval-required record = %+v", records)
 	}
+	originalExecutionID := records[0].ID
 
 	invocation.ApprovalToken = "approved-token"
 	if _, err := dispatcher.Dispatch(context.Background(), baseScope(), invocation); err != nil {
@@ -398,6 +399,9 @@ func TestDispatcherCanResumeAfterApprovalRequired(t *testing.T) {
 	}
 	if tool.count() != 1 || approval.calls != 1 {
 		t.Fatalf("tool calls=%d approval calls=%d", tool.count(), approval.calls)
+	}
+	if tool.lastCall.CallID != originalExecutionID {
+		t.Fatalf("approved retry used execution id %q, want original %q", tool.lastCall.CallID, originalExecutionID)
 	}
 	records = executions.snapshot()
 	if len(records) != 1 || records[0].Status != agent.ToolExecutionSucceeded {

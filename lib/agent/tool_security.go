@@ -40,6 +40,7 @@ type ToolExecutionRecord struct {
 	Effect         Effect
 	IdempotencyKey string
 	InputHash      string
+	ActionDigest   string
 	Status         ToolExecutionStatus
 	ResultJSON     []byte
 	ResultDigest   string

@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS sc_tool_execution (
     effect TEXT NOT NULL CHECK (effect IN ('read', 'write', 'external', 'destructive')),
     idempotency_key TEXT NOT NULL DEFAULT '',
     input_hash TEXT NOT NULL,
+    action_digest TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('pending', 'succeeded', 'failed', 'denied', 'approval_required', 'indeterminate')),
     result_json TEXT,
     result_digest TEXT NOT NULL DEFAULT '',

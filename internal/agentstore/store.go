@@ -799,7 +799,7 @@ func boolInt(value bool) int {
 }
 
 const toolExecutionColumns = "id, project_id, session_id, run_id, actor_kind, actor_id, tool_name, tool_version, " +
-	"effect, idempotency_key, input_hash, status, result_json, result_digest, error_code, error_summary, created_at, completed_at"
+	"effect, idempotency_key, input_hash, action_digest, status, result_json, result_digest, error_code, error_summary, created_at, completed_at"
 
 func scanToolExecution(row scanner) (agent.ToolExecutionRecord, error) {
 	var record agent.ToolExecutionRecord
@@ -808,7 +808,7 @@ func scanToolExecution(row scanner) (agent.ToolExecutionRecord, error) {
 	if err := row.Scan(
 		&record.ID, &record.ProjectID, &record.SessionID, &record.RunID,
 		&record.ActorKind, &record.ActorID, &record.ToolName, &record.ToolVersion,
-		&record.Effect, &record.IdempotencyKey, &record.InputHash, &record.Status,
+		&record.Effect, &record.IdempotencyKey, &record.InputHash, &record.ActionDigest, &record.Status,
 		&resultJSON, &record.ResultDigest, &record.ErrorCode, &record.ErrorSummary,
 		&createdAt, &completedAt,
 	); err != nil {
@@ -837,7 +837,7 @@ func (s *Store) ReserveToolExecution(ctx context.Context, record agent.ToolExecu
 		return agent.ToolExecutionRecord{}, false, fmt.Errorf("agentstore: ReserveToolExecution requires context")
 	}
 	if record.ID == "" || record.ProjectID == "" || record.SessionID == "" || record.RunID == "" ||
-		record.ActorID == "" || record.ToolName == "" || record.ToolVersion == "" || record.InputHash == "" {
+		record.ActorID == "" || record.ToolName == "" || record.ToolVersion == "" || record.InputHash == "" || record.ActionDigest == "" {
 		return agent.ToolExecutionRecord{}, false, fmt.Errorf("agentstore: tool execution identity and input digest are required")
 	}
 	if record.Status != agent.ToolExecutionPending {
@@ -869,11 +869,11 @@ func (s *Store) ReserveToolExecution(ctx context.Context, record agent.ToolExecu
 		_, err := tx.ExecContext(ctx,
 			"INSERT INTO sc_tool_execution "+
 				"(id, project_id, session_id, run_id, actor_kind, actor_id, tool_name, tool_version, effect, "+
-				"idempotency_key, input_hash, status, result_json, result_digest, error_code, error_summary, created_at, completed_at) "+
-				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, '', '', '', ?, NULL) ON CONFLICT DO NOTHING",
+				"idempotency_key, input_hash, action_digest, status, result_json, result_digest, error_code, error_summary, created_at, completed_at) "+
+				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, '', '', '', ?, NULL) ON CONFLICT DO NOTHING",
 			record.ID, record.ProjectID, record.SessionID, record.RunID,
 			record.ActorKind, record.ActorID, record.ToolName, record.ToolVersion,
-			record.Effect, record.IdempotencyKey, record.InputHash, record.Status, db.FormatTime(record.CreatedAt))
+			record.Effect, record.IdempotencyKey, record.InputHash, record.ActionDigest, record.Status, db.FormatTime(record.CreatedAt))
 		if err != nil {
 			return err
 		}
@@ -944,7 +944,11 @@ func (s *Store) CompleteToolExecution(ctx context.Context, projectID, executionI
 	if err != nil {
 		return err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("agentstore: read terminal execution rows affected: %w", err)
+	}
+	if n == 0 {
 		var exists int
 		row, queryErr := s.db.QueryRowContext(ctx, "SELECT 1 FROM sc_tool_execution WHERE project_id = ? AND id = ?", projectID, executionID)
 		if queryErr != nil {
@@ -978,9 +982,17 @@ func (s *Store) FinishToolExecution(ctx context.Context, projectID, executionID 
 	if err != nil {
 		return err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("agentstore: read completed execution rows affected: %w", err)
+	}
+	if n == 0 {
 		var exists int
-		if err := s.db.QueryRowContext(ctx, "SELECT 1 FROM sc_tool_execution WHERE project_id = ? AND id = ?", projectID, executionID).Scan(&exists); err != nil {
+		row, queryErr := s.db.QueryRowContext(ctx, "SELECT 1 FROM sc_tool_execution WHERE project_id = ? AND id = ?", projectID, executionID)
+		if queryErr != nil {
+			return queryErr
+		}
+		if err := row.Scan(&exists); err != nil {
 			return classifyNoRows(err)
 		}
 		return agent.ErrConflict
