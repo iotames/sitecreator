@@ -1,27 +1,32 @@
-# STEP3 — Design tokens and component mapping contract
+# STEP3 — Design Token 与 Component 映射契约
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Define reusable, versioned design tokens and component/interaction contracts that are independent from a single site template.
+## 目标
 
-## Change surface
+定义可复用、带版本的 Design Token 和 Component/Interaction 契约，使其不依赖某一个站点模板。
+
+## 变更范围
+
 - lib/experience/designsystem.go
 - lib/rendering/manifest/
 - docs/EXPERIENCE_CAPABILITY_MODEL.md
 - tests/designsystem/
 
-## Implementation
-1. Define semantic token groups: color, typography, spacing, dimensions, borders, elevation, motion and breakpoints.
-2. Define component identity/version, slots, variants, properties, states and responsive behavior.
-3. Define accessibility contract for names, roles, keyboard and focus expectations.
-4. Link Blueprint component needs to exact component manifest versions.
-5. Record visual evidence references used to derive tokens and patterns.
-6. Distinguish global brand tokens from component-local defaults.
+## 实施步骤
 
-## Verification
-- go test ./...
-- Token schema, component manifest compatibility and missing-token tests.
+1. 定义语义 Token 分组：颜色、字体、间距、尺寸、边框、层级、动效和断点。
+2. 定义 Component 身份/版本、Slots、Variants、Properties、States 和响应式行为。
+3. 定义无障碍契约，包括名称、角色、键盘和焦点预期。
+4. 将 Blueprint 的 Component 需求映射到精确 Manifest 版本。
+5. 记录用于推导 Token 和模式的视觉证据引用。
+6. 区分全局品牌 Token 与组件局部默认值。
 
-## Completion criteria
-A Blueprint resolves each component and token reference to a compatible version and evidence source.
+## 验证
+
+- `go test ./...`
+- Token Schema、Component Manifest 兼容性和缺失 Token 测试。
+
+## 完成标准
+
+Blueprint 中每个 Component 和 Token 引用都能解析到兼容版本及证据来源。

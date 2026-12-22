@@ -1,30 +1,35 @@
-# STEP5 — Complete Jianye discovery and evidence baseline
+# STEP5 — Jianye 完整发现与证据基线
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Replace the partial public-page audit with a complete, timestamped and evidence-backed baseline for the Jianye pilot.
+## 目标
 
-## Change surface
+以完整、带时间戳且有证据支撑的基线，替代当前不完整的公开页面人工审计。
+
+## 变更范围
+
 - docs/case-studies/jianye-textiles/
 - projects/jianye-textiles/reference/
 - projects/jianye-textiles/analysis/
-- scanner fixtures and reports
+- 扫描 Fixture 与报告
 
-## Implementation
-1. Crawl all publicly discoverable pages, pagination, taxonomy, product detail pages and internal links under the agreed domain policy.
-2. Capture desktop/mobile screenshots and rendered DOM for each distinct page template and interaction state.
-3. Inventory every product SKU and collection relationship; distinguish duplicates/overlapping categories.
-4. Inventory all article, FAQ, company, supply-chain, contact and application-guide content.
-5. Record product units, measurement basis, sample policies, MOQ, delivery claims, certifications and company metrics with exact evidence.
-6. Inventory source images and rights/provenance; do not assume public visibility grants reuse rights.
-7. Inspect contact form field/validation states without submitting any real data.
-8. Reconcile scan outputs against REFERENCE_AUDIT.md and record deltas and unresolved questions.
+## 实施步骤
 
-## Verification
-- Scan report schema validation.
-- URL coverage reconciliation and deterministic asset checksum check.
-- Manual review of all unresolved/contradictory facts.
+1. 在约定域名策略范围内，扫描所有可公开发现的页面、分页、分类、产品详情和站内链接。
+2. 为每种页面模板和交互状态采集桌面/移动截图及渲染 DOM。
+3. 清点全部产品 SKU 和分类关系，区分重复记录及交叉分类。
+4. 清点文章、FAQ、公司、供应链、联系和应用指南内容。
+5. 对产品单位、测量依据、寄样政策、MOQ、交期声明、认证和公司指标记录精确证据。
+6. 清点来源图片及权利/来源信息；不得假定公开可见就代表可复用。
+7. 检查联系表单字段和校验状态，不提交真实数据。
+8. 将扫描结果与 REFERENCE_AUDIT.md 对照，记录差异和待确认问题。
 
-## Completion criteria
-The route and asset inventory has explicit coverage and exclusions; every finding cites evidence; the audit no longer claims full coverage without proof.
+## 验证
+
+- Scan 报告 Schema 校验。
+- URL 覆盖核对和确定性素材校验和检查。
+- 人工审查全部未解决/矛盾事实。
+
+## 完成标准
+
+路由和素材清单必须明确覆盖范围及排除项；每项发现都引用证据；未获得证据前不得宣称审计覆盖完整。
