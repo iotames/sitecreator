@@ -7,6 +7,8 @@ import (
 	"time"
 )
 
+const MaxAgentProfileConfigBytes = 64 * 1024
+
 type ProfileStatus string
 
 const (
@@ -45,6 +47,9 @@ func (p AgentProfile) Validate() error {
 	}
 	if p.ConfigVersion < 1 {
 		return fmt.Errorf("agent: profile config version must be positive")
+	}
+	if len(p.Config) > MaxAgentProfileConfigBytes {
+		return fmt.Errorf("agent: profile config exceeds %d bytes", MaxAgentProfileConfigBytes)
 	}
 	if len(p.Config) > 0 && !json.Valid(p.Config) {
 		return fmt.Errorf("agent: profile config must be valid JSON")
