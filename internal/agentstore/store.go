@@ -1066,3 +1066,265 @@ func (s *Store) RecordToolPolicyDecision(ctx context.Context, decision agent.Too
 	}
 	return nil
 }
+
+
+// --- AgentTaskLink repository ------------------------------------------------
+
+const taskLinkColumns = "id, task_no, project_id, session_id, run_id, task_kind, attempt_no, status, created_at, updated_at"
+
+func scanTaskLink(row scanner) (agent.AgentTaskLink, error) {
+	var link agent.AgentTaskLink
+	var createdAt, updatedAt string
+	if err := row.Scan(
+		&link.ID, &link.TaskNo, &link.ProjectID, &link.SessionID, &link.RunID,
+		&link.TaskKind, &link.AttemptNo, &link.Status, &createdAt, &updatedAt,
+	); err != nil {
+		return link, classifyNoRows(err)
+	}
+	var err error
+	if link.CreatedAt, err = timestamp(createdAt); err != nil {
+		return link, err
+	}
+	if link.UpdatedAt, err = timestamp(updatedAt); err != nil {
+		return link, err
+	}
+	return link, nil
+}
+
+func (s *Store) CreateTaskLink(ctx context.Context, link agent.AgentTaskLink) error {
+	if ctx == nil {
+		return fmt.Errorf("agentstore: CreateTaskLink requires context")
+	}
+	if link.ID == "" {
+		id, err := newID("tasklink")
+		if err != nil {
+			return err
+		}
+		link.ID = id
+	}
+	if link.Status == "" {
+		link.Status = agent.AgentTaskPending
+	}
+	if link.Status != agent.AgentTaskPending {
+		return fmt.Errorf("agentstore: new task link must start pending")
+	}
+	now := time.Now().UTC()
+	if link.CreatedAt.IsZero() {
+		link.CreatedAt = now
+	}
+	if link.UpdatedAt.IsZero() {
+		link.UpdatedAt = link.CreatedAt
+	}
+	if err := link.Validate(); err != nil {
+		return err
+	}
+	eventID, err := newID("evt")
+	if err != nil {
+		return err
+	}
+	payload, err := json.Marshal(map[string]any{
+		"task_no": link.TaskNo, "run_id": link.RunID, "task_kind": link.TaskKind,
+		"attempt_no": link.AttemptNo, "status": link.Status,
+	})
+	if err != nil {
+		return err
+	}
+
+	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		var status string
+		if err := tx.QueryRowContext(ctx,
+			"SELECT status FROM sc_agent_session WHERE project_id = ? AND id = ?",
+			link.ProjectID, link.SessionID).Scan(&status); err != nil {
+			return classifyNoRows(err)
+		}
+		if status != string(agent.SessionActive) {
+			return fmt.Errorf("agentstore: %w: only an active session can be scheduled", agent.ErrConflict)
+		}
+		_, err := tx.ExecContext(ctx,
+			"INSERT INTO sc_agent_task_link "+
+				"(id, task_no, project_id, session_id, run_id, task_kind, attempt_no, status, created_at, updated_at) "+
+				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			link.ID, link.TaskNo, link.ProjectID, link.SessionID, link.RunID,
+			link.TaskKind, link.AttemptNo, link.Status, db.FormatTime(link.CreatedAt), db.FormatTime(link.UpdatedAt))
+		if err != nil {
+			return fmt.Errorf("agentstore: create task link: %w", err)
+		}
+		_, err = appendEventTx(ctx, tx, agent.AgentEventDraft{
+			ID: eventID, ProjectID: link.ProjectID, SessionID: link.SessionID,
+			EventType: "task.pending", SchemaVersion: 1,
+			ActorKind: agent.EventActorSystem, ActorID: "sitecreator",
+			Payload: payload, OccurredAt: link.CreatedAt,
+		})
+		return err
+	})
+}
+
+func (s *Store) GetTaskLinkByTaskNo(ctx context.Context, taskNo string) (agent.AgentTaskLink, error) {
+	if ctx == nil {
+		return agent.AgentTaskLink{}, fmt.Errorf("agentstore: GetTaskLinkByTaskNo requires context")
+	}
+	row, err := s.db.QueryRowContext(ctx,
+		"SELECT "+taskLinkColumns+" FROM sc_agent_task_link WHERE task_no = ?", taskNo)
+	if err != nil {
+		return agent.AgentTaskLink{}, err
+	}
+	link, err := scanTaskLink(row)
+	if err != nil {
+		return agent.AgentTaskLink{}, fmt.Errorf("agentstore: get task link: %w", err)
+	}
+	return link, nil
+}
+
+func (s *Store) ListTaskLinks(ctx context.Context, projectID, sessionID string, limit int) ([]agent.AgentTaskLink, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("agentstore: ListTaskLinks requires context")
+	}
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	rows, err := s.db.QueryContext(ctx,
+		"SELECT "+taskLinkColumns+" FROM sc_agent_task_link "+
+			"WHERE project_id = ? AND session_id = ? ORDER BY created_at DESC, task_no DESC LIMIT ?",
+		projectID, sessionID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]agent.AgentTaskLink, 0)
+	for rows.Next() {
+		link, err := scanTaskLink(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, link)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) TransitionTaskLink(ctx context.Context, projectID, taskNo string, expected, next agent.AgentTaskLinkStatus) error {
+	if ctx == nil {
+		return fmt.Errorf("agentstore: TransitionTaskLink requires context")
+	}
+	if !agent.CanTransitionTaskLink(expected, next) {
+		return fmt.Errorf("agentstore: %w: invalid task link transition %q -> %q", agent.ErrConflict, expected, next)
+	}
+	eventID, err := newID("evt")
+	if err != nil {
+		return err
+	}
+	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		var sessionID, runID string
+		res, err := tx.ExecContext(ctx,
+			"UPDATE sc_agent_task_link SET status = ?, updated_at = ? "+
+				"WHERE project_id = ? AND task_no = ? AND status = ?",
+			next, db.NowText(), projectID, taskNo, expected)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			if err := tx.QueryRowContext(ctx,
+				"SELECT session_id, run_id FROM sc_agent_task_link WHERE project_id = ? AND task_no = ?",
+				projectID, taskNo).Scan(&sessionID, &runID); err != nil {
+				return classifyNoRows(err)
+			}
+			return agent.ErrConflict
+		}
+		if err := tx.QueryRowContext(ctx,
+			"SELECT session_id, run_id FROM sc_agent_task_link WHERE project_id = ? AND task_no = ?",
+			projectID, taskNo).Scan(&sessionID, &runID); err != nil {
+			return classifyNoRows(err)
+		}
+		payload, err := json.Marshal(map[string]any{
+			"task_no": taskNo, "run_id": runID, "status": next,
+		})
+		if err != nil {
+			return err
+		}
+		_, err = appendEventTx(ctx, tx, agent.AgentEventDraft{
+			ID: eventID, ProjectID: projectID, SessionID: sessionID,
+			EventType: "task." + string(next), SchemaVersion: 1,
+			ActorKind: agent.EventActorSystem, ActorID: "sitecreator",
+			Payload: payload, OccurredAt: time.Now().UTC(),
+		})
+		return err
+	})
+}
+
+func (s *Store) RecoverInterruptedTaskLinks(ctx context.Context) ([]agent.AgentTaskLink, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("agentstore: RecoverInterruptedTaskLinks requires context")
+	}
+	recovered := make([]agent.AgentTaskLink, 0)
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx,
+			"SELECT "+taskLinkColumns+" FROM sc_agent_task_link WHERE status IN (?, ?) ORDER BY created_at ASC",
+			agent.AgentTaskPending, agent.AgentTaskRunning)
+		if err != nil {
+			return err
+		}
+		pending := make([]agent.AgentTaskLink, 0)
+		for rows.Next() {
+			link, err := scanTaskLink(rows)
+			if err != nil {
+				_ = rows.Close()
+				return err
+			}
+			pending = append(pending, link)
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if err := rows.Close(); err != nil {
+			return err
+		}
+		for _, link := range pending {
+			res, err := tx.ExecContext(ctx,
+				"UPDATE sc_agent_task_link SET status = ?, updated_at = ? "+
+					"WHERE project_id = ? AND task_no = ? AND status = ?",
+				agent.AgentTaskInterrupted, db.NowText(), link.ProjectID, link.TaskNo, link.Status)
+			if err != nil {
+				return err
+			}
+			n, err := res.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				continue
+			}
+			payload, err := json.Marshal(map[string]any{
+				"task_no": link.TaskNo, "run_id": link.RunID, "status": agent.AgentTaskInterrupted,
+			})
+			if err != nil {
+				return err
+			}
+			eventID, err := newID("evt")
+			if err != nil {
+				return err
+			}
+			if _, err := appendEventTx(ctx, tx, agent.AgentEventDraft{
+				ID: eventID, ProjectID: link.ProjectID, SessionID: link.SessionID,
+				EventType: "task.interrupted", SchemaVersion: 1,
+				ActorKind: agent.EventActorSystem, ActorID: "sitecreator",
+				Payload: payload, OccurredAt: time.Now().UTC(),
+			}); err != nil {
+				return err
+			}
+			link.Status = agent.AgentTaskInterrupted
+			recovered = append(recovered, link)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("agentstore: recover interrupted task links: %w", err)
+	}
+	return recovered, nil
+}

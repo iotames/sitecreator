@@ -507,3 +507,72 @@ func TestToolExecutionAndPolicyAuditCannotCrossProjectScope(t *testing.T) {
 		t.Fatalf("mismatched policy decision inserted %d rows", count)
 	}
 }
+
+func TestAgentTaskLinkEnforcesOneActiveTaskPerSession(t *testing.T) {
+	_, store, _ := openTestStore(t)
+	_, session := createProfileAndSession(t, store, "provider.local")
+
+	first := agent.AgentTaskLink{
+		TaskNo: "SC-TASK-1", ProjectID: session.ProjectID, SessionID: session.ID,
+		RunID: "run-1", TaskKind: "sitecreator_agent_session", AttemptNo: 1,
+	}
+	if err := store.CreateTaskLink(context.Background(), first); err != nil {
+		t.Fatal(err)
+	}
+	second := first
+	second.ID = "tasklink-2"
+	second.TaskNo = "SC-TASK-2"
+	second.RunID = "run-2"
+	if err := store.CreateTaskLink(context.Background(), second); !errors.Is(err, agent.ErrConflict) {
+		t.Fatalf("second active task link error = %v, want ErrConflict", err)
+	}
+
+	got, err := store.GetTaskLinkByTaskNo(context.Background(), first.TaskNo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != agent.AgentTaskPending || got.SessionID != session.ID || got.RunID != first.RunID {
+		t.Fatalf("task link = %+v", got)
+	}
+	if err := store.TransitionTaskLink(context.Background(), session.ProjectID, first.TaskNo, agent.AgentTaskPending, agent.AgentTaskRunning); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.TransitionTaskLink(context.Background(), session.ProjectID, first.TaskNo, agent.AgentTaskRunning, agent.AgentTaskSucceeded); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CreateTaskLink(context.Background(), second); err != nil {
+		t.Fatalf("new task should be allowed after prior terminal state: %v", err)
+	}
+}
+
+func TestAgentTaskLinkRecoversInterruptedTasksAndWritesEvents(t *testing.T) {
+	_, store, _ := openTestStore(t)
+	_, session := createProfileAndSession(t, store, "provider.local")
+	link := agent.AgentTaskLink{
+		TaskNo: "SC-TASK-INTERRUPTED", ProjectID: session.ProjectID, SessionID: session.ID,
+		RunID: "run-interrupted", TaskKind: "sitecreator_agent_session", AttemptNo: 1,
+	}
+	if err := store.CreateTaskLink(context.Background(), link); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.TransitionTaskLink(context.Background(), session.ProjectID, link.TaskNo, agent.AgentTaskPending, agent.AgentTaskRunning); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := store.RecoverInterruptedTaskLinks(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recovered) != 1 || recovered[0].Status != agent.AgentTaskInterrupted {
+		t.Fatalf("recovered links = %+v", recovered)
+	}
+	replayed, err := store.ListEvents(context.Background(), session.ProjectID, session.ID, 0, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(replayed) != 4 || replayed[3].EventType != "task.interrupted" {
+		t.Fatalf("task recovery event history = %+v", replayed)
+	}
+	if _, err := store.GetTaskLinkByTaskNo(context.Background(), link.TaskNo); err != nil {
+		t.Fatal(err)
+	}
+}

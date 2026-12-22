@@ -19,6 +19,7 @@ var tableSpecs = []db.TableSpec{
 	{Table: "sc_agent_handoff", CreateScript: "sqlite/sitecreator/agent_handoff.sql", IndexScript: "sqlite/sitecreator/agent_handoff_idx.sql"},
 	{Table: "sc_tool_execution", CreateScript: "sqlite/sitecreator/tool_execution.sql", IndexScript: "sqlite/sitecreator/tool_execution_idx.sql"},
 	{Table: "sc_tool_policy_decision", CreateScript: "sqlite/sitecreator/tool_policy_decision.sql", IndexScript: "sqlite/sitecreator/tool_policy_decision_idx.sql"},
+	{Table: "sc_agent_task_link", CreateScript: "sqlite/sitecreator/task_link.sql", IndexScript: "sqlite/sitecreator/task_link_idx.sql"},
 }
 
 type embeddedSQLSource struct{}

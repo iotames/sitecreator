@@ -45,6 +45,16 @@ type HandoffRepository interface {
 	CompleteHandoff(ctx context.Context, projectID, handoffID string) (AgentHandoff, AgentEvent, error)
 }
 
+// TaskLinkRepository connects EasyAdmin's durable task to the owning Agent session.
+// It enforces one active task per session and records every task-link transition as an event.
+type TaskLinkRepository interface {
+	CreateTaskLink(context.Context, AgentTaskLink) error
+	GetTaskLinkByTaskNo(ctx context.Context, taskNo string) (AgentTaskLink, error)
+	ListTaskLinks(ctx context.Context, projectID, sessionID string, limit int) ([]AgentTaskLink, error)
+	TransitionTaskLink(ctx context.Context, projectID, taskNo string, expected, next AgentTaskLinkStatus) error
+	RecoverInterruptedTaskLinks(context.Context) ([]AgentTaskLink, error)
+}
+
 // AgentRepository is the aggregate persistence port used by SiteCreator application services.
 type AgentRepository interface {
 	ProfileRepository
@@ -52,6 +62,7 @@ type AgentRepository interface {
 	EventRepository
 	CheckpointRepository
 	HandoffRepository
+	TaskLinkRepository
 	ToolExecutionRepository
 	ToolPolicyAuditRepository
 }
