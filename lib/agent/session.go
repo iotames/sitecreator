@@ -43,8 +43,8 @@ func (p AgentProfile) Validate() error {
 	if p.Status != ProfileActive && p.Status != ProfileDisabled {
 		return fmt.Errorf("agent: invalid profile status %q", p.Status)
 	}
-	if p.ConfigVersion < 0 {
-		return fmt.Errorf("agent: profile config version cannot be negative")
+	if p.ConfigVersion < 1 {
+		return fmt.Errorf("agent: profile config version must be positive")
 	}
 	if len(p.Config) > 0 && !json.Valid(p.Config) {
 		return fmt.Errorf("agent: profile config must be valid JSON")
@@ -88,8 +88,8 @@ func (s AgentSession) Validate() error {
 		s.Status != SessionCompleted && s.Status != SessionFailed && s.Status != SessionCancelled {
 		return fmt.Errorf("agent: invalid session status %q", s.Status)
 	}
-	if s.ContextVersion < 0 || s.LastSequence < 0 {
-		return fmt.Errorf("agent: session context version and last sequence cannot be negative")
+	if s.ContextVersion < 1 || s.LastSequence < 0 {
+		return fmt.Errorf("agent: session context version must be positive and last sequence cannot be negative")
 	}
 	return nil
 }
