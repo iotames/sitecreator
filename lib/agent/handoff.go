@@ -92,7 +92,15 @@ func (h AgentHandoff) Validate() error {
 	return nil
 }
 
+const MaxAgentHandoffContextBytes = 256 * 1024
+
 func (h AgentHandoff) ContextJSON() (json.RawMessage, error) {
 	data, err := json.Marshal(h.Context)
-	return json.RawMessage(data), err
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > MaxAgentHandoffContextBytes {
+		return nil, fmt.Errorf("agent: handoff context exceeds %d bytes", MaxAgentHandoffContextBytes)
+	}
+	return json.RawMessage(data), nil
 }
