@@ -1,6 +1,6 @@
 # P1 — Agent Runtime and Governance Design Plan
 
-Status: 实施中；STEP1 executor lifecycle 已进入验证基线，STEP2 持久化已实现待 CI 复验。
+Status: 实施中；STEP1 已有绿色 CI 基线，STEP2 在 `aa847315` 已通过完整 CI，STEP3 核心路径已实现待最新 HEAD 验证。
 
 ## Objective
 
@@ -27,11 +27,13 @@ P1 does not own:
 
 ## Current implementation
 
-The provider-neutral contracts and in-memory executor/tool registries are in `lib/agent`. Executor adapters are registered explicitly, frozen before lifecycle startup, concurrency-bounded by leases, and run with default/max timeout controls. Optional stateful adapters are started in key order, readiness-checked, rolled back on startup failure, and stopped in reverse order.
+The provider-neutral contracts and immutable, startup-frozen executor/tool registries are in `lib/agent`. Executor adapters are registered explicitly, frozen before lifecycle startup, concurrency-bounded by leases, and run with default/max timeout controls. Optional stateful adapters are started in key order, readiness-checked, rolled back on startup failure, and stopped in reverse order.
 
 Durable domain records and repository ports now cover AgentProfile, AgentSession, append-only AgentEvent, AgentCheckpoint and AgentHandoff. SQL, SQLite driver and EasyAdmin imports remain outside `lib/agent`. The SiteCreator application adapter registers namespaced DDL through the framework-managed EasyAdmin DB and uses Context-aware SQL/transactions; it does not open a second DB connection pool.
 
 Session creation/start event, lifecycle transition/event, handoff request/session waiting event, and handoff completion/executor switch event are committed transactionally. Event sequence is assigned inside the repository transaction. A session projection can be rebuilt from a contiguous event stream or a checkpoint plus its event tail.
+
+Tool dispatch now has a central application path: immutable ToolSpec, strict offline JSON Schema validation, platform-bound run scope, fail-closed policy, action-digest approval, pre-execution idempotency reservation and durable policy/execution records. Mutating outcomes that may have escaped to an external system are marked indeterminate and are not automatically replayed. The concrete permission-policy adapter and approval verifier remain a gated integration task; no mutating tools are exposed by default.
 
 ## Design decisions
 
