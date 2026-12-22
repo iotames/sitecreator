@@ -63,6 +63,8 @@ type ToolCall struct {
 	ProjectID      string          `json:"project_id"`
 	WorkspaceID    string          `json:"workspace_id,omitempty"`
 	ExperienceID   string          `json:"experience_id,omitempty"`
+	ResourceType   string          `json:"resource_type,omitempty"`
+	ResourceID     string          `json:"resource_id,omitempty"`
 	Environment    string          `json:"environment,omitempty"`
 	SessionID      string          `json:"session_id"`
 	RunID          string          `json:"run_id"`
@@ -87,6 +89,8 @@ type ToolScope struct {
 	ProjectID     string
 	WorkspaceID   string
 	ExperienceID  string
+	ResourceType  string
+	ResourceID    string
 	Environment   string
 	SessionID     string
 	RunID         string
