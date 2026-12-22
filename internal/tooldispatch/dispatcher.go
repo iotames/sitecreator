@@ -288,9 +288,19 @@ func replayExisting(existing, requested agent.ToolExecutionRecord) (agent.ToolRe
 }
 
 func validateScope(scope agent.ToolScope, kind agent.ToolScopeKind) error {
-	if strings.TrimSpace(scope.ProjectID) == "" || strings.TrimSpace(scope.SessionID) == "" ||
-		strings.TrimSpace(scope.RunID) == "" || strings.TrimSpace(scope.ActorID) == "" {
-		return fmt.Errorf("tooldispatch: trusted project, session, run and actor scope are required")
+	required := []string{scope.ProjectID, scope.SessionID, scope.RunID, scope.ActorID}
+	for _, value := range required {
+		if !validScopeValue(value) {
+			return fmt.Errorf("tooldispatch: trusted project, session, run and actor scope are required")
+		}
+	}
+	for _, value := range []string{
+		scope.WorkspaceID, scope.ExperienceID, scope.ResourceType,
+		scope.ResourceID, scope.Environment,
+	} {
+		if value != "" && !validScopeValue(value) {
+			return fmt.Errorf("tooldispatch: scope contains an invalid identifier")
+		}
 	}
 	switch scope.ActorKind {
 	case agent.EventActorHuman, agent.EventActorAgent:
@@ -315,6 +325,11 @@ func validateScope(scope agent.ToolScope, kind agent.ToolScopeKind) error {
 		return fmt.Errorf("tooldispatch: unsupported tool scope %q", kind)
 	}
 	return nil
+}
+
+func validScopeValue(value string) bool {
+	return value != "" && len(value) <= 512 &&
+		strings.TrimSpace(value) == value && !strings.ContainsRune(value, 0)
 }
 
 func isMutating(effect agent.Effect) bool {
