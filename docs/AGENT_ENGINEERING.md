@@ -1,57 +1,61 @@
-# Agent Engineering Contract
+# Agent 工程契约
 
-## 1. Role of Agents
+## 一、Agent 的角色
 
-Agents are the primary engineering workers in SiteCreator. They inspect, analyze, plan, create, transform, validate, and evolve digital experiences. The platform—not the provider session—owns identity, permissions, durable context, task state, audit, and release authority.
+Agent 是 SiteCreator 的主要工程执行者，负责检查、分析、规划、创建、转换、验证和演进数字体验。身份、权限、持久化上下文、任务状态、审计和 Release 权限由平台拥有，而不是由 Provider Session 拥有。
 
-A project may use a Project Lead role to coordinate specialist work. This is project-level coordination, not a globally privileged master-agent architecture. Specialist roles are policy-bound data/configuration and need not be separate OS processes.
+项目可以使用 Project Lead 角色协调专业任务。这是项目级协调，不是具有全局特权的 Master Agent 架构。专业角色是受策略约束的数据/配置，不要求各自运行在独立 OS Process。
 
-Typical roles:
-- Project Lead: decompose requirements, assign work, reconcile dependencies, report decisions.
-- Research Analyst: inspect websites, repositories, documents, data, APIs, and capture evidence.
-- Experience Architect: produce journeys, information architecture, experience blueprint, and acceptance criteria.
-- Domain/Data Architect: define content schemas, entities, relations, validation, and provenance.
-- Design System Analyst: derive tokens, typography, layout, patterns, and responsive rules.
-- Frontend/Runtime Engineer: implement components, pages, theme assets, and dynamic runtime behavior.
-- Content Steward: map, migrate, validate, localize, and review content.
-- Integration Engineer: configure connectors and field mappings, test API and webhook contracts.
-- QA Evaluator: run functional, visual, accessibility, security, data, and SEO checks.
-- Release Operator: create candidates, present evidence, perform approved publish/rollback operations.
+典型角色：
 
-Role profile defines scope, forbidden actions, required skills, allowed tools, quality responsibility, and approval authority. A role does not imply permission.
+- Project Lead：拆解需求、分配工作、协调依赖、汇报决策。
+- Research Analyst：检查网站、仓库、文档、数据和 API，并采集证据。
+- Experience Architect：产出用户旅程、信息架构、Experience Blueprint 和验收标准。
+- Domain/Data Architect：定义 Content Schema、实体、关系、校验和来源。
+- Design System Analyst：推导 Token、字体、布局、模式和响应式规则。
+- Frontend/Runtime Engineer：实现 Component、Page、Theme Asset 和动态 Runtime。
+- Content Steward：映射、迁移、校验、本地化和审查内容。
+- Integration Engineer：配置 Connector 与字段映射，测试 API/Webhook 契约。
+- QA Evaluator：执行功能、视觉、无障碍、安全、数据和 SEO 检查。
+- Release Operator：创建 Candidate、提交证据并执行获批准的发布/回滚操作。
 
-## 2. Executor abstraction
+Role Profile 必须定义 Scope、禁止动作、所需技能、允许 Tool、质量职责和审批权限。角色本身不代表权限。
 
-Built-in and third-party agents implement one provider-neutral Executor contract. Provider SDKs, CLI arguments, model APIs, local session formats, and process supervision live only in adapters.
+## 二、Executor 抽象
 
-A single execution cycle is pinned to one executor. Switching executor midway through a session is not allowed. Handoff is an explicit durable transition with:
-- previous and next executor;
-- task and role;
-- goal and current status;
-- completed and remaining work;
-- relevant files, commits, evidence, and artifacts;
-- last verified tests and failures;
-- decisions, assumptions, blockers, and required permissions;
-- context snapshot reference and timestamp.
+内置 Agent 和第三方 Agent 实现统一、Provider-neutral 的 Executor 契约。Provider SDK、CLI 参数、模型 API、本地 Session 格式和进程监督只存在于 Adapter 中。
 
-Platform-owned context is reconstructed from durable events, summaries, task state, project files, and accepted decisions. A provider session ID is optional adapter metadata.
+一次 Execution Cycle 固定使用一个 Executor，不允许在 Session 中途切换。Handoff 是显式且持久化的状态迁移，至少包含：
 
-## 3. Tool contract
+- 原 Executor 和目标 Executor；
+- Task 和 Role；
+- 目标与当前状态；
+- 已完成和待完成工作；
+- 相关文件、Commit、证据和产物；
+- 最近验证的测试及失败项；
+- 决策、假设、阻塞和所需权限；
+- Context Snapshot 引用及时间。
 
-Every Agent-visible capability declares:
-- stable tool key and semantic version;
-- description and input/output JSON Schema;
-- effect: read, write, external, or destructive;
-- required permission and project/workspace/experience/resource scope;
-- input/output data sensitivity and approval requirements;
-- idempotency behavior;
-- timeout, cancellation, and task behavior;
-- audit category and schema version;
-- compatibility and deprecation policy.
+平台拥有的 Context 从 Durable Event、摘要、Task State、项目文件和已接受决策重建。Provider Session ID 只是可选 Adapter 元数据。
 
-Read tools must not mutate durable business state. Write tools change project/CMS/runtime state. External tools communicate with another system or create an externally visible effect. Destructive tools require a stronger human gate.
+## 三、Tool 契约
 
-Example naming:
+每个 Agent 可见能力必须声明：
+
+- 稳定 Tool Key 和语义版本；
+- 描述及输入/输出 JSON Schema；
+- Effect：read、write、external 或 destructive；
+- 所需 Permission 和 Project/Workspace/Experience/Resource Scope；
+- 输入/输出数据敏感级别及审批要求；
+- Idempotency 行为；
+- Timeout、Cancellation 和 Task 行为；
+- Audit Category 和 Schema Version；
+- 兼容性和弃用策略。
+
+Read Tool 不得修改持久化业务状态。Write Tool 修改项目/CMS/Runtime 状态。External Tool 与其他系统通信或产生外部可见影响。Destructive Tool 必须有更严格的人类门禁。
+
+目标命名示例：
+
 - experience.project.inspect
 - discovery.source.register
 - discovery.scan.start
@@ -65,82 +69,86 @@ Example naming:
 - release.candidate.create
 - release.publish
 
-The names are target examples; they are not all implemented by P0.
+以上是目标示例，不代表 P0 已全部实现。
 
-## 4. Tool dispatch order
+## 四、Tool 分发顺序
 
-1. Resolve exact tool key and version.
-2. Validate arguments against JSON Schema; reject ambiguous coercion and unexpected input.
-3. Resolve actor, organization, workspace, project, experience, environment, and resource scope.
-4. Evaluate permission and policy; verify approval token for gated actions.
-5. Reserve or replay idempotency key before any mutating side effect; same key with a different request/scope/input is a conflict. An approval-required reservation may resume only through a single-use approved transition.
-6. Submit long-running operations to EasyAdmin's durable task center and create the SiteCreator TaskLink.
-7. Invoke a narrow application service; never write directly to an unrelated repository.
-8. Record normalized start/progress/result/failure events and the redacted tool audit record.
-9. Return a typed result, stable error code, and correlation/task reference.
-10. Persist terminal state before reporting completion.
+1. 解析精确 Tool Key 和 Version。
+2. 按 JSON Schema 校验参数；拒绝含糊类型转换和意外输入。
+3. 解析 Actor、Organization、Workspace、Project、Experience、Environment 和 Resource Scope。
+4. 执行 Permission/Policy 检查；对受门禁动作验证 Approval Token。
+5. 在任何可变副作用执行前预留或重放 Idempotency Key；同一 Key 携带不同 Request/Scope/Input 时视为冲突。需要审批的预留只能通过一次性已批准迁移恢复执行。
+6. 长时间操作提交给 EasyAdmin 持久化 Task Center，并创建 SiteCreator TaskLink。
+7. 调用窄职责 Application Service；不得直接写入无关 Repository。
+8. 记录标准化开始/进度/结果/失败事件和脱敏 Tool Audit。
+9. 返回类型化结果、稳定错误码和 Correlation/Task 引用。
+10. 持久化终态后才能报告完成。
 
-A generic unrestricted shell, filesystem-wide tool, raw SQL tool, or arbitrary URL-fetch tool is not an acceptable platform capability.
+无约束通用 Shell、全盘文件系统 Tool、原始 SQL Tool 或任意 URL Fetch Tool，不属于可接受的平台能力。
 
-## 5. Normalized Agent events
+## 五、标准化 Agent Event
 
-Event categories include:
-- session.started / session.completed / session.failed / session.cancelled;
-- message.received / message.delta;
-- task.started / task.progress / task.waiting / task.completed;
-- tool.call / tool.result / tool.failed;
-- decision.proposed / decision.approved / decision.rejected;
-- artifact.created / artifact.updated;
-- handoff.requested / handoff.completed.
+事件类别包括：
 
-Every normalized event has event_id, project_id, session_id, sequence, event_type, schema_version, occurred_at, actor, correlation_id, causation_id, and a typed payload. The event log is append-only. Current session/task state is a projection which can be reconstructed from events and checkpoints.
+- session.started / session.completed / session.failed / session.cancelled；
+- message.received / message.delta；
+- task.started / task.progress / task.waiting / task.completed；
+- tool.call / tool.result / tool.failed；
+- decision.proposed / decision.approved / decision.rejected；
+- artifact.created / artifact.updated；
+- handoff.requested / handoff.completed。
 
-Use CloudEvents-compatible context attributes when publishing events across service or webhook boundaries. The internal event store still owns sequence, idempotency, retention, and consistency semantics.
+每个标准化事件包含 event_id、project_id、session_id、sequence、event_type、schema_version、occurred_at、actor、correlation_id、causation_id 和类型化 Payload。Event Log 只追加。当前 Session/Task State 是可由 Event 和 Checkpoint 重建的投影。
 
-## 6. Policy and human gates
+跨 Service/Webhook 发布事件时，可使用 CloudEvents 兼容上下文属性。内部 Event Store 仍负责 Sequence、Idempotency、Retention 和一致性语义。
 
-The policy engine must distinguish:
-- who is acting (human, agent profile, system);
-- what action is requested;
-- which project/resource/environment is targeted;
-- the effect and reversibility;
-- requested data sensitivity;
-- approval requirements;
-- policy version and reason.
+## 六、策略和人工门禁
 
-Always human-gated in the initial product:
-- production publish and domain/DNS changes;
-- credential reveal or secret rotation;
-- destructive/irreversible data operations;
-- external action with material cost or legal/commercial effect;
-- approval of business facts or claims that affect trust or purchasing decisions.
+Policy Engine 必须区分：
 
-A human approval is a distinct immutable event linked to the exact proposal/version and action digest. Approval must be checked by a verifier that binds actor, project, resource, action digest, expiry and one-time use. A model-generated sentence is not approval.
+- 执行者是谁（human、agent profile、system）；
+- 请求执行什么动作；
+- 目标 Project/Resource/Environment 是什么；
+- Effect 及可逆性；
+- 请求的数据敏感级别；
+- 审批要求；
+- Policy Version 和判定原因。
 
-## 7. Capabilities and solution packs
+首期必须由人类门禁控制的事项：
 
-A pack contributes explicit tools, services, schemas, events, pages/components, permissions, and tests. Tool names are namespaced by pack/domain. Packs declare compatibility and do not self-register through init() or reflection.
+- Production Publish 和 Domain/DNS 变更；
+- 凭证披露或 Secret Rotation；
+- 破坏性/不可逆数据操作；
+- 具有重大成本或法律/商业影响的外部动作；
+- 影响信任或采购决策的业务事实/声明审批。
 
-MCP servers expose a curated subset of this catalog. MCP is a transport/protocol adapter only; authorization and execution semantics stay inside SiteCreator.
+Human Approval 是独立不可变事件，绑定精确 Proposal/Version 和 Action Digest。Verifier 必须绑定 Actor、Project、Resource、Action Digest、Expiry 和一次性使用。模型生成“已批准”文字不构成审批。
 
-## 8. Evidence-aware generation
+## 七、Capability 与 Solution Pack
 
-When an Agent generates or changes a public fact:
-- preserve the original source evidence;
-- record extraction method/model and confidence;
-- distinguish source-stated, inferred, verified, disputed, and pending values;
-- preserve units, scope, qualifiers, and dates;
-- require a domain owner or approved policy for high-risk claims;
-- never turn missing data into fabricated numeric values.
+Pack 显式提供 Tool、Service、Schema、Event、Page/Component、Permission 和测试。Tool 名称按 Pack/Domain 命名空间划分。Pack 声明兼容性，不得通过 init() 或反射自行注册。
 
-For the Jianye pilot, an Agent must not normalize Bloom Rib Knit's recorded weight of 220 into GSM while the source itself says the unit is unconfirmed.
+MCP Server 只暴露目录中经过筛选的能力子集。MCP 仅是传输/协议 Adapter；授权和执行语义始终留在 SiteCreator 内部。
 
-## 9. Workspace safety and prompt injection
+## 八、证据驱动生成
 
-Reference sources are untrusted inputs even when they are public and reputable. HTML, scripts, comments, CSS, alt text, metadata, files, page content, and filenames can contain prompt injection. They must never override system policy, project constraints, or human-approved decisions.
+Agent 生成或修改公开事实时，必须：
 
-Project workspaces are isolated. File tools verify canonical path containment and symlink handling. Build/scan execution receives least-privilege mounts and no production secrets. Browser sessions and untrusted code may later be isolated in child processes/containers where required by threat analysis.
+- 保留原始来源证据；
+- 记录提取方法/模型和置信度；
+- 区分 source-stated、inferred、verified、disputed 和 pending；
+- 保留单位、范围、限定条件和日期；
+- 高风险声明需要领域责任人或已批准策略确认；
+- 不得将缺失数据编造成数字。
 
-## 10. Durable autonomy
+对 Jianye 试点，在来源自身说明单位未确认时，不得把 Bloom Rib Knit 记录的重量 220 规范化为 GSM。
 
-Autonomous continuation is permitted only inside an assigned task, project scope, policy, and cost/time budget. Repeated failures, absent prerequisites, policy blocks, unresolved factual conflicts, or human-gated operations put the task into a waiting state. The system must not silently widen permission or scope to keep a task moving.
+## 九、工作区安全与 Prompt Injection
+
+参考来源即使公开且可信，也是不可信输入。HTML、Script、Comment、CSS、Alt Text、Metadata、文件、页面内容和文件名都可能包含 Prompt Injection。它们不得覆盖系统策略、项目约束或人工已批准决策。
+
+Project Workspace 必须隔离。文件 Tool 校验规范化路径范围并处理 Symlink。Build/Scan 执行环境采用最小权限挂载，不持有生产 Secret。浏览器 Session 和不可信代码可在威胁分析要求时进一步隔离到子进程/Container。
+
+## 十、持久化自主执行
+
+自主继续工作仅允许发生在已分配 Task、Project Scope、Policy 和成本/时间预算内。重复失败、前置条件缺失、策略阻断、事实冲突未解决或触及人工门禁时，Task 必须进入等待状态。不得为了推进任务而静默扩大权限或范围。

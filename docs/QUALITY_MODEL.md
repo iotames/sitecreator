@@ -1,66 +1,66 @@
-# Digital Experience Quality Model
+# 数字体验质量模型
 
-A successful build is not proof of a successful experience. Quality is evaluated against the accepted Blueprint and evidence, across the following dimensions.
+Build 成功不代表体验成功。质量必须依据已接受的 Blueprint 和证据评估，覆盖以下维度。
 
-## 1. Quality dimensions
+## 一、质量维度
 
-| Dimension | What is evaluated | Evidence |
+| 维度 | 评估内容 | 证据 |
 |---|---|---|
-| Functional | Routes, interactions, forms, validation, state transitions, API behavior | Automated browser/API tests and task records |
-| Visual | Layout, typography, spacing, image crop, responsive breakpoints, component consistency | Screenshot baselines, visual diffs, approved design tokens |
-| Accessibility | Keyboard, focus, semantics, names/roles, contrast, captions, error identification | Automated checks plus manual assistive-technology review |
-| Performance | Navigation, rendering, assets, API latency, resource budgets | Field/lab metrics and reproducible trace data |
-| Discoverability | Metadata, canonical URLs, structured data, internal links, sitemap, indexability | Crawl and structured-data reports |
-| Content integrity | Factual correctness, completeness, consistency, provenance, expiry | Claim register, source evidence, editorial approval |
-| Data quality | Schema validity, units, required fields, duplicates, relations, confidence | Validation reports and source-to-target reconciliation |
-| Security and privacy | Authentication, authorization, input validation, secrets, SSRF, CSP, consent, data minimization | Threat model, security tests, audit and privacy checks |
-| Localization | Locale completeness, formatting, translated URLs, language metadata, text expansion | Locale matrix and browser checks |
-| Resilience | Error states, retries, cancellation, rate limits, degradation, recovery | Fault injection and recovery reports |
-| Operational | Logs, metrics, traces, release traceability, restore/rollback | Release manifest and operations evidence |
+| 功能 | Route、交互、表单、校验、状态迁移、API 行为 | 自动化浏览器/API 测试和任务记录 |
+| 视觉 | 布局、字体、间距、图片裁切、响应式断点、组件一致性 | 截图基线、视觉 Diff、已批准 Design Token |
+| 无障碍 | 键盘、焦点、语义、名称/角色、对比度、字幕、错误识别 | 自动化检查及人工辅助技术审查 |
+| 性能 | Navigation、Rendering、Assets、API 延迟、资源预算 | 现场/实验室指标和可复现 Trace 数据 |
+| 可发现性 | Metadata、Canonical URL、Structured Data、站内链接、Sitemap、可索引性 | Crawl 和结构化数据报告 |
+| 内容完整性 | 事实准确性、完整性、一致性、来源、有效期 | 声明台账、来源证据、Editorial Approval |
+| 数据质量 | Schema 有效性、单位、必填字段、重复、关系、置信度 | 校验报告和 Source-to-Target 对账 |
+| 安全与隐私 | 认证、授权、输入校验、Secret、SSRF、CSP、Consent、数据最小化 | 威胁模型、安全测试、审计和隐私检查 |
+| 本地化 | Locale 完整性、格式、翻译 URL、语言 Metadata、文本膨胀 | Locale 矩阵和浏览器检查 |
+| 韧性 | 错误状态、重试、取消、速率限制、降级和恢复 | 故障注入和恢复报告 |
+| 运维 | 日志、指标、Trace、Release 可追溯、恢复/回滚 | Release Manifest 和运维证据 |
 
-## 2. Quality profiles
+## 二、质量配置
 
-Each project selects a named profile and may add stricter constraints. The baseline profile requires:
+每个 Project 选择命名质量配置，并可追加更严格约束。基线配置至少要求：
 
-- WCAG 2.2 AA target;
-- mobile and desktop viewport coverage;
-- all primary journeys have executable acceptance cases;
-- no broken first-party links or dead-end primary CTAs;
-- all forms have validation, accessible errors, spam controls, and safe submission handling;
-- all public content claims have a source and review state;
-- no unresolved critical/high security findings;
-- preview and production use the same runtime contract;
-- release artifact records source, data snapshot, test reports, and approver.
+- WCAG 2.2 AA 目标；
+- 覆盖移动和桌面 Viewport；
+- 所有主要 Journey 都有可执行验收用例；
+- 不存在损坏的站内链接或无出口的主要 CTA；
+- 所有表单具备校验、可访问错误提示、防垃圾信息和安全提交处理；
+- 所有公开内容声明都有来源和审查状态；
+- 不存在未解决的 Critical/High 安全发现；
+- Preview 和 Production 使用同一 Runtime 契约；
+- Release Artifact 记录 Source、Data Snapshot、测试报告和 Approver。
 
-A profile can add performance budgets and availability objectives when traffic and hosting requirements are known. Do not invent universal thresholds that may be wrong for a specific experience.
+已知流量和 Hosting 需求后，Quality Profile 可以增加性能预算和可用性目标。不得为某类 Experience 臆造普适阈值。
 
-## 3. Visual verification
+## 三、视觉验证
 
-1. Capture a baseline at documented viewport sizes and browser versions.
-2. Capture the candidate build under the same content fixture and environment.
-3. Compare page-level geometry, region-level image diff, and critical component regions.
-4. Ignore only explicitly reviewed dynamic regions; do not globally blur or mask failures.
-5. Keep the screenshot, diff, viewport, font state, browser version, and commit as artifacts.
-6. A human reviewer signs off subjective design fidelity where automated pixel comparison is insufficient.
+1. 在有记录的 Viewport 和 Browser Version 下采集基线。
+2. 使用相同内容 Fixture 和 Environment 采集 Candidate Build。
+3. 比较页面几何、区域图像 Diff 和关键 Component 区域。
+4. 只忽略经过审查的动态区域；不得全局模糊或遮挡失败项。
+5. 将截图、Diff、Viewport、字体状态、Browser Version 和 Commit 作为 Artifact 保存。
+6. 自动 Pixel Compare 不足以判断主观设计保真度时，必须由人工 Reviewer 签字。
 
-## 4. Content and claim verification
+## 四、内容与声明验证
 
-Every factual claim that can affect trust or a purchase decision has:
+每个可能影响信任或采购决策的事实声明必须包含：
 
-- claim key and exact asserted value;
-- entity and scope (company, facility, product, batch, time period);
-- unit and measurement basis;
-- source URL or uploaded evidence reference;
-- observed/verified date and expiry/review date;
-- confidence/status: observed, source-stated, verified, disputed, pending, expired;
-- owner and approver;
-- allowed publication scope.
+- Claim Key 和精确断言值；
+- 实体及范围（公司、设施、产品、批次、时间段）；
+- 单位和测量依据；
+- 来源 URL 或上传证据引用；
+- 观察/验证日期及到期/复审日期；
+- 置信度/状态：observed、source-stated、verified、disputed、pending、expired；
+- Owner 和 Approver；
+- 允许发布的范围。
 
-A value with an unknown unit cannot be silently normalized. A source statement is not automatically a verified fact. An Agent may identify gaps and propose corrections, but cannot turn an unverified value into an approved claim.
+单位未知的值不得静默标准化。来源陈述不自动等于已验证事实。Agent 可以识别缺口并建议修正，但不能把未经验证的值变为已批准声明。
 
-## 5. Release gates
+## 五、Release Gate
 
-- Blueprint acceptance before implementation scope is frozen.
-- Functional, visual, accessibility, data, security, and SEO checks before release candidate approval.
-- Human approval for production publish, domain/DNS change, credential reveal, destructive data operation, and external actions with irreversible consequences.
-- Rollback verification against a previously approved immutable release.
+- 实施范围冻结前完成 Blueprint Acceptance。
+- Release Candidate Approval 前完成功能、视觉、无障碍、数据、安全和 SEO 检查。
+- Production Publish、Domain/DNS 变更、凭证披露、破坏性数据操作及具有不可逆后果的外部动作必须人工批准。
+- 回滚必须指向先前已批准的不可变 Release，并验证回滚行为。
