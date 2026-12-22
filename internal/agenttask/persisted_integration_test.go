@@ -39,12 +39,12 @@ func (e persistedIntegrationExecutor) Execute(ctx context.Context, request agent
 }
 
 type persistedIntegrationEnvironment struct {
-	db         *db.DB
-	store      *agentstore.Store
-	taskStore  *easytasks.SQLStore
-	center     *easytasks.PersistedCenter
-	executors  *agent.ExecutorRegistry
-	service    *RunService
+	db        *db.DB
+	store     *agentstore.Store
+	taskStore *easytasks.SQLStore
+	center    *easytasks.PersistedCenter
+	executors *agent.ExecutorRegistry
+	service   *RunService
 }
 
 func newPersistedIntegrationEnvironment(t *testing.T, executor persistedIntegrationExecutor) *persistedIntegrationEnvironment {
