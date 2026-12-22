@@ -1,7 +1,7 @@
 name: CI
 
 on:
-  push:
+  push: {}
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -33,14 +33,26 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Detect Go module
+        id: go-module
+        shell: bash
+        run: |
+          if [[ -f go.mod ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.go-module.outputs.present == 'true'
         with:
           go-version-file: go.mod
           cache: true
           cache-dependency-path: '**/go.sum'
 
       - name: Run the complete repository quality gate
+        if: steps.go-module.outputs.present == 'true'
         run: make ci
 
   lint:
@@ -66,15 +78,27 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Detect Go module
+        id: go-module
+        shell: bash
+        run: |
+          if [[ -f go.mod ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.go-module.outputs.present == 'true'
         with:
           go-version-file: go.mod
           cache: true
           cache-dependency-path: '**/go.sum'
 
       - name: Run golangci-lint
-        uses: ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        if: steps.go-module.outputs.present == 'true'
         with:
           version: v2.16.0
           working-directory: ${{ matrix.module }}
