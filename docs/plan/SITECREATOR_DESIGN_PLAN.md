@@ -45,7 +45,7 @@ Success measures:
 
 - cmd/sitecreator: only composition root and process entry.
 - apps: SiteCreator-specific application modules, handlers, and WebUI pages.
-- lib: reusable service projects and cross-project foundations.
+- lib: reusable service projects and cross-project foundations. Each reusable service is a nested Go module with its own go.mod; the root module consumes it through an explicit local replace and verifies it in the same CI workflow.
 - lib/easyadmin: pinned management platform dependency.
 - lib/easyadmin/lib/easyconf, easydb, easyserver: deeper foundation libraries maintained by their own repositories.
 - SiteCreator code must never be imported by EasyAdmin or by a lower-level library.

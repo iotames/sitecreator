@@ -59,7 +59,7 @@ The service libraries under lib are not required to depend on one another indisc
 - lib/agent owns provider-neutral executor and tool contracts plus orchestration semantics; it does not know the website database schema.
 - lib/foundation is reserved for truly cross-project primitives that EasyAdmin does not already supply. Do not create a parallel foundation package just to mirror EasyAdmin.
 
-The current repository starts with lib/agent and apps/factory. Other libraries and application modules are introduced only when a real implementation slice needs them.
+The current repository starts with lib/agent as a nested Go module and apps/factory as its first application consumer. Each reusable service under lib owns its go.mod and module boundary; the root module consumes it through an explicit local replace directive and verifies it in the same parent-repository workflow. This supports coordinated co-development without turning each service into an independently deployed process. A subproject is added only when a real consumer needs it.
 
 ## 4. EasyAdmin integration
 

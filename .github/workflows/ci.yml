@@ -17,9 +17,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Test
+      - name: Test application module
         run: go test ./...
-      - name: Vet
+      - name: Test reusable agent module
+        working-directory: lib/agent
+        run: go test ./...
+      - name: Vet application module
+        run: go vet ./...
+      - name: Vet reusable agent module
+        working-directory: lib/agent
         run: go vet ./...
       - name: Build
         run: go build -o bin/sitecreator ./cmd/sitecreator

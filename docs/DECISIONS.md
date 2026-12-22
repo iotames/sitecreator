@@ -14,7 +14,7 @@ Current decisions only. If a decision changes, update or remove the old current 
 | D8 | Agent identity, session state, context, events, and decisions are platform-owned durable data. | A provider session identifier is not a durable source of truth and must not prevent executor replacement. | Current |
 | D9 | Initial deployment is single-instance with EasyAdmin's SQLite baseline. | It matches the current verified admin baseline and minimizes setup cost. PostgreSQL support requires a complete integration and concurrency test matrix before being declared production-ready. | Current |
 | D10 | Project workspaces, templates, CMS data, and release artifacts have separate authorities. | Git owns source and schemas; CMS storage owns content state; task/audit storage owns execution history; object storage owns binary evidence and immutable artifacts. | Current |
-| D11 | Publishing and other high-risk operations have explicit human authorization. | Autonomous implementation must not imply authority to change domains, disclose credentials, or publish externally. | Current |
+| D11 | Publishing and other high-risk operations have explicit human authorization. | Autonomous implementation must not imply authority to change domains, disclose credentials, or publish externally. | Current |\n| D12 | Reusable services under lib are nested Go subprojects. | Each reusable service owns its module boundary and contract; the root module pins it through a local replace and verifies it as part of the parent repository workflow. This keeps cross-project code reusable while allowing coordinated co-development. | Current |
 
 ## Considered but not selected
 

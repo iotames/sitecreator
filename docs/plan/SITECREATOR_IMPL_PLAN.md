@@ -6,7 +6,7 @@ Status: P0 foundation changes are authored on the architecture/bootstrap branch.
 
 This plan implements the minimum coherent foundation for the approved SiteCreator architecture:
 
-- root Go module and one command entry;
+- root Go module and one command entry;\n- nested Go module boundary for the reusable lib/agent project;
 - recursive EasyAdmin submodule dependency;
 - a SiteCreator factory module assembled through EasyAdmin;
 - provider-neutral Agent contracts and explicit tool registry;

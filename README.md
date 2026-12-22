@@ -35,7 +35,7 @@ make submodules
 make check
 ~~~
 
-Only Go is required to build the control plane. Browser-side development uses source files directly. Do not add package.json, lockfiles, npm scripts, or a frontend compilation step.
+Only Go is required to build the control plane. Reusable services under lib are nested Go modules and are tested independently by make check. Browser-side development uses source files directly. Do not add package.json, lockfiles, npm scripts, or a frontend compilation step.
 
 ## Architecture documents
 
