@@ -312,6 +312,9 @@ func (s *Store) TransitionSession(ctx context.Context, projectID, sessionID stri
 	if !validSessionTransition(expected, next) {
 		return agent.AgentEvent{}, fmt.Errorf("agentstore: %w: invalid session transition %q -> %q", agent.ErrConflict, expected, next)
 	}
+	if lifecycleEvent.EventType != "session."+string(next) {
+		return agent.AgentEvent{}, fmt.Errorf("agentstore: lifecycle event type must be session.%s", next)
+	}
 	if lifecycleEvent.ProjectID != projectID || lifecycleEvent.SessionID != sessionID {
 		return agent.AgentEvent{}, fmt.Errorf("agentstore: lifecycle event scope does not match session")
 	}
@@ -389,6 +392,15 @@ func (s *Store) AppendEvent(ctx context.Context, draft agent.AgentEventDraft) (a
 }
 
 func appendEventTx(ctx context.Context, tx *sql.Tx, draft agent.AgentEventDraft) (agent.AgentEvent, error) {
+	if len(draft.Payload) == 0 {
+		draft.Payload = json.RawMessage("{}")
+	}
+	if draft.OccurredAt.IsZero() {
+		draft.OccurredAt = time.Now().UTC()
+	}
+	if err := draft.Validate(); err != nil {
+		return agent.AgentEvent{}, err
+	}
 	now := time.Now().UTC()
 	res, err := tx.ExecContext(ctx,
 		`UPDATE sc_agent_session SET last_sequence = last_sequence + 1, updated_at = ?
