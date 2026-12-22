@@ -348,3 +348,103 @@ func TestSessionLifecycleUpdateAndEventAreAtomic(t *testing.T) {
 		t.Fatalf("completed session = %+v", completed)
 	}
 }
+
+func toolExecutionRecord(id, key, inputHash string) agent.ToolExecutionRecord {
+	return agent.ToolExecutionRecord{
+		ID: id, ProjectID: "project-1", SessionID: "session-1", RunID: "run-1",
+		ActorKind: agent.EventActorAgent, ActorID: "agent-lead",
+		ToolName: "site.project.inspect", ToolVersion: "1.0.0",
+		Effect: agent.EffectRead, IdempotencyKey: key, InputHash: inputHash,
+		Status: agent.ToolExecutionPending,
+	}
+}
+
+func TestToolExecutionReservationAndResultReplay(t *testing.T) {
+	_, store, _ := openTestStore(t)
+	createProfileAndSession(t, store, "provider.local")
+
+	first, reserved, err := store.ReserveToolExecution(context.Background(), toolExecutionRecord("tool-1", "idem-key-0001", "input-hash-a"))
+	if err != nil || !reserved {
+		t.Fatalf("first reservation = (%+v, %v, %v)", first, reserved, err)
+	}
+	existing, reserved, err := store.ReserveToolExecution(context.Background(), toolExecutionRecord("tool-2", "idem-key-0001", "input-hash-a"))
+	if err != nil || reserved {
+		t.Fatalf("duplicate reservation = (%+v, %v, %v)", existing, reserved, err)
+	}
+	if existing.ID != first.ID || existing.Status != agent.ToolExecutionPending {
+		t.Fatalf("duplicate returned wrong execution: %+v", existing)
+	}
+	if err := store.CompleteToolExecution(context.Background(), "project-1", first.ID,
+		[]byte("{\"ok\":true}"), "result-hash", time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	replayed, reserved, err := store.ReserveToolExecution(context.Background(), toolExecutionRecord("tool-3", "idem-key-0001", "input-hash-a"))
+	if err != nil || reserved {
+		t.Fatalf("completed replay reservation = (%+v, %v, %v)", replayed, reserved, err)
+	}
+	if replayed.Status != agent.ToolExecutionSucceeded || string(replayed.ResultJSON) != "{\"ok\":true}" {
+		t.Fatalf("completed record is not replayable: %+v", replayed)
+	}
+	conflicting, reserved, err := store.ReserveToolExecution(context.Background(), toolExecutionRecord("tool-4", "idem-key-0001", "different-input"))
+	if err != nil || reserved || conflicting.ID != first.ID || conflicting.InputHash == "different-input" {
+		t.Fatalf("mismatched duplicate = (%+v, %v, %v)", conflicting, reserved, err)
+	}
+}
+
+func TestToolExecutionSensitiveOutputIsNotStored(t *testing.T) {
+	_, store, _ := openTestStore(t)
+	createProfileAndSession(t, store, "provider.local")
+	record, reserved, err := store.ReserveToolExecution(context.Background(), toolExecutionRecord("tool-sensitive", "idem-key-secret", "input-hash"))
+	if err != nil || !reserved {
+		t.Fatalf("ReserveToolExecution = (%+v, %v, %v)", record, reserved, err)
+	}
+	if err := store.CompleteToolExecution(context.Background(), "project-1", record.ID, nil, "digest-only", time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	got, reserved, err := store.ReserveToolExecution(context.Background(), toolExecutionRecord("tool-retry", "idem-key-secret", "input-hash"))
+	if err != nil || reserved {
+		t.Fatalf("replay reservation = (%+v, %v, %v)", got, reserved, err)
+	}
+	if got.Status != agent.ToolExecutionSucceeded || len(got.ResultJSON) != 0 || got.ResultDigest != "digest-only" {
+		t.Fatalf("sensitive result storage = %+v", got)
+	}
+}
+
+func TestToolExecutionOutcomeTransitionsAndPolicyAudit(t *testing.T) {
+	_, store, _ := openTestStore(t)
+	createProfileAndSession(t, store, "provider.local")
+	record, reserved, err := store.ReserveToolExecution(context.Background(), toolExecutionRecord("tool-denied", "idem-key-denied", "input-hash"))
+	if err != nil || !reserved {
+		t.Fatalf("ReserveToolExecution = (%+v, %v, %v)", record, reserved, err)
+	}
+	decision := agent.ToolPolicyDecisionRecord{
+		ID: "policy-denied", ExecutionID: record.ID, ProjectID: record.ProjectID,
+		SessionID: record.SessionID, ActorKind: record.ActorKind, ActorID: record.ActorID,
+		ToolName: record.ToolName, ToolVersion: record.ToolVersion,
+		InputHash: record.InputHash, ActionDigest: "action-digest",
+		Allowed: false, ApprovalRequired: false, PolicyVersion: "policy-v1",
+		ReasonCode: "NOT_ALLOWED", Reason: "project policy denied operation",
+	}
+	if err := store.RecordToolPolicyDecision(context.Background(), decision); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.FinishToolExecution(context.Background(), record.ProjectID, record.ID,
+		agent.ToolExecutionDenied, "POLICY_DENIED", "not allowed", time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.FinishToolExecution(context.Background(), record.ProjectID, record.ID,
+		agent.ToolExecutionSucceeded, "", "", time.Now().UTC()); err == nil {
+		t.Fatal("terminal execution must not transition again")
+	}
+	var allowed, approvalRequired int
+	var reasonCode string
+	err = store.db.QueryRowContext(context.Background(),
+		"SELECT allowed, approval_required, reason_code FROM sc_tool_policy_decision WHERE execution_id = ?",
+		record.ID).Scan(&allowed, &approvalRequired, &reasonCode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if allowed != 0 || approvalRequired != 0 || reasonCode != "NOT_ALLOWED" {
+		t.Fatalf("policy decision audit = %d/%d/%q", allowed, approvalRequired, reasonCode)
+	}
+}
