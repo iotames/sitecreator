@@ -1039,7 +1039,7 @@ func (s *Store) RecordToolPolicyDecision(ctx context.Context, decision agent.Too
 		execution.ToolVersion != decision.ToolVersion || execution.InputHash != decision.InputHash {
 		return fmt.Errorf("agentstore: %w: policy decision scope does not match execution", agent.ErrConflict)
 	}
-	_, err := s.db.ExecContext(ctx,
+	_, err = s.db.ExecContext(ctx,
 		"INSERT INTO sc_tool_policy_decision "+
 			"(id, execution_id, project_id, session_id, actor_kind, actor_id, tool_name, tool_version, input_hash, "+
 			"action_digest, allowed, approval_required, policy_version, reason_code, reason, created_at) "+
