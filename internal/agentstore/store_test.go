@@ -439,10 +439,13 @@ func TestToolExecutionOutcomeTransitionsAndPolicyAudit(t *testing.T) {
 	}
 	var allowed, approvalRequired int
 	var reasonCode string
-	err = store.db.QueryRowContext(context.Background(),
+	row, err := store.db.QueryRowContext(context.Background(),
 		"SELECT allowed, approval_required, reason_code FROM sc_tool_policy_decision WHERE execution_id = ?",
-		record.ID).Scan(&allowed, &approvalRequired, &reasonCode)
+		record.ID)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := row.Scan(&allowed, &approvalRequired, &reasonCode); err != nil {
 		t.Fatal(err)
 	}
 	if allowed != 0 || approvalRequired != 0 || reasonCode != "NOT_ALLOWED" {
@@ -499,8 +502,12 @@ func TestToolExecutionAndPolicyAuditCannotCrossProjectScope(t *testing.T) {
 		t.Fatalf("mismatched policy audit error = %v, want ErrConflict", err)
 	}
 	var count int
-	if err := store.db.QueryRowContext(context.Background(),
-		"SELECT COUNT(*) FROM sc_tool_policy_decision WHERE id = ?", decision.ID).Scan(&count); err != nil {
+	row, err := store.db.QueryRowContext(context.Background(),
+		"SELECT COUNT(*) FROM sc_tool_policy_decision WHERE id = ?", decision.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := row.Scan(&count); err != nil {
 		t.Fatal(err)
 	}
 	if count != 0 {

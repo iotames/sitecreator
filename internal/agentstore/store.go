@@ -1140,7 +1140,17 @@ func (s *Store) CreateTaskLink(ctx context.Context, link agent.AgentTaskLink) er
 		if status != string(agent.SessionActive) {
 			return fmt.Errorf("agentstore: %w: only an active session can be scheduled", agent.ErrConflict)
 		}
-		_, err := tx.ExecContext(ctx,
+		var activeTaskNo string
+		err := tx.QueryRowContext(ctx,
+			"SELECT task_no FROM sc_agent_task_link WHERE session_id = ? AND status IN (?, ?)",
+			link.SessionID, agent.AgentTaskPending, agent.AgentTaskRunning).Scan(&activeTaskNo)
+		if err == nil {
+			return fmt.Errorf("agentstore: %w: session already has active task %s", agent.ErrConflict, activeTaskNo)
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		_, err = tx.ExecContext(ctx,
 			"INSERT INTO sc_agent_task_link "+
 				"(id, task_no, project_id, session_id, run_id, task_kind, attempt_no, status, created_at, updated_at) "+
 				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
