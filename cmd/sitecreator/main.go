@@ -33,7 +33,7 @@ func run(ctx context.Context) (runErr error) {
 	}()
 
 	app := easyadmin.New().UseFactory(func(deps easyadmin.RuntimeDeps) (module.Module, error) {
-		return factory.NewWithDB(toolRegistry, executorRegistry, deps.DB)
+		return factory.NewWithRuntime(toolRegistry, executorRegistry, deps.DB, deps.Tasks)
 	})
 	return app.Run(ctx)
 }

@@ -583,3 +583,27 @@ func TestAgentTaskLinkRecoversInterruptedTasksAndWritesEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+func TestListEventsByCorrelationIDReturnsOnlyTheRequestedRun(t *testing.T) {
+	_, store, _ := openTestStore(t)
+	_, session := createProfileAndSession(t, store, "provider.local")
+	first := eventDraft("run-one-1", session.ID, "message.delta")
+	first.CorrelationID = "run-one"
+	second := eventDraft("run-two-1", session.ID, "message.delta")
+	second.CorrelationID = "run-two"
+	third := eventDraft("run-one-2", session.ID, "run.completed")
+	third.CorrelationID = "run-one"
+	for _, draft := range []agent.AgentEventDraft{first, second, third} {
+		if _, err := store.AppendEvent(context.Background(), draft); err != nil { t.Fatal(err) }
+	}
+	events, err := store.ListEventsByCorrelationID(context.Background(), session.ProjectID, session.ID, "run-one", 10)
+	if err != nil { t.Fatal(err) }
+	if len(events) != 2 { t.Fatalf("correlated events = %d, want 2: %+v", len(events), events) }
+	if events[0].ID != "run-one-1" || events[1].ID != "run-one-2" {
+		t.Fatalf("correlated event order = [%s, %s]", events[0].ID, events[1].ID)
+	}
+	if _, err := store.ListEventsByCorrelationID(context.Background(), session.ProjectID, "other-session", "run-one", 10); err == nil {
+		t.Fatal("event query must not leak events across sessions")
+	}
+}

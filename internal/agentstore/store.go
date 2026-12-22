@@ -490,6 +490,30 @@ func (s *Store) ListEvents(ctx context.Context, projectID, sessionID string, aft
 	return out, rows.Err()
 }
 
+
+func (s *Store) ListEventsByCorrelationID(ctx context.Context, projectID, sessionID, correlationID string, limit int) ([]agent.AgentEvent, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("agentstore: ListEventsByCorrelationID requires context")
+	}
+	if strings.TrimSpace(projectID) == "" || strings.TrimSpace(sessionID) == "" || strings.TrimSpace(correlationID) == "" {
+		return nil, fmt.Errorf("agentstore: project, session and correlation IDs are required")
+	}
+	if limit <= 0 { limit = 20 }
+	if limit > 100 { limit = 100 }
+	rows, err := s.db.QueryContext(ctx,
+		"SELECT "+eventColumns+" FROM sc_agent_event WHERE project_id = ? AND session_id = ? AND correlation_id = ? ORDER BY sequence_no ASC LIMIT ?",
+		projectID, sessionID, correlationID, limit)
+	if err != nil { return nil, err }
+	defer rows.Close()
+	out := make([]agent.AgentEvent, 0)
+	for rows.Next() {
+		event, err := scanEvent(rows)
+		if err != nil { return nil, err }
+		out = append(out, event)
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) SaveCheckpoint(ctx context.Context, checkpoint agent.AgentCheckpoint) error {
 	if ctx == nil {
 		return fmt.Errorf("agentstore: SaveCheckpoint requires context")
@@ -1161,7 +1185,7 @@ func (s *Store) CreateTaskLink(ctx context.Context, link agent.AgentTaskLink) er
 		_, err = appendEventTx(ctx, tx, agent.AgentEventDraft{
 			ID: eventID, ProjectID: link.ProjectID, SessionID: link.SessionID,
 			EventType: "task.pending", SchemaVersion: 1,
-			ActorKind: agent.EventActorSystem, ActorID: "sitecreator",
+			ActorKind: agent.EventActorSystem, ActorID: "sitecreator", CorrelationID: link.RunID,
 			Payload: payload, OccurredAt: link.CreatedAt,
 		})
 		return err
@@ -1259,7 +1283,7 @@ func (s *Store) TransitionTaskLink(ctx context.Context, projectID, taskNo string
 		_, err = appendEventTx(ctx, tx, agent.AgentEventDraft{
 			ID: eventID, ProjectID: projectID, SessionID: sessionID,
 			EventType: "task." + string(next), SchemaVersion: 1,
-			ActorKind: agent.EventActorSystem, ActorID: "sitecreator",
+			ActorKind: agent.EventActorSystem, ActorID: "sitecreator", CorrelationID: runID,
 			Payload: payload, OccurredAt: time.Now().UTC(),
 		})
 		return err
@@ -1322,7 +1346,7 @@ func (s *Store) RecoverInterruptedTaskLinks(ctx context.Context) ([]agent.AgentT
 			if _, err := appendEventTx(ctx, tx, agent.AgentEventDraft{
 				ID: eventID, ProjectID: link.ProjectID, SessionID: link.SessionID,
 				EventType: "task.interrupted", SchemaVersion: 1,
-				ActorKind: agent.EventActorSystem, ActorID: "sitecreator",
+				ActorKind: agent.EventActorSystem, ActorID: "sitecreator", CorrelationID: link.RunID,
 				Payload: payload, OccurredAt: time.Now().UTC(),
 			}); err != nil {
 				return err

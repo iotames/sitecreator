@@ -29,6 +29,7 @@ type SessionRepository interface {
 type EventRepository interface {
 	AppendEvent(context.Context, AgentEventDraft) (AgentEvent, error)
 	ListEvents(ctx context.Context, projectID, sessionID string, afterSequence int64, limit int) ([]AgentEvent, error)
+	ListEventsByCorrelationID(ctx context.Context, projectID, sessionID, correlationID string, limit int) ([]AgentEvent, error)
 }
 
 // CheckpointRepository stores versioned state projections tied to an exact event sequence.

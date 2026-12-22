@@ -2,11 +2,16 @@
 package factory
 
 import (
+	"context"
+	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/iotames/easyadmin/infra/db"
 	"github.com/iotames/easyadmin/infra/httpapi"
+	easytasks "github.com/iotames/easyadmin/infra/tasks"
 	"github.com/iotames/easyadmin/kernel/module"
+	agenttasks "github.com/iotames/sitecreator/apps/factory/tasks"
 	"github.com/iotames/sitecreator/internal/agentstore"
 	"github.com/iotames/sitecreator/lib/agent"
 	"github.com/iotames/sitecreator/lib/experience"
@@ -17,6 +22,7 @@ type Module struct {
 	executors *agent.ExecutorRegistry
 	kinds     *experience.Catalog
 	agentRepo agent.AgentRepository
+	runTasks  *agenttasks.RunService
 }
 
 func New(tools *agent.Registry, executors *agent.ExecutorRegistry) *Module {
@@ -46,12 +52,37 @@ func NewWithDB(tools *agent.Registry, executors *agent.ExecutorRegistry, databas
 	return m, nil
 }
 
+// NewWithRuntime composes SiteCreator repositories and the durable run handler
+// using resources owned by EasyAdmin. Handler registration occurs before Task Center freeze.
+func NewWithRuntime(tools *agent.Registry, executors *agent.ExecutorRegistry, database *db.DB, taskCenter *easytasks.PersistedCenter) (*Module, error) {
+	if taskCenter == nil { return nil, fmt.Errorf("factory: EasyAdmin Task Center is required") }
+	repository, err := agentstore.New(database)
+	if err != nil { return nil, err }
+	recoveryCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if _, err := repository.RecoverInterruptedTaskLinks(recoveryCtx); err != nil {
+		return nil, fmt.Errorf("factory: recover interrupted Agent TaskLinks: %w", err)
+	}
+	runTasks, err := agenttasks.NewRunService(repository, executors, taskCenter)
+	if err != nil { return nil, err }
+	m := New(tools, executors)
+	m.agentRepo = repository
+	m.runTasks = runTasks
+	return m, nil
+}
+
 // AgentRepository exposes the persistence port to SiteCreator application services.
 func (m *Module) AgentRepository() agent.AgentRepository {
 	if m == nil {
 		return nil
 	}
 	return m.agentRepo
+}
+
+// AgentRunTasks exposes the submission service; transports must authorize the project first.
+func (m *Module) AgentRunTasks() *agenttasks.RunService {
+	if m == nil { return nil }
+	return m.runTasks
 }
 
 func (m *Module) Manifest() module.Manifest {
