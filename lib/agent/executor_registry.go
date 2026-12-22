@@ -10,9 +10,9 @@ import (
 )
 
 const (
-	defaultExecutorTimeoutMillis int64 = 30_000
-	defaultExecutorMaxTimeoutMillis int64 = 5 * 60 * 1000
-	maxExecutorTimeoutMillis int64 = 24 * 60 * 60 * 1000
+	defaultExecutorTimeoutMillis       int64 = 30_000
+	defaultExecutorMaxTimeoutMillis    int64 = 5 * 60 * 1000
+	maxExecutorTimeoutMillis           int64 = 24 * 60 * 60 * 1000
 )
 
 type executorEntry struct {
