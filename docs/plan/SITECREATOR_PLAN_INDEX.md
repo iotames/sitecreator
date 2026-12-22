@@ -1,40 +1,39 @@
-# SiteCreator Plan Index
+# SiteCreator 阶段计划索引
 
-This file is the SiteCreator-specific index. The governing plan-directory workflow and lifecycle rules are defined by the adjacent `README.md` constitution.
+本文件是 SiteCreator 阶段索引。计划目录通用工作流程和生命周期规则，以同目录的 `README.md`（计划目录工作宪法）为准。
 
-## Governing SiteCreator documents
+## 一、总体计划文档
 
-- `SITECREATOR_DESIGN_PLAN.md`: platform-level product and architecture authority.
-- `SITECREATOR_IMPL_PLAN.md`: overall phase sequence and implementation red lines.
-- `TODO.md`: live execution state, dependencies, blockers and progress log.
-- `Pn_*_DESIGN_PLAN.md`: one design authority per phase.
-- `Pn_*_IMPL_PLAN.md`: implementation slices governed by that phase's design.
-- `STEPn_*.md`: independently verifiable work under `docs/plan/<PHASE>/`.
+- `SITECREATOR_DESIGN_PLAN.md`：平台产品与架构总体设计依据。
+- `SITECREATOR_IMPL_PLAN.md`：全局阶段顺序和实施红线。
+- `TODO.md`：当前执行状态、依赖、阻塞和进度记录。
+- `Pn_*_DESIGN_PLAN.md`：各阶段设计依据。
+- `Pn_*_IMPL_PLAN.md`：受该阶段设计约束的实施切片。
+- `STEPn_*.md`：位于 `docs/plan/<PHASE>/` 的可独立验收工作单元。
 
-The design plan defines purpose, boundaries, data/contracts, decisions and acceptance. The implementation plan defines scope, ordering, risks and verification. Each STEP defines exact work surface, actions, commands and completion criteria.
+DESIGN_PLAN 定义目标、边界、数据/接口契约、决策和验收；IMPL_PLAN 定义范围、顺序、风险和验证；STEP 定义具体动作、文件锚点、命令和完成标准。
 
-## Phase index
+## 二、阶段索引
 
-| Phase | Design | Implementation |
+| 阶段 | 设计方案 | 实施计划 |
 |---|---|---|
-| P1 Agent runtime | P1_AGENT_RUNTIME_DESIGN_PLAN.md | P1_AGENT_RUNTIME_IMPL_PLAN.md |
-| P2 Discovery and evidence | P2_DISCOVERY_DESIGN_PLAN.md | P2_DISCOVERY_IMPL_PLAN.md |
-| P3 Blueprint and design system | P3_BLUEPRINT_DESIGN_PLAN.md | P3_BLUEPRINT_IMPL_PLAN.md |
-| P4 Content, assets and workflow | P4_CONTENT_DESIGN_PLAN.md | P4_CONTENT_IMPL_PLAN.md |
-| P5 Dynamic runtime and authoring | P5_RUNTIME_DESIGN_PLAN.md | P5_RUNTIME_IMPL_PLAN.md |
-| P6 Quality, release and operations | P6_QUALITY_RELEASE_DESIGN_PLAN.md | P6_QUALITY_RELEASE_IMPL_PLAN.md |
-| P7 Solution packs and generalization | P7_SOLUTION_PACKS_DESIGN_PLAN.md | P7_SOLUTION_PACKS_IMPL_PLAN.md |
+| P1 Agent Runtime | P1_AGENT_RUNTIME_DESIGN_PLAN.md | P1_AGENT_RUNTIME_IMPL_PLAN.md |
+| P2 Discovery 与证据 | P2_DISCOVERY_DESIGN_PLAN.md | P2_DISCOVERY_IMPL_PLAN.md |
+| P3 Blueprint 与 Design System | P3_BLUEPRINT_DESIGN_PLAN.md | P3_BLUEPRINT_IMPL_PLAN.md |
+| P4 Content、Asset 与 Workflow | P4_CONTENT_DESIGN_PLAN.md | P4_CONTENT_IMPL_PLAN.md |
+| P5 Dynamic Runtime 与 Authoring | P5_RUNTIME_DESIGN_PLAN.md | P5_RUNTIME_IMPL_PLAN.md |
+| P6 Quality、Release 与 Operations | P6_QUALITY_RELEASE_DESIGN_PLAN.md | P6_QUALITY_RELEASE_IMPL_PLAN.md |
+| P7 Solution Pack 与平台通用性 | P7_SOLUTION_PACKS_DESIGN_PLAN.md | P7_SOLUTION_PACKS_IMPL_PLAN.md |
 
-## SiteCreator-specific execution rules
+## 三、SiteCreator 执行规则
 
-1. Inspect the current branch, worktree, pinned submodules, exact code, tests and plan files before resuming.
-2. The current product integration branch is `architecture/bootstrap`, associated with PR #1. Do not create another implementation branch while this PR remains the active integration unit.
-3. `main` is the handover/integration baseline. Keep status, branch ledger, work log and TODO synchronized there after merges and branch cleanup.
-4. Every surviving branch must contain `docs/plan/README.md`.
-5. Once a PR is merged and its merge commit is verified on the target branch, delete the corresponding feature branch. Never delete main or an unmerged active branch.
-6. Never mark an item implemented without exact source anchors and a passing verification.
-7. Use EasyAdmin's durable Task Center for long-running work; do not create a second generic scheduler.
-8. Keep reference data, inferred facts, verified facts, rights status and human approval distinct.
-9. Publishing, DNS/domain changes, credential reveal and destructive production operations require explicit authorization.
+1. 恢复工作前检查 Branch、Worktree、Submodule 固定版本、代码、测试和计划文件。
+2. 新工作从 main 开始；同一实施切片只保留一个活动实现分支。
+3. 每个仍存在的分支必须包含 `docs/plan/README.md`。
+4. PR 合并且 Merge Commit 在目标分支验证后，立即删除源功能分支；不得删除 main 或未合并的活动分支。
+5. 没有源码锚点和通过的验证命令，不得标记为已实现。
+6. 长任务复用 EasyAdmin Durable Task Center，不另建通用 Scheduler。
+7. 参考数据、推断、已验证事实、素材权利和人工审批必须分开记录。
+8. Production Publish、DNS/域名变更、凭证披露和破坏性操作必须明确授权。
 
-The initial P0 repository foundation was created under the user's explicit instruction to design, implement and push the platform baseline. P1 remains in progress; P2–P7 are planned and must be executed in dependency order.
+P0 平台基础已进入 main。P1 尚未端到端验收；P2–P7 按依赖顺序推进。

@@ -1,160 +1,98 @@
-# Jianye Textiles — Public Reference Audit
+# Jianye Textiles 公开参考网站初步审计
 
-Audit date: 2026-12-22
-Reference: https://jianyetextiles.com/
-Status: initial public-page audit; not a complete crawl and not an ownership/license assessment.
+**审计日期**：2026-12-22
+**参考网站**：https://jianyetextiles.com/
+**状态**：初步公开页面审计；不是完整 Crawl，也不构成素材所有权或许可证审查。
 
-## 1. Audit method and limits
+## 一、审计方法与限制
 
-The audit followed public internal links from the current home page and directly opened the discovered pages. No authenticated area, private API, origin server, admin panel, or unpublished data was accessed. The page inventory below is the set observed during this audit, not a claim that every URL on the domain has been enumerated.
+本次审计从当前首页沿公开站内链接浏览，并直接打开已发现页面。没有访问认证区域、私有 API、源站服务器、管理后台或未公开数据。页面清单仅代表本次实际观察，不表示已枚举域名下所有 URL。
 
-The public website is a living source. A later scan must preserve timestamped snapshots, redirects, response metadata, screenshots, DOM evidence, and checksums so a future agent can distinguish site changes from analysis drift.
+公开网站会持续变化。后续完整扫描必须保存带时间戳的 Snapshot、Redirect、Response Metadata、Screenshot、DOM Evidence 和 Checksum，以便区分网站变化与分析漂移。
 
-Only the structure and business meaning are summarized here. Public display does not establish permission to reuse photographs, brand marks, article copy, certificates, or other protected assets. The pilot must use authorized assets or replacement material unless the rights holder confirms reuse.
+本文只总结页面结构和业务含义。公开可见不代表可以复用照片、商标、文章、证书或其他受保护素材。除非权利人确认授权，试点只能使用已授权素材或自制替代材料。
 
-## 2. Experience classification
+## 二、Experience 分类
 
-Primary experience kind: product_catalog.
+主要 Experience Kind：`product_catalog`。
 
-Composed capabilities:
-- brand_experience: brand positioning, factory and supply-chain story;
-- content_site: product guides, sourcing education, event/news articles;
-- product_catalog: collections, fabric products, specifications, SKU and category navigation;
-- workflow_experience: contact, fabric inquiry, swatch request and quote preparation.
+组合能力：
+- `brand_experience`：品牌定位、工厂和供应链故事；
+- `content_site`：产品指南、采购知识、活动/新闻；
+- `product_catalog`：系列、面料产品、规格、SKU 和分类导航；
+- `workflow_experience`：Contact、Fabric Inquiry、Swatch Request 和报价准备。
 
-Observed public pages do not establish a cart, checkout, payment, inventory reservation, or order-management flow. Do not classify the current site as a transactional commerce storefront without additional evidence.
+本次观察没有证明存在 Cart、Checkout、Payment、Inventory Reservation 或 Order Management。没有进一步证据前，不得将当前网站定性为交易型 Commerce Storefront。
 
-Primary observed channel: web. Mobile responsiveness is a required test target but was not fully validated by this text-only audit.
+主要观察 Channel 为 Web。Mobile Responsive 是必须验证的目标，但本次文本审计没有完整验证移动端。
 
-## 3. Observed page inventory
+## 三、观察到的页面清单
 
-| Page / route | Experience role | Main content and behavior | Evidence URL |
-|---|---|---|---|
-| Home / | Brand + catalog entry | Hero, 3 product collections, garment-use entry points, swatch steps, company value proposition, metrics, contact, news, certification entry | https://jianyetextiles.com/ |
-| Rib & Stripe collection | Catalog collection | 12 listed results, collection filters, specification summaries, buying guide, FAQs, shortlist CTA | https://jianyetextiles.com/product-category/rib-stripe-knit-fabrics/ |
-| Textured & Essential collection | Catalog collection | 14 listed results, featured options, buying advice, FAQs, product cards | https://jianyetextiles.com/product-category/textured-essential-knit-fabrics/ |
-| Jacquard & Tweed-Look collection | Catalog collection | 8 listed results, decorative directions, buying guide, FAQs, related collections | https://jianyetextiles.com/product-category/jacquard-tweed-look-knit-fabrics/ |
-| Breeze Rib Knit | Product detail | SKU, composition, weight, overall/usable width, swatch terms, FAQ | https://jianyetextiles.com/product/breeze-rib-knit/ |
-| Bloom Rib Knit | Product detail | SKU, composition, 2x2 rib construction, incomplete weight-unit/width-basis qualification, swatch process | https://jianyetextiles.com/product/bloom-rib-knit/ |
-| Leaf Jacquard Knit | Product detail | SKU, composition, GSM, usable/total width, pattern review guidance, swatch CTA | https://jianyetextiles.com/product/leaf-jacquard-knit/ |
-| Tweed-Look Check | Product detail | Composition, GSM, width, related products, FAQ | https://jianyetextiles.com/product/tweed-look-check/ |
-| Women's Tops guide | Application experience | 3 garment directions, linked products, SKU, composition, incomplete measurement notes, sample validation guidance | https://jianyetextiles.com/womens-tops-knit-fabrics/ |
-| Women's Dresses guide | Application experience | 3 dress directions, products/SKUs, pattern/fit/drape/coverage guidance, sample CTA | https://jianyetextiles.com/womens-dresses-knit-fabrics/ |
-| About us | Company profile | Service indicators, R&D and brand claims, product and sustainability positioning | https://jianyetextiles.com/about-us-3/ |
-| Supply Chain | Capability story | Manufacturing/logistics claims, supplier collaboration, distribution center | https://jianyetextiles.com/supply-chain/ |
-| Contact us | Lead capture | Contact person, phone, WhatsApp, email, address, inquiry form and captcha | https://jianyetextiles.com/contact-us/ |
-| Blog archive | Editorial listing | Article cards, dates, summaries, archive navigation | https://jianyetextiles.com/blog/ |
-| Sample & quotation guide | Editorial / conversion support | Product identifiers, sample types, shipping, MOQ, units, and quote details | https://jianyetextiles.com/knit-fabric-sample-quotation-request/ |
-| Choose fabric for tops | Editorial / application support | Comparison and sourcing guidance | https://jianyetextiles.com/how-to-choose-knit-fabric-womens-tops/ |
-| Exhibition story | Editorial / company news | Exhibition narrative, sustainability statements, comments form | https://jianyetextiles.com/inside-our-elite-paris-booth-sustainability-meets-sculpture/ |
-
-Category result counts are those rendered by the observed pages on the audit date. Product category membership can overlap; do not sum them as unique SKU count.
-
-## 4. Primary user journeys
-
-### Journey A — Buyer finds a fabric and requests a swatch
-
-1. Arrive from search, referral, or direct URL.
-2. Understand Jianye's product proposition and supply capability.
-3. Enter through a product collection or garment application guide.
-4. Compare fabric type, composition, weight, width, hand feel, and related products.
-5. Record product name and SKU.
-6. Submit a swatch or matching inquiry with color, garment, quantity, destination, and required date.
-7. Receive human sales follow-up and confirmation.
-
-### Journey B — Buyer has a garment brief
-
-1. Choose the application guide for tops or dresses.
-2. Select an intended garment silhouette and surface direction.
-3. Compare suggested products and their known/unknown specifications.
-4. Understand which properties need physical sampling or testing.
-5. Request matching and supply the design brief.
-
-### Journey C — Buyer validates supplier credibility
-
-1. Review company, manufacturing, supply-chain, and sustainability content.
-2. Inspect evidence behind certifications and production claims.
-3. Ask a question or initiate a sourcing conversation.
-
-### Journey D — Buyer learns before contacting sales
-
-1. Discover a technical or sourcing article.
-2. Read guidance about fabric selection, samples, quantities, and shipping.
-3. Follow links to the relevant collection or product.
-4. Start an inquiry with a more complete brief.
-
-These journeys are inferred from the observed information architecture and calls to action. Conversion baselines, drop-off rates, and business targets have not been supplied.
-
-## 5. Domain data indicated by the reference
-
-### Fabric product
-
-- identity: product key, SKU, product name, alias/reference name;
-- classification: one or more collections and product tags;
-- composition: ordered fiber components and percentages;
-- construction: knit structure, surface, pattern, finish;
-- measurement: numeric value, unit, measurement basis, scope, status;
-- widths: overall width and usable/cutting width as separate attributes;
-- commercial state: in-stock/custom, MOQ rule, stock/quantity confirmation;
-- sampling policy: swatch cost, courier responsibility, dispatch rule, scope;
-- media: product photos, texture views, color references, source and rights;
-- relations: garment applications, guides, related products;
-- claims: performance, sustainability, certifications, provenance, evidence.
-
-Do not model all product details as an untyped description string. Do not merge distinct measurement concepts into a generic width or delivery field.
-
-### Other content types
-
-- ProductCollection
-- GarmentApplication
-- BuyingGuide / Article
-- CompanyProfile
-- Facility / SupplyChainCapability
-- CertificationRecord
-- ContactPerson
-- Inquiry / SwatchRequest
-- FAQ
-- News / ExhibitionStory
-- ClaimEvidence
-
-The catalog domain is separate from orders and commerce transactions.
-
-## 6. Content integrity findings requiring review
-
-| Finding | Observed evidence | Required system behavior |
+| 页面/Route | 体验职责 | 主要内容和行为 |
 |---|---|---|
-| Bloom weight unit is not confirmed | Product detail records weight 220 and explicitly says g/m² unit is to be confirmed | Keep value and unit status separate; block normalized GSM comparisons until confirmed |
-| Bloom width basis is not confirmed | Overall 150 cm / usable 145 cm are shown with a basis qualification | Preserve each measurement and the unresolved basis; do not label it as a cutting commitment |
-| Sampling policies have scope | Product pages distinguish free swatches, customer-paid courier, next-day dispatch; articles distinguish swatches from sample yardage and bulk orders | Model policy scope, trigger, dispatch versus delivery, exclusions, validity, and source |
-| Company metrics have different meanings | Home page shows 34+ years, 10,000+ designs, 15-day sampling; About page shows 1,000 items, 10,000+ SKC, 99% satisfaction and other service indicators | Do not collapse counts and durations into generic KPIs; retain claim definition, page, date, owner, and evidence |
-| Certification language needs evidence mapping | Company/about and article content mention various certifications; the audit did not inspect underlying certificates | Keep company-level and product-level certification claims distinct; require current evidence and scope before structured publication |
-| Application statements are qualified | Product guides repeatedly say suggested applications require sampling and testing | Preserve qualifiers; do not turn recommendations into tested performance assertions |
+| 首页 `/` | 品牌与目录入口 | Hero、3 个产品系列、服装用途入口、寄样步骤、公司价值主张、指标、联系、新闻和认证入口 |
+| Rib & Stripe 系列 | 产品集合 | 观察到 12 条结果、系列筛选、规格摘要、采购指南、FAQ 和 Shortlist CTA |
+| Textured & Essential 系列 | 产品集合 | 观察到 14 条结果、推荐选项、采购建议、FAQ 和 Product Card |
+| Jacquard & Tweed-Look 系列 | 产品集合 | 观察到 8 条结果、装饰方向、采购指南、FAQ 和相关系列 |
+| Breeze Rib Knit | 产品详情 | SKU、Composition、重量、总宽/可用宽、寄样条款和 FAQ |
+| Bloom Rib Knit | 产品详情 | SKU、Composition、2x2 Rib Construction；重量单位/宽度依据不完整 |
+| Leaf Jacquard Knit | 产品详情 | SKU、Composition、GSM、可用/总宽、花型确认建议和 Swatch CTA |
+| Tweed-Look Check | 产品详情 | Composition、GSM、Width、相关产品和 FAQ |
+| Women's Tops 指南 | 应用体验 | 3 种服装方向、关联产品、SKU、Composition、测量口径说明和样品建议 |
+| Women's Dresses 指南 | 应用体验 | 3 种裙装方向、产品/SKU、版型/合身/垂坠/遮盖建议和样品 CTA |
+| About Us | 公司介绍 | 服务指标、研发、品牌声明、产品和可持续发展定位 |
+| Supply Chain | 能力介绍 | 制造/物流声明、供应商合作和配送中心 |
+| Contact Us | 线索收集 | 联系人、电话、WhatsApp、Email、地址、询盘表单和验证码 |
+| Blog Archive | 编辑内容 | 文章卡片、日期、摘要和归档导航 |
+| Sample & Quotation Guide | 内容/转化支持 | 产品标识、样品类型、运输、MOQ、单位和报价细节 |
+| Choose Fabric for Tops | 内容/应用支持 | 面料对比和采购建议 |
+| Exhibition Story | 公司新闻 | 展会叙述及可持续发展声明 |
 
-The system should preserve source wording as evidence while presenting normalized, validated data separately. A model must not silently “fix” the website by inventing a unit, test result, certificate, inventory state, or delivery promise.
+完整 Crawl 需逐条保存原始 URL、Canonical URL、最终 URL、状态码和采集时间。
 
-## 7. Visual and interaction evidence still required
+## 四、初步领域模型
 
-The current audit does not establish final design tokens, exact responsive breakpoints, full header/menu behavior, all product variants, every form validation state, all pagination states, image crop behavior, keyboard accessibility, or performance. These must be captured with browser automation in the scan phase at agreed viewport sizes.
+候选领域对象：
+- FabricProduct、SKU、FabricCollection；
+- FiberComposition、FabricConstruction；
+- FabricMeasurement（数值、单位、测量依据、适用范围、来源和确认状态）；
+- GarmentApplication、BuyingGuide；
+- CompanyClaim、CertificationEvidence；
+- ContactPerson、SamplingPolicy、Inquiry、SwatchRequest。
 
-Required captures:
-- home page desktop/mobile and its major content regions;
-- each collection page with filter/pagination states;
-- product detail pages with gallery and inquiry action;
-- application guide pages;
-- contact form empty, invalid, and successful states where safely testable;
-- blog archive/article and navigation;
-- footer, menu, and keyboard focus order.
+同一产品应作为可复用实体，被集合、详情、服装应用和询盘流程引用，不得在多个页面重复维护事实。
 
-Do not submit real contact forms or send messages to the site owner during automated reconnaissance.
+## 五、关键数据风险与待确认项
 
-## 8. First-pass acceptance scope for the pilot
+1. **Bloom Rib Knit 测量口径**：页面显示重量数值 220，但当前证据未能确认单位/测量依据；不得擅自规范化为 GSM。
+2. **宽度字段**：区分 Total Width 与 Usable Width，保留测量范围、单位和来源。
+3. **Composition**：结构化保存纤维成分及比例，不只存展示文案。
+4. **MOQ 和寄样规则**：核对适用产品、数量、费用、快递责任和有效时间。
+5. **公司/工厂/供应链声明**：产能、质量体系、认证、可持续发展和交付能力须有来源并经责任人审核。
+6. **证书**：记录主体、编号、签发机构、有效期和适用范围证据。
+7. **图片/文章**：公开可见不等于有复制、下载或再发布权。
+8. **表单**：只检查字段、校验和交互，不在侦察阶段真实提交联系/询盘数据。
 
-- Reconstruct the observed information architecture and all explicitly selected page types.
-- Model collections, product specifications, garment applications, articles, company claims, sampling policies, contact, and inquiry records separately.
-- Keep unresolved specifications visible and prevent them from being represented as verified facts.
-- Implement the buyer journeys above through an editable CMS and shared runtime.
-- Match the approved visual reference at documented viewports.
-- Verify page metadata, structured data, keyboard and screen-reader usability, form behavior, link integrity, responsive layout, and performance profile.
-- Use licensed or newly created media. Reuse of original photos, logos, article copy, or certificates requires confirmed rights.
+## 六、主要采购方旅程
 
-Business KPI targets, access to owner-only data, full unique-SKU count, certificate files, source media rights, and production publishing authorization remain open inputs.
+1. 从品牌首页或搜索进入；
+2. 按针织类型/用途发现系列；
+3. 比较 SKU、Composition、结构和尺寸；
+4. 阅读服装应用指南并筛选候选面料；
+5. 查看样品和报价准备信息；
+6. 选择产品并提交 Swatch/Inquiry 请求；
+7. 销售人员人工跟进并确认技术/商业细节。
+
+异常路径包括规格缺失、单位/依据不清、素材权利不明和表单失败；系统应要求确认或提供经验证的替代方式，不得推断或编造。
+
+## 七、完整审计仍需工作
+
+- 全域路由、分页、资源和重定向 Crawl；
+- 桌面/移动截图、渲染 DOM 和主要交互状态；
+- 全部产品、SKU、分类和文章清单；
+- 图片/证书/文章的来源、权利和校验和；
+- 表单字段、校验、隐私/Consent 状态；
+- SEO Metadata、Structured Data、Sitemap 和外链关系；
+- 业务方确认单位、测量依据、MOQ、寄样政策、证书及声明。
+
+本文件是 P2 完整 Discovery 的初始证据，不得标记为“完整网站分析”，也不构成素材使用授权。
