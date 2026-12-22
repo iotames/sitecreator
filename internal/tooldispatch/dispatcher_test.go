@@ -406,3 +406,48 @@ func TestDispatcherCanResumeAfterApprovalRequired(t *testing.T) {
 		t.Fatalf("policy decisions = %d, want first attempt plus approved retry", len(audit.snapshot()))
 	}
 }
+
+type contextAwareTool struct {
+	countingTool
+}
+
+func (t *contextAwareTool) Execute(ctx context.Context, call agent.ToolCall) (agent.ToolResult, error) {
+	t.mu.Lock()
+	t.calls++
+	t.lastCall = call
+	t.mu.Unlock()
+	<-ctx.Done()
+	return agent.ToolResult{}, nil
+}
+
+func TestDispatcherTimeoutMarksMutationIndeterminate(t *testing.T) {
+	spec := baseToolSpec()
+	spec.TimeoutMillis = 5
+	tool := &contextAwareTool{countingTool: countingTool{spec: spec}}
+	policy := &fixedPolicy{decision: agent.ToolPolicyDecision{Allowed: true}}
+	dispatcher, executions, _ := newDispatcherForTest(t, tool, policy, nil)
+	_, err := dispatcher.Dispatch(context.Background(), baseScope(), baseInvocation())
+	if !errors.Is(err, agent.ErrToolExecutionFailed) {
+		t.Fatalf("timeout error = %v, want normalized execution failure", err)
+	}
+	records := executions.snapshot()
+	if len(records) != 1 || records[0].Status != agent.ToolExecutionIndeterminate {
+		t.Fatalf("timeout record = %+v", records)
+	}
+	if tool.count() != 1 {
+		t.Fatalf("timed out tool executed %d times", tool.count())
+	}
+}
+
+func TestDispatcherDoesNotExposeRawAdapterError(t *testing.T) {
+	tool := &countingTool{spec: baseToolSpec(), err: errors.New("API_KEY=do-not-leak")}
+	policy := &fixedPolicy{decision: agent.ToolPolicyDecision{Allowed: true}}
+	dispatcher, _, _ := newDispatcherForTest(t, tool, policy, nil)
+	_, err := dispatcher.Dispatch(context.Background(), baseScope(), baseInvocation())
+	if err == nil {
+		t.Fatal("expected normalized tool failure")
+	}
+	if strings.Contains(err.Error(), "do-not-leak") || strings.Contains(err.Error(), "API_KEY") {
+		t.Fatalf("raw adapter error leaked to Agent: %v", err)
+	}
+}
