@@ -84,3 +84,13 @@ func TestValidateHonorsCancelledContext(t *testing.T) {
 		t.Fatal("cancelled context must be honored")
 	}
 }
+
+func TestStrictJSONRejectsExcessiveNesting(t *testing.T) {
+	nested := strings.Repeat("[", MaxJSONDepth+1) + "0" + strings.Repeat("]", MaxJSONDepth+1)
+	instance := []byte("{\"value\":" + nested + "}")
+	err := New().Validate(context.Background(), "site.deep.test@1/input",
+		[]byte("{\"type\":\"object\"}"), instance)
+	if err == nil || !strings.Contains(err.Error(), "nesting depth") {
+		t.Fatalf("deeply nested JSON error = %v, want nesting depth rejection", err)
+	}
+}
