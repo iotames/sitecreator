@@ -1,6 +1,6 @@
 # SiteCreator Execution TODO
 
-Project state: In progress — DXP platform foundation verified; P1 Agent runtime started.
+Project state: In progress — DXP foundation and P1 executor/persistence implementation are on the feature branch; current exact HEAD verification is running.
 
 This file is the durable execution index. It is updated only from verified repository/CI/test/browser evidence.
 
@@ -10,14 +10,16 @@ This file is the durable execution index. It is updated only from verified repos
 - Working branch: architecture/bootstrap
 - Pull request: https://github.com/iotames/sitecreator/pull/1
 - Main is not changed by this work.
-- Current scope: DXP platform architecture, generalized Experience model, Jianye initial reference audit/Blueprint candidate, P1 Agent executor contract and registry.
+- EasyAdmin foundation fix: https://github.com/iotames/easyadmin/pull/4 (open; CI green at pinned commit `68e87baf7edfcdfcd97ce228d92f6b6370880a05`).
+- SiteCreator pins that exact EasyAdmin feature commit in `lib/easyadmin`; do not update to main until the dependency PR is merged.
+- Current scope: generalized DXP platform, Experience model, Jianye evidence baseline, Agent executor lifecycle, durable Agent sessions/events/checkpoints/handoffs.
 
 ## Phase status
 
 | Phase | Focus | Status |
 |---|---|---|
-| P0 | Platform foundation, DXP experience model, Jianye initial evidence baseline | Implemented; CI passed on commit 4392be19 |
-| P1 | Durable Agent runtime and governance | In progress — STEP1 contract/registry implemented; lifecycle/cancellation remains |
+| P0 | Platform foundation, DXP experience model, Jianye initial evidence baseline | Implemented; CI passed on baseline commit `4392be19` |
+| P1 | Durable Agent runtime and governance | In progress — STEP1 executor registry/lifecycle had a green CI baseline at `7c2ae1a`; STEP2 SQL persistence/replay is implemented but exact latest HEAD CI is pending. |
 | P2 | Multi-source discovery and evidence | Planned |
 | P3 | Experience Blueprint and design system | Planned |
 | P4 | Structured content, assets and workflow | Planned |
@@ -26,6 +28,22 @@ This file is the durable execution index. It is updated only from verified repos
 | P7 | Solution packs and second-experience proof | Planned |
 
 Design/implementation pair index: docs/plan/README.md.
+
+## P1 Agent runtime implementation state
+
+- [x] Provider-neutral executor contract, bounded concurrency, cancellation and timeout normalization.
+- [x] Optional executor lifecycle supervisor: ordered startup, readiness, rollback and reverse shutdown.
+- [x] Durable Agent Profile, Session, Event, Checkpoint and Handoff domain contracts.
+- [x] SQLite schema and EasyAdmin-managed DB adapter.
+- [x] Transactional session create/start event and lifecycle state/event changes.
+- [x] Transactional event sequence allocation and durable run-scoped EventSink.
+- [x] Checkpoint persistence, restart reopening and event replay projection.
+- [x] Transactional handoff request/completion, including executor change and context version.
+- [ ] Exact latest SiteCreator HEAD: app/module metadata, tests, vet, gofmt, architecture checks and build all green.
+- [ ] Add central Tool Dispatcher with JSON Schema validation, project/resource scope, permission checks, idempotency and execution audit.
+- [ ] Link Agent task identity/progress/recovery to EasyAdmin Task Center; do not add another generic scheduler.
+- [ ] Add provider adapter only after its execution protocol, permissions and process boundary are selected and reviewed.
+- [ ] Expose application services to HTTP/MCP only after authorization and event parity tests.
 
 ## Jianye pilot status
 
