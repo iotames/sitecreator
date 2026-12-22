@@ -769,9 +769,9 @@ func (s *Store) CompleteHandoff(ctx context.Context, projectID, handoffID string
 			return err
 		}
 		payload, _ := json.Marshal(map[string]any{
-			"handoff_id": handoff.ID,
+			"handoff_id":    handoff.ID,
 			"from_executor": handoff.FromExecutor,
-			"to_executor": handoff.ToExecutor,
+			"to_executor":   handoff.ToExecutor,
 		})
 		draft := agent.AgentEventDraft{
 			ID: eventID, ProjectID: handoff.ProjectID, SessionID: handoff.SessionID,
