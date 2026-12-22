@@ -1,0 +1,263 @@
+package agentstore
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"sync"
+	"testing"
+
+	"github.com/iotames/easyadmin/infra/db"
+	"github.com/iotames/sitecreator/lib/agent"
+	_ "modernc.org/sqlite"
+)
+
+func openTestStore(t *testing.T) (*db.DB, *Store, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "sitecreator-agent.db")
+	database, err := db.Open("sqlite", path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	database.EasyDB().GetSqlDB().SetMaxOpenConns(1)
+	store, err := New(database)
+	if err != nil {
+		_ = database.Close()
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = database.Close()
+	})
+	return database, store, path
+}
+
+func createProfileAndSession(t *testing.T, store *Store, executor string) (agent.AgentProfile, agent.AgentSession) {
+	t.Helper()
+	ctx := context.Background()
+	profile := agent.AgentProfile{
+		ID: "profile-1", ProjectID: "project-1", Key: "project_lead",
+		Role: "Project Lead", ExecutorKey: executor, Status: agent.ProfileActive,
+		Config: json.RawMessage(`{"dispatch":"enabled"}`), ConfigVersion: 1,
+	}
+	if err := store.CreateProfile(ctx, profile); err != nil {
+		t.Fatal(err)
+	}
+	session := agent.AgentSession{
+		ID: "session-1", ProjectID: "project-1", ProfileID: profile.ID,
+		ExecutorKey: executor, Status: agent.SessionActive, ContextVersion: 1,
+	}
+	if err := store.CreateSession(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+	return profile, session
+}
+
+func eventDraft(id, sessionID, eventType string) agent.AgentEventDraft {
+	return agent.AgentEventDraft{
+		ID: id, ProjectID: "project-1", SessionID: sessionID,
+		EventType: eventType, SchemaVersion: 1,
+		ActorKind: agent.EventActorAgent, ActorID: "agent-project-lead",
+		Payload: json.RawMessage(`{"message":"persisted"}`),
+	}
+}
+
+func TestConcurrentEventAppendAssignsUniqueMonotonicSequences(t *testing.T) {
+	_, store, _ := openTestStore(t)
+	_, session := createProfileAndSession(t, store, "provider.local")
+
+	const count = 32
+	var wg sync.WaitGroup
+	errs := make(chan error, count)
+	for i := 0; i < count; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			_, err := store.AppendEvent(context.Background(), eventDraft(
+				fmt.Sprintf("event-%02d", i), session.ID, "message.received"))
+			if err != nil {
+				errs <- err
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Errorf("AppendEvent: %v", err)
+	}
+	if t.Failed() {
+		return
+	}
+
+	events, err := store.ListEvents(context.Background(), session.ProjectID, session.ID, 0, count+1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != count {
+		t.Fatalf("event count = %d, want %d", len(events), count)
+	}
+	for i, event := range events {
+		want := int64(i + 1)
+		if event.Sequence != want {
+			t.Fatalf("event sequence[%d] = %d, want %d", i, event.Sequence, want)
+		}
+	}
+	gotSession, err := store.GetSession(context.Background(), session.ProjectID, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotSession.LastSequence != count {
+		t.Fatalf("last sequence = %d, want %d", gotSession.LastSequence, count)
+	}
+}
+
+func TestCheckpointAndEventHistorySurviveDatabaseRestart(t *testing.T) {
+	database, store, path := openTestStore(t)
+	_, session := createProfileAndSession(t, store, "provider.local")
+	for _, draft := range []agent.AgentEventDraft{
+		eventDraft("event-1", session.ID, "session.started"),
+		eventDraft("event-2", session.ID, "message.received"),
+	} {
+		if _, err := store.AppendEvent(context.Background(), draft); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkpoint := agent.AgentCheckpoint{
+		ID: "checkpoint-1", ProjectID: session.ProjectID, SessionID: session.ID,
+		Sequence: 1, SchemaVersion: 1, Summary: "Initial request captured",
+		State: json.RawMessage(`{"goal":"build experience"}`),
+	}
+	if err := store.SaveCheckpoint(context.Background(), checkpoint); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := db.Open("sqlite", path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened.EasyDB().GetSqlDB().SetMaxOpenConns(1)
+	recovered, err := New(reopened)
+	if err != nil {
+		_ = reopened.Close()
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+
+	gotSession, err := recovered.GetSession(context.Background(), session.ProjectID, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotSession.LastSequence != 2 || gotSession.ExecutorKey != "provider.local" {
+		t.Fatalf("recovered session = %+v", gotSession)
+	}
+	events, err := recovered.ListEvents(context.Background(), session.ProjectID, session.ID, 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 2 || events[1].Sequence != 2 {
+		t.Fatalf("recovered events = %+v", events)
+	}
+	gotCheckpoint, err := recovered.GetLatestCheckpoint(context.Background(), session.ProjectID, session.ID, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotCheckpoint.Sequence != 1 || gotCheckpoint.Summary != checkpoint.Summary ||
+		string(gotCheckpoint.State) != string(checkpoint.State) {
+		t.Fatalf("recovered checkpoint = %+v", gotCheckpoint)
+	}
+}
+
+func TestHandoffPersistsContextAndChangesExecutorAtomically(t *testing.T) {
+	_, store, _ := openTestStore(t)
+	_, session := createProfileAndSession(t, store, "provider.local")
+	handoff := agent.AgentHandoff{
+		ID: "handoff-1", ProjectID: session.ProjectID, SessionID: session.ID,
+		FromExecutor: "provider.local", ToExecutor: "provider.remote",
+		Reason: "Local context window exhausted", ActorKind: agent.EventActorAgent,
+		ActorID: "agent-project-lead",
+		Context: agent.HandoffContext{
+			Goal: "Complete Jianye textile experience",
+			CurrentStatus: "Discovery and blueprint completed",
+			CompletedWork: []string{"Reference audit", "Sitemap draft"},
+			RemainingWork: []string{"Product inventory", "Inquiry workflow"},
+			Artifacts: []agent.HandoffArtifact{{Path: "docs/case-studies/jianye-textiles/EXPERIENCE_BLUEPRINT.json"}},
+			Decisions: []string{"Keep catalog and commerce separate"},
+			Blockers: []string{"Confirm fabric weight unit"},
+			LastVerifiedTests: []string{"go test ./..."},
+		},
+	}
+	created, requestedEvent, err := store.CreateHandoff(context.Background(), handoff)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Status != agent.HandoffPending || requestedEvent.Sequence != 1 {
+		t.Fatalf("created handoff/event = %+v / %+v", created, requestedEvent)
+	}
+	waiting, err := store.GetSession(context.Background(), session.ProjectID, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if waiting.Status != agent.SessionWaiting || waiting.ExecutorKey != "provider.local" {
+		t.Fatalf("session after request = %+v", waiting)
+	}
+
+	completed, completedEvent, err := store.CompleteHandoff(context.Background(), session.ProjectID, handoff.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if completed.Status != agent.HandoffCompleted || completed.CompletedAt == nil {
+		t.Fatalf("completed handoff = %+v", completed)
+	}
+	if completedEvent.EventType != "handoff.completed" || completedEvent.Sequence != 2 {
+		t.Fatalf("completed event = %+v", completedEvent)
+	}
+	active, err := store.GetSession(context.Background(), session.ProjectID, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if active.Status != agent.SessionActive || active.ExecutorKey != "provider.remote" || active.ContextVersion != 2 {
+		t.Fatalf("session after completion = %+v", active)
+	}
+	history, err := store.ListHandoffs(context.Background(), session.ProjectID, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(history) != 1 || history[0].Context.Goal != handoff.Context.Goal ||
+		len(history[0].Context.RemainingWork) != 2 {
+		t.Fatalf("handoff history = %+v", history)
+	}
+}
+
+func TestRepositoryEnforcesProjectScopeAndCheckpointMonotonicity(t *testing.T) {
+	_, store, _ := openTestStore(t)
+	_, session := createProfileAndSession(t, store, "provider.local")
+	if _, err := store.GetSession(context.Background(), "another-project", session.ID); !errors.Is(err, agent.ErrNotFound) {
+		t.Fatalf("cross-project GetSession error = %v, want ErrNotFound", err)
+	}
+	if _, err := store.AppendEvent(context.Background(), eventDraft("event-1", session.ID, "session.started")); err != nil {
+		t.Fatal(err)
+	}
+	future := agent.AgentCheckpoint{
+		ID: "checkpoint-future", ProjectID: session.ProjectID, SessionID: session.ID,
+		Sequence: 2, SchemaVersion: 1, State: json.RawMessage(`{}`),
+	}
+	if err := store.SaveCheckpoint(context.Background(), future); !errors.Is(err, agent.ErrConflict) {
+		t.Fatalf("future checkpoint error = %v, want ErrConflict", err)
+	}
+	first := agent.AgentCheckpoint{
+		ID: "checkpoint-1", ProjectID: session.ProjectID, SessionID: session.ID,
+		Sequence: 1, SchemaVersion: 1, State: json.RawMessage(`{}`),
+	}
+	if err := store.SaveCheckpoint(context.Background(), first); err != nil {
+		t.Fatal(err)
+	}
+	duplicate := first
+	duplicate.ID = "checkpoint-duplicate"
+	if err := store.SaveCheckpoint(context.Background(), duplicate); !errors.Is(err, agent.ErrConflict) {
+		t.Fatalf("duplicate checkpoint error = %v, want ErrConflict", err)
+	}
+}
