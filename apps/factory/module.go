@@ -7,7 +7,7 @@ import (
 	"github.com/iotames/easyadmin/infra/db"
 	"github.com/iotames/easyadmin/infra/httpapi"
 	"github.com/iotames/easyadmin/kernel/module"
-	"github.com/iotames/sitecreator/apps/factory/agentstore"
+	"github.com/iotames/sitecreator/internal/agentstore"
 	"github.com/iotames/sitecreator/lib/agent"
 	"github.com/iotames/sitecreator/lib/experience"
 )
