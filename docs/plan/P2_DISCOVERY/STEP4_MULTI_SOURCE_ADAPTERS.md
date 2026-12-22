@@ -1,27 +1,32 @@
-# STEP4 — Document, repository, dataset and API adapters
+# STEP4 — 文档、仓库、数据集与 API 适配器
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Extend common evidence ingestion beyond public websites while retaining adapter-specific provenance.
+## 目标
 
-## Change surface
+在保留适配器特有来源信息的前提下，将公共证据采集扩展到公开网站以外的来源。
+
+## 变更范围
+
 - lib/discovery/adapters/
 - docs/STANDARDS.md
 - testdata/sources/
 
-## Implementation
-1. Define SourceAdapter and EvidenceSink contracts.
-2. Add document adapter for PDF/office/text with page/paragraph anchors.
-3. Add repository adapter with commit/tree/file/line provenance.
-4. Add OpenAPI/JSON Schema adapter for operation and schema inventories.
-5. Add CSV/JSON/JSONL dataset adapter with encoding/header/type findings.
-6. Treat all source data as untrusted and resource-limited.
-7. Preserve version/commit/etag/time and checksum for every source.
+## 实施步骤
 
-## Verification
-- go test ./...
-- Adapter contract tests against fixed document, repository, API and dataset fixtures.
+1. 定义 SourceAdapter 和 EvidenceSink 契约。
+2. 增加 PDF/Office/文本文档适配器，保留页码/段落锚点。
+3. 增加代码仓库适配器，保留 Commit/Tree/File/Line 来源。
+4. 增加 OpenAPI/JSON Schema 适配器，生成 Operation 和 Schema 清单。
+5. 增加 CSV/JSON/JSONL 数据集适配器，识别编码、表头、类型和异常。
+6. 所有来源数据均视为不可信输入，并受资源限额约束。
+7. 为每个来源保留版本、Commit、ETag、时间和校验和。
 
-## Completion criteria
-All adapters emit common capture/finding records and retain a source-specific evidence anchor.
+## 验证
+
+- `go test ./...`
+- 使用固定文档、代码仓库、API 和数据集 Fixture 执行适配器契约测试。
+
+## 完成标准
+
+所有适配器都产出统一 Capture/Finding 记录，并保留来源特有的证据锚点。
