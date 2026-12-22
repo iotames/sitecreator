@@ -16,6 +16,7 @@ import (
 
 func run(ctx context.Context) (runErr error) {
 	toolRegistry := agent.NewRegistry()
+	toolRegistry.Freeze()
 	executorRegistry := agent.NewExecutorRegistry()
 
 	supervisor, err := agent.NewExecutorSupervisor(executorRegistry)
