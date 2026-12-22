@@ -17,8 +17,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Resolve module graph
-        run: go mod tidy && cat go.mod && cat go.sum
+      - name: Verify application module metadata
+        run: go mod tidy && git diff --exit-code -- go.mod go.sum
+      - name: Verify reusable agent module metadata
+        working-directory: lib/agent
+        run: go mod tidy && git diff --exit-code -- go.mod go.sum
       - name: Test application module
         run: go test ./...
       - name: Test reusable agent module
