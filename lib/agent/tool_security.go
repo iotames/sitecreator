@@ -132,4 +132,3 @@ type ToolDispatcherDependencies struct {
 type ToolDispatcher interface {
 	Dispatch(context.Context, ToolScope, ToolInvocation) (ToolResult, error)
 }
-
