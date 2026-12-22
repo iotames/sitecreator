@@ -1,80 +1,93 @@
 # SiteCreator
 
-> **Agent-driven Digital Experience Engineering Platform** — a platform for engineering, operating, and evolving digital experiences through autonomous agents and governed human collaboration.
+> **Agent-driven Digital Experience Engineering Platform（智能体驱动的数字体验工程平台）**：通过受治理的智能体协作，工程化地发现、设计、构建、交付和持续演进各类数字体验。
 
-SiteCreator is not a website-only generator and is not a universal low-code editor. It provides a reusable engineering system for discovering, modeling, building, operating, and improving digital experiences. A website is one delivery form; product catalogs, customer portals, knowledge systems, campaign experiences, workflow applications, data experiences, and multi-channel services are other forms.
+SiteCreator 不是只能生成企业官网的工具，也不是试图用一个万能 Schema 表达所有业务的通用低代码平台。它提供一套可复用的数字体验工程体系。网站只是交付形态之一；产品目录、客户门户、知识库、活动体验、工作流应用、数据体验、嵌入式界面和 API 产品同样属于平台范围。
 
-## Current integration state
+## 当前项目状态
 
-The default branch is the handover and integration baseline. The first platform implementation is being reviewed in [PR #1](https://github.com/iotames/sitecreator/pull/1) from `architecture/bootstrap`. Until that PR is merged, the Go application source and Agent-runtime implementation described below are present in the feature branch, not in `main`.
+P0 平台基础已合并到 `main`。首个 P1 Agent Runtime 基础实现也已随 [PR #1](https://github.com/iotames/sitecreator/pull/1) 合入主分支，合并提交为 `4526848ccaa90e56c763be1cb44233df67db7ccd`。
 
-Always resume from [current status](docs/STATUS.md), [branch ledger](docs/BRANCHES.md), [work log](docs/WORK_LOG.md), and [execution TODO](docs/plan/TODO.md). Chat history is not project state.
+P1 仍在进行中：真实模型执行器、生产权限与审批适配器、真实 EasyAdmin PersistedCenter/SQLite 故障恢复验收、受保护的项目级任务提交入口及 MCP 适配尚未完成。请勿将基础实现或 CI 通过等同于整个 Agent 生命周期已经验收。
 
-## Product model
+接手工作必须以仓库文档为准，而不是依赖聊天记录：
 
-- **Platform core:** project/workspace management, Agent execution, evidence and discovery, experience blueprints, content and assets, runtime delivery, integrations, quality gates, release and operations.
-- **Experience kinds:** content sites, brand experiences, product catalogs, commerce storefronts, customer/partner portals, knowledge bases, documentation, campaigns, events, communities, data and workflow experiences, embedded experiences, and API experiences.
-- **Capability packs:** reusable abilities such as structured content, catalog, search, forms, identity, localization, workflow, personalization, analytics, and integration.
-- **Solution packs:** governed combinations of capabilities, templates, domain models, and workflows for a use case or industry. A solution pack is not a fork of the platform.
+1. [当前状态](docs/STATUS.md)
+2. [功能验收台账](docs/plan/FEATURE_ACCEPTANCE.md)
+3. [分支与 PR 台账](docs/BRANCHES.md)
+4. [工作日志](docs/WORK_LOG.md)
+5. [执行 TODO](docs/plan/TODO.md)
+6. [计划目录工作宪法](docs/plan/README.md)
+7. [代码审查与质量控制规范](docs/plan/REVIEW.md)
 
-The first full-stack pilot is Jianye Textile's B2B fabric discovery and inquiry experience. It exercises a brand/content site, structured product catalog, garment-application guides, supplier information, editorial content, and swatch/inquiry workflows. It does not assume checkout or order management because those flows were not observed in the public reference.
+## 产品模型
 
-## Runtime and technology baseline
+- **平台核心**：项目/工作区管理、Agent 执行、证据发现、Experience Blueprint、内容与素材、运行时交付、集成、质量门禁、发行和运维。
+- **Experience Kind**：内容网站、品牌体验、产品目录、电商 Storefront、客户/合作伙伴门户、知识库、文档站、营销活动、社区、数据体验、工作流体验、嵌入式体验和 API 体验。
+- **Capability Pack**：搜索、结构化内容、表单、身份、国际化、工作流、分析等可复用能力。
+- **Solution Pack**：面向某行业或场景的能力、领域模型、模板和工作流组合。Solution Pack 不是平台分叉。
 
-- **Go** owns the statically compiled control plane, business services, APIs, task coordination, Agent orchestration, data access, security, and release control.
-- **HTML, CSS, and native JavaScript ES modules** are the dynamic presentation and authoring layer. They run in the browser without npm, Node.js, bundlers, transpilers, or generated frontend bundles.
-- **Go html/template** renders server-side pages and SEO-critical content. Template source is loaded at runtime. Development preview can reload changed files without rebuilding or restarting the Go process.
-- **Structured content and Blueprint definitions** use versioned JSON contracts validated with JSON Schema at the boundary.
-- **EasyAdmin** is pinned at lib/easyadmin as a recursive Git submodule. Its own nested foundations remain managed by their own repositories.
+首个完整实战案例为 Jianye Textiles 的 B2B 面料发现与询盘体验，覆盖品牌内容、产品目录、服装应用指南、供应链说明、编辑内容以及寄样/询盘流程。公开参考站未显示购物车、在线支付或订单管理，因此不擅自推定存在这些能力。
 
-The visual editor changes structured page, section, content, and theme data. It does not turn arbitrary reference-site source into trusted executable code. Preview and published runtime use the same renderer and component contracts.
+## 技术与运行时基线
 
-## Quick start
+- **Go** 负责静态控制面：应用服务、授权、数据访问、Agent 生命周期、任务编排、安全和发行控制。
+- **HTML、CSS、原生 JavaScript ES Modules** 负责动态展示与编辑；正常编辑和预览不依赖 npm、Node.js、Bundler、Transpiler 或前端产物生成。
+- **Go html/template** 负责 SEO 关键页面的服务端渲染；模板从受控目录运行时加载。开发预览可在保存后刷新缓存，无需重新编译 Go 二进制或通常意义上的重启进程。
+- **结构化内容和 Blueprint** 使用带版本的 JSON 契约，并在边界进行 JSON Schema 校验。
+- **EasyAdmin** 作为管理后台与通用基础设施，固定为 Git Submodule 精确提交；不得跟随浮动分支。
 
-The application command below is available from the implementation branch now and from `main` after PR #1 is integrated. Clone recursively so EasyAdmin and its nested libraries are present:
+可视化编辑器修改的是结构化页面、区块、内容和主题数据。它不执行从参考网站抓取的任意 HTML/JavaScript。编辑预览与正式发布必须使用同一套渲染器和组件契约。
 
-~~~bash
+## 快速开始
+
+递归克隆仓库，以获得 EasyAdmin 及其嵌套依赖：
+
+```bash
 git clone --recurse-submodules https://github.com/iotames/sitecreator.git
 cd sitecreator
 go run ./cmd/sitecreator
-~~~
+```
 
-Default management address is inherited from EasyAdmin: http://127.0.0.1:19527.
+默认管理地址沿用 EasyAdmin：<http://127.0.0.1:19527>。
 
-Initial read-only endpoints:
-- GET /api/sitecreator/factory/status
-- GET /api/sitecreator/agent/tools
-- GET /api/sitecreator/agent/executors
-- GET /api/sitecreator/experience/kinds
+当前已实现的只读接口：
 
-The current implementation is a platform foundation. It does not yet claim to implement the complete autonomous Agent lifecycle, safe website scanner, CMS, visual editor, production website runtime, or release system.
+- `GET /api/sitecreator/factory/status`
+- `GET /api/sitecreator/agent/tools`
+- `GET /api/sitecreator/agent/executors`
+- `GET /api/sitecreator/experience/kinds`
 
-## Verification
+当前二进制包含平台基础、Agent 领域契约、持久化与工具分发基础设施；尚未提供完整自主建站生命周期、网站安全扫描器、完整 CMS、可视化编辑器、生产网站 Runtime 或发行系统。
 
-~~~bash
+## 验证
+
+```bash
 make submodules
 make ci
-~~~
+```
 
-The same `make ci` command is used by GitHub Actions. It validates recursive submodule pins, formatting, Go module metadata and checksums, tests, race detector, vet, build, and patch whitespace. The independent lint job runs golangci-lint across every first-party Go module.
+本地和 GitHub Actions 使用同一条 `make ci` 完整质量门禁，覆盖递归 Submodule 固定版本、gofmt、Go 模块元数据与校验和、测试、Race Detector、vet、生产构建和提交差异空白检查。独立 lint 矩阵覆盖根模块、`lib/agent` 和 `lib/experience`。
 
-No frontend toolchain is required. Reusable Go services under lib/ are nested Go modules and are tested independently as part of the parent repository workflow.
+前端不需要构建工具链。`lib/` 下的可复用 Go 服务属于独立嵌套模块，由根仓库 CI 分别验证。
 
-## Engineering documentation
+## 工程文档
 
-- [Current status](docs/STATUS.md)
-- [Branch and PR ledger](docs/BRANCHES.md)
-- [Work log](docs/WORK_LOG.md)
-- [Product and architecture](docs/ARCHITECTURE.md)
-- [Experience capability model](docs/EXPERIENCE_CAPABILITY_MODEL.md)
-- [Data model](docs/DATA_MODEL.md)
-- [Agent engineering](docs/AGENT_ENGINEERING.md)
-- [API contracts](docs/API.md)
-- [Standards baseline](docs/STANDARDS.md)
-- [Quality model](docs/QUALITY_MODEL.md)
-- [Roadmap](docs/ROADMAP.md)
-- [CI/CD engineering contract](docs/CI_CD.md)
-- [Jianye reference audit](docs/case-studies/jianye-textiles/REFERENCE_AUDIT.md)
-- [Engineering rules for Agents](AGENTS.md)
-- [Plan-directory constitution](docs/plan/README.md)
-- [SiteCreator phase plan index](docs/plan/SITECREATOR_PLAN_INDEX.md)
+- [项目状态](docs/STATUS.md)
+- [功能验收台账](docs/plan/FEATURE_ACCEPTANCE.md)
+- [分支与 PR 台账](docs/BRANCHES.md)
+- [工作日志](docs/WORK_LOG.md)
+- [产品与架构](docs/ARCHITECTURE.md)
+- [Experience 能力模型](docs/EXPERIENCE_CAPABILITY_MODEL.md)
+- [数据模型](docs/DATA_MODEL.md)
+- [Agent 工程契约](docs/AGENT_ENGINEERING.md)
+- [API 契约](docs/API.md)
+- [标准与互操作基线](docs/STANDARDS.md)
+- [数字体验质量模型](docs/QUALITY_MODEL.md)
+- [路线图](docs/ROADMAP.md)
+- [CI/CD 工程契约](docs/CI_CD.md)
+- [Jianye 参考网站审计](docs/case-studies/jianye-textiles/REFERENCE_AUDIT.md)
+- [Agent 工程规则](AGENTS.md)
+- [计划目录工作宪法](docs/plan/README.md)
+- [代码审查与质量控制规范](docs/plan/REVIEW.md)
+- [SiteCreator 分期计划索引](docs/plan/SITECREATOR_PLAN_INDEX.md)

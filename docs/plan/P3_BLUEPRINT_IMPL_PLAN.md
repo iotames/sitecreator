@@ -1,26 +1,30 @@
-# P3 — Experience Blueprint and Design System Implementation Plan
+# P3 — Experience Blueprint 与设计系统实施计划
 
-Status: planned.
+状态：待实施。
 
-| Step | Deliverable | Depends on | Verification |
+| STEP | 交付物 | 依赖 | 验证 |
 |---|---|---|---|
-| 1 | Blueprint JSON Schema, canonicalization, version and repository | P2 | schema fixtures, stable digest and immutable version tests |
-| 2 | Audience, journey and route/resource information architecture | Step 1 | graph validation, duplicate key and route tests |
-| 3 | Design system and component/interaction manifests | Step 1 | token/manifest compatibility tests |
-| 4 | Integration requirement, quality profile and executable acceptance cases | Steps 1-3 | schema and acceptance evaluator tests |
-| 5 | Blueprint diff, review, approval/rejection and audit | Steps 1-4 | approval digest, concurrency and permission tests |
+| 1 | Blueprint JSON Schema、规范化、版本和 Repository | P2 | Schema Fixture、稳定 Digest、不可变版本测试 |
+| 2 | Audience、Journey 和 Route/Resource 信息架构 | STEP1 | 图关系校验、重复 Key 和 Route 测试 |
+| 3 | Design System 及 Component/Interaction Manifest | STEP1 | Token/Manifest 兼容测试 |
+| 4 | 集成需求、质量配置和可执行验收用例 | STEP1–3 | Schema 与验收评估器测试 |
+| 5 | Blueprint Diff、Review、Approval/Reject 和审计 | STEP1–4 | Approval Digest、并发和权限测试 |
 
-Implementation rules:
-- Keep domain-specific entity semantics in the relevant solution pack.
-- Never silently coerce missing units or unresolved claims.
-- The Blueprint service cannot mutate evidence captures.
-- Human approval binds to exact immutable version and digest.
-- Implementation plan generation may use Agent proposals, but must preserve the traceability to Blueprint items.
+## 实施规则
 
-Risks:
-- Opaque model-generated JSON: normalize key entities and schema-validate every candidate.
-- Design drift: reference versioned token and component manifests.
-- Approval race: optimistic version and digest checks.
-- Scope expansion: every addition appears as a Blueprint delta and acceptance impact.
+- 领域专属实体语义留在对应 Solution Pack。
+- 不得静默转换缺失单位或未解决声明。
+- Blueprint Service 不得修改 Evidence Capture。
+- 人工审批必须绑定精确不可变版本及 Digest。
+- 实施计划可以由 Agent 提议生成，但必须保留与 Blueprint 条目的可追溯关系。
 
-Completion evidence: accepted Jianye Blueprint with source links, routes, data relationships, design tokens, interactions, integrations, quality profiles and executable acceptance cases.
+## 风险
+
+- 模型生成不透明 JSON：规范化关键实体，并校验每个候选 Schema。
+- 设计漂移：引用带版本的 Token 和 Component Manifest。
+- 审批竞态：采用乐观版本和 Digest 检查。
+- 范围膨胀：每项新增内容都必须体现在 Blueprint Delta 和验收影响中。
+
+## 完成证据
+
+一份经批准的 Jianye Blueprint，包含来源链接、路由、数据关系、设计 Token、交互、集成、质量配置和可执行验收用例。

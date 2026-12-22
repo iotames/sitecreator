@@ -1,29 +1,34 @@
-# STEP2 — Runtime template loading and development reload
+# STEP2 — Runtime Template 加载与开发热重载
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Load controlled Go templates and static HTML/CSS/ESM assets at runtime so permitted edits are visible in preview without frontend build or ordinary Go process restart.
+## 目标
 
-## Change surface
+运行时加载受控 Go Template 和静态 HTML/CSS/ESM 资源，使获准修改无需前端 Build 或通常意义上的 Go 进程重启即可显示在 Preview。
+
+## 变更范围
+
 - lib/rendering/templates/
 - lib/rendering/assets/
 - apps/delivery/preview/
 - tests/runtime/
 
-## Implementation
-1. Define an asset-source interface with workspace and immutable-release implementations.
-2. Restrict file resolution to canonical approved roots; reject traversal and symlink escape.
-3. Parse Go html/template with an allowlisted function map and contextual escaping.
-4. Track content and file revisions; invalidate only affected template/component caches.
-5. Provide explicit invalidation plus filesystem event observation for development workspaces.
-6. Serve native ESM and CSS from the current approved revision with proper content type and cache policy.
-7. Production reads immutable snapshots and does not watch workspaces.
+## 实施步骤
 
-## Verification
-- go test ./...
-- Temporary workspace edit/reload test.
-- Acceptance: save asset, request preview again, observe new output without frontend build or process restart.
+1. 定义 Asset Source Interface，支持 Workspace 和不可变 Release 两种实现。
+2. 文件解析限定在规范化后的批准根目录；拒绝路径穿越和 Symlink 逃逸。
+3. 使用白名单 Function Map 和上下文转义解析 Go html/template。
+4. 跟踪内容与文件版本，仅失效受影响的 Template/Component Cache。
+5. 为开发工作区提供显式失效接口和文件系统事件监听。
+6. 按正确 Content Type 和 Cache Policy 服务当前批准版本的原生 ESM/CSS。
+7. Production 读取不可变 Snapshot，不监听工作区。
 
-## Completion criteria
-Development edits take effect safely; production output remains immutable and rooted in a release snapshot.
+## 验证
+
+- `go test ./...`
+- 临时工作区修改/重载测试。
+- 验收：保存资源后再次请求 Preview，无需前端 Build 或进程重启即可观察新输出。
+
+## 完成标准
+
+开发修改安全生效；Production 输出保持不可变并以 Release Snapshot 为根。

@@ -1,27 +1,32 @@
-# STEP1 — Versioned content type and schema registry
+# STEP1 — 带版本的 Content Type 与 Schema Registry
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Implement ContentType manifests backed by JSON Schema with versioning and compatibility rules.
+## 目标
 
-## Change surface
+实现由 JSON Schema 支撑、具备版本和兼容性规则的 ContentType Manifest。
+
+## 变更范围
+
 - lib/content/types/
 - apps/cms/schema/
 - docs/DATA_MODEL.md
 - docs/STANDARDS.md
 
-## Implementation
-1. Define stable content type key, owner pack, semantic version, JSON Schema and lifecycle metadata.
-2. Validate the schema itself before registration.
-3. Bind every content revision to exact content type/schema version.
-4. Define compatible, conditionally compatible and breaking schema change categories.
-5. Add schema migration/preview contract; never rewrite historical revisions silently.
-6. Keep domain-specific types in solution packs and generic editorial types in the shared content service.
+## 实施步骤
 
-## Verification
-- go test ./...
-- JSON Schema valid/invalid payload and compatibility fixture tests.
+1. 定义稳定的 Content Type Key、所属 Pack、语义版本、JSON Schema 和生命周期元数据。
+2. 注册前先校验 Schema 本身。
+3. 每个 Content Revision 都绑定精确的 Content Type/Schema 版本。
+4. 定义兼容、有条件兼容和破坏性 Schema 变更类别。
+5. 定义 Schema Migration/Preview 契约；不得静默重写历史 Revision。
+6. 领域专属 Type 放入 Solution Pack；通用编辑内容 Type 放入共享 Content Service。
 
-## Completion criteria
-Every content entry validates against an immutable schema version and schema changes are reviewable.
+## 验证
+
+- `go test ./...`
+- JSON Schema 有效/非法 Payload 和兼容性 Fixture 测试。
+
+## 完成标准
+
+每个 Content Entry 都按不可变 Schema 版本校验，Schema 变更可审查。

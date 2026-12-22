@@ -1,13 +1,13 @@
-# P5 — Dynamic Runtime and Visual Authoring Implementation Plan
+# P5 — 动态 Runtime 与可视化编辑实施计划
 
-Status: planned.
+状态：待实施。
 
-| Step | Deliverable | Depends on | Verification |
+| STEP | 交付物 | 依赖 | 验证 |
 |---|---|---|---|
-| 1 | Runtime manifest, instance binding and route resolver | P3 | route, locale, compatibility and access tests |
-| 2 | Runtime template/static asset loader and development reload | P3, P4 | edit/reload acceptance without restart or build |
-| 3 | Versioned component/section registry and schema validation | Steps 1-2 | compatibility, missing-component and invalid-prop tests |
-| 4 | Native ESM visual editor and structured page composition | P4 | browser round-trip/editor interaction tests |
-| 5 | Shared renderer, SEO/accessibility and public preview parity | Steps 1-4 | screenshot equality, WCAG checks and route tests |
+| 1 | Runtime Manifest、Instance 绑定和 Route Resolver | P3 | Route、Locale、兼容性和访问测试 |
+| 2 | Runtime Template/静态资源加载器及开发热重载 | P3、P4 | 无重启/Build 的编辑与重载验收 |
+| 3 | 带版本的 Component/Section Registry 和 Schema 校验 | STEP1–2 | 兼容性、组件缺失和无效属性测试 |
+| 4 | 原生 ESM Visual Editor 和结构化页面组合 | P4 | 浏览器交互及 Editor Round-trip 测试 |
+| 5 | 共享 Renderer、SEO/无障碍和公开预览一致性 | STEP1–4 | 截图一致性、WCAG 检查和 Route 测试 |
 
-No package.json, lockfile or generated frontend bundle is introduced. Production release copies source assets to an immutable snapshot and records checksums.
+不得引入 package.json、Lockfile 或生成式前端 Bundle。Production Release 将源码资源复制到不可变 Snapshot，并记录校验和。

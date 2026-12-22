@@ -1,29 +1,34 @@
-# STEP2 — Content entries, revisions and relations
+# STEP2 — Content Entry、Revision 和关系
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Implement reusable content entities and immutable revision history with typed relationships.
+## 目标
 
-## Change surface
+实现可复用内容实体及不可变 Revision 历史，并支持类型化关系。
+
+## 变更范围
+
 - lib/content/entries/
 - lib/content/relations/
 - apps/cms/api/
 - db/migrations/
 - docs/DATA_MODEL.md
 
-## Implementation
-1. Implement entry create/read/update/query using stable public keys.
-2. Store immutable revision with schema version, actor and provenance.
-3. Use optimistic concurrency for draft updates.
-4. Implement typed relations and taxonomy assignment with ownership validation.
-5. Keep PageComposition separate from content entities.
-6. Provide APIs for listing, detail, revision diff and restore-to-new-revision.
-7. Ensure project/experience scope is checked in service and repository.
+## 实施步骤
 
-## Verification
-- go test ./...
-- Transaction, optimistic concurrency, cross-project access and relation integrity tests.
+1. 使用稳定公开 Key 实现 Entry 的创建、读取、更新和查询。
+2. 保存不可变 Revision，并记录 Schema Version、Actor 和 Provenance。
+3. 草稿更新使用乐观并发控制。
+4. 实现类型化关系和 Taxonomy 绑定，并校验数据归属。
+5. PageComposition 与 Content Entity 保持独立。
+6. 提供列表、详情、Revision Diff 和恢复为新 Revision 的 API。
+7. 在 Service 和 Repository 层校验 Project/Experience Scope。
 
-## Completion criteria
-One product/article/entity can be referenced across multiple pages without duplicated source-of-truth fields.
+## 验证
+
+- `go test ./...`
+- 事务、乐观并发、跨项目访问和关系完整性测试。
+
+## 完成标准
+
+同一产品/文章/实体可被多个页面引用，不会复制多个事实源字段。

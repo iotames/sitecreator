@@ -1,28 +1,33 @@
-# STEP3 — Quality profiles and acceptance runner
+# STEP3 — Quality Profile 与验收 Runner
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Build a reusable quality evaluator across digital-experience types, with explicit required dimensions and fail-closed release rules.
+## 目标
 
-## Change surface
+构建适用于不同数字体验类型的可复用质量评估器，明确必需维度并执行 Fail-closed Release 规则。
+
+## 变更范围
+
 - lib/quality/profile/
 - lib/quality/runner/
 - apps/delivery/quality/
 - docs/QUALITY_MODEL.md
 
-## Implementation
-1. Define quality profile schema and project binding.
-2. Register evaluators for functional, content/data, accessibility, security/privacy, localization, resilience and SEO.
-3. Define severity, evidence requirements and policy thresholds.
-4. Distinguish automated pass/fail, not-applicable, skipped, human-review-required and inconclusive.
-5. Make critical/high policy findings block candidate approval.
-6. Persist exact tool/evaluator versions, input artifact digests and report.
-7. Prevent an Agent from self-approving quality or release.
+## 实施步骤
 
-## Verification
-- go test ./...
-- Seeded finding, false-green, skipped-test and policy-gate tests.
+1. 定义 Quality Profile Schema 和 Project Binding。
+2. 注册功能、内容/数据、无障碍、安全/隐私、本地化、韧性和 SEO Evaluator。
+3. 定义严重级别、证据要求和策略阈值。
+4. 区分自动化通过/失败、不适用、跳过、需要人工审查和无法判定。
+5. Critical/High 级策略发现必须阻止 Candidate Approval。
+6. 持久化精确 Tool/Evaluator 版本、输入 Artifact Digest 和报告。
+7. 禁止 Agent 自行批准 Quality 或 Release。
 
-## Completion criteria
-Quality results are reproducible, evidence-backed and enforce the configured release gate.
+## 验证
+
+- `go test ./...`
+- 注入发现项、虚假全绿、跳过测试和策略门禁测试。
+
+## 完成标准
+
+质量结果可复现、有证据支撑，并强制执行配置的 Release Gate。

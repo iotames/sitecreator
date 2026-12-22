@@ -1,60 +1,60 @@
-# API Contract
+# API 契约
 
-The SiteCreator API is the machine-facing boundary shared by human UI, Agent tools, MCP adapters, automation, and external clients. A second API implementation for Agents is prohibited.
+SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Client 共用的机器接口边界。禁止为 Agent 另建一套绕过平台规则的 API 实现。
 
-## 1. Base rules
+## 一、基础规则
 
-- Use EasyAdmin's same-origin /api/ routing, authentication, CSRF, request ID, permission, and response semantics.
-- OpenAPI 3.2.1 is the source-controlled HTTP description. JSON Schema 2020-12 is used for nested contracts and validation.
-- API evolution is additive by default. Breaking changes require an explicit contract migration and deprecation period.
-- Every read/write is project/organization/environment scoped. UI visibility is not authorization.
-- Long-running work returns a durable task reference; it does not hold an HTTP request open for minutes.
-- Use stable resource keys in public contracts. Do not expose internal DB IDs as authorization tokens.
+- 使用 EasyAdmin 同源 `/api/` 路由、认证、CSRF、Request ID、权限和响应语义。
+- OpenAPI 3.2.1 是受版本控制的 HTTP 契约；JSON Schema 2020-12 用于嵌套契约和数据校验。
+- API 演进默认采用向后兼容的增量变更。破坏性变更必须有明确的契约迁移及弃用周期。
+- 每个读写操作都必须绑定组织、项目和环境范围。UI 中可见不代表已获授权。
+- 长时间任务返回持久化 Task Reference；不得让 HTTP Request 持续等待数分钟。
+- 公开契约使用稳定资源 Key，不得将内部数据库 ID 暴露为授权凭证。
 
-## 2. Implemented P0 endpoints
+## 二、P0 已实现接口
 
-| Method | Path | Purpose | State |
+| Method | Path | 用途 | 状态 |
 |---|---|---|---|
-| GET | /api/sitecreator/factory/status | Platform module readiness and catalog count | Implemented |
-| GET | /api/sitecreator/agent/tools | Sorted registered Agent tool definitions | Implemented; registry starts empty |
-| GET | /api/sitecreator/experience/kinds | Technology-neutral experience-kind catalog | Implemented |
+| GET | /api/sitecreator/factory/status | 平台模块就绪状态和目录数量 | 已实现 |
+| GET | /api/sitecreator/agent/tools | 已注册 Agent Tool 定义（排序后） | 已实现；当前 Registry 默认为空 |
+| GET | /api/sitecreator/experience/kinds | 技术中立的 Experience Kind 目录 | 已实现 |
 
-These are read-only foundation endpoints, not proof that the corresponding runtime, tools, or experience types are fully implemented.
+这些是基础设施只读接口，不代表对应 Runtime、Tool 或 Experience Type 已全部实现。
 
-## 3. Planned API groups
+## 三、规划中的 API 分组
 
-| Domain | Representative group | Scope |
+| 领域 | 代表性分组 | 范围 |
 |---|---|---|
-| Project | /api/sitecreator/projects | Organizations/workspaces/projects, state, workspaces |
-| Sources | /api/sitecreator/projects/{project}/sources | Reference URLs, repositories, documents, API descriptions, uploaded source |
-| Discovery | /api/sitecreator/projects/{project}/inspections | Scan tasks, snapshots, graph, findings, evidence |
-| Blueprint | /api/sitecreator/experiences/{experience}/blueprints | Candidate/version/diff/review/approval |
-| Packs | /api/sitecreator/packs | Pack discovery, compatibility, project binding, migrations |
-| Content | /api/sitecreator/experiences/{experience}/content | Content types, entries, revisions, taxonomy, localization |
-| Assets | /api/sitecreator/projects/{project}/assets | Upload, metadata, renditions, rights, provenance |
-| Runtime | /api/sitecreator/experiences/{experience}/preview | Preview sessions, route/component validation, render diagnostics |
-| Integration | /api/sitecreator/projects/{project}/connections | Connectors, mapping, test, sync, webhooks |
-| Quality | /api/sitecreator/experiences/{experience}/quality | Test profiles, execution, reports, evidence |
-| Delivery | /api/sitecreator/experiences/{experience}/releases | Build, candidate, approval, deploy, rollback |
-| Agent | /api/sitecreator/agent/* | Profiles, sessions, tasks, events, handoff, policy outcomes |
+| Project | /api/sitecreator/projects | 组织/工作区/项目、状态、工作目录 |
+| Sources | /api/sitecreator/projects/{project}/sources | 参考 URL、仓库、文档、API 描述和上传来源 |
+| Discovery | /api/sitecreator/projects/{project}/inspections | 扫描任务、快照、关系图、发现项和证据 |
+| Blueprint | /api/sitecreator/experiences/{experience}/blueprints | Candidate、Version、Diff、Review、Approval |
+| Packs | /api/sitecreator/packs | Pack 发现、兼容性、项目绑定和迁移 |
+| Content | /api/sitecreator/experiences/{experience}/content | Content Type、Entry、Revision、Taxonomy、本地化 |
+| Assets | /api/sitecreator/projects/{project}/assets | 上传、元数据、Rendition、权利和来源 |
+| Runtime | /api/sitecreator/experiences/{experience}/preview | Preview Session、Route/Component 校验、渲染诊断 |
+| Integration | /api/sitecreator/projects/{project}/connections | Connector、映射、测试、同步、Webhook |
+| Quality | /api/sitecreator/experiences/{experience}/quality | 测试配置、执行、报告和证据 |
+| Delivery | /api/sitecreator/experiences/{experience}/releases | Build、Candidate、Approval、Deploy、Rollback |
+| Agent | /api/sitecreator/agent/* | Profile、Session、Task、Event、Handoff、策略结果 |
 
-Exact route/request/response schemas are frozen with their implementing phase. The table is capability grouping, not an assertion that all routes exist.
+精确 Route、Request 和 Response Schema 在对应阶段实施时冻结。上表仅表示能力分组，不代表全部路由已经存在。
 
-## 4. Response and error rules
+## 四、响应和错误规则
 
-Follow EasyAdmin's formal response envelope:
-- success: ok=true, data, meta;
-- error: ok=false, error, meta;
-- request ID is exposed through meta.request_id.
+遵循 EasyAdmin 正式响应封套：
+- 成功：`ok=true`、`data`、`meta`；
+- 失败：`ok=false`、`error`、`meta`；
+- Request ID 通过 `meta.request_id` 返回。
 
-Use stable error codes for invalid schema, missing resource, conflict, version mismatch, permission denied, policy denied, approval required, idempotency conflict, unsupported contract, and external dependency failure.
+稳定错误码至少覆盖 Schema 非法、资源不存在、状态冲突、版本不匹配、权限拒绝、策略拒绝、需要审批、幂等冲突、不支持的契约及外部依赖失败。
 
-Do not return secrets, unrestricted filesystem paths, provider credentials, or unredacted sensitive task output in API responses.
+API Response 不得返回 Secret、无约束文件系统路径、Provider Credential 或未脱敏的敏感任务输出。
 
-## 5. Tool/API convergence
+## 五、Tool/API 收敛
 
-Human handlers, Agent tools, MCP tools, and event handlers call the same application service. They differ only in transport/identity context. Permission evaluation, validation, domain state transitions, idempotency, task lifecycle, and audit are enforced below the transport layer.
+人类 Handler、Agent Tool、MCP Tool 和事件 Handler 必须调用同一 Application Service，只在传输和身份上下文上存在差异。权限评估、校验、领域状态迁移、幂等、任务生命周期和审计都在 Transport 层以下统一执行。
 
-## 6. Events and webhooks
+## 六、事件与 Webhook
 
-External event delivery uses versioned, CloudEvents-compatible envelopes where appropriate. Webhook delivery is durable, retried, signed, idempotent, and observable. The internal event log remains the authoritative history.
+需要跨服务/Webhook 互操作时，使用带版本、兼容 CloudEvents 的 Envelope。Webhook 投递必须持久化、可重试、签名、幂等和可观测。内部 Event Log 仍是权威历史。

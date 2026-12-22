@@ -1,27 +1,32 @@
-# STEP2 — Extract B2B catalog and inquiry solution pack
+# STEP2 — 提取 B2B Catalog 与 Inquiry Solution Pack
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Extract reusable B2B product-catalog and inquiry capabilities while retaining Jianye brand/content/data as project-specific instance state.
+## 目标
 
-## Change surface
+提取可复用的 B2B 产品目录和询盘能力，同时将 Jianye 品牌/内容/数据保留为项目专属 Instance State。
+
+## 变更范围
+
 - lib/solutionpacks/b2b-catalog/
 - docs/case-studies/jianye-textiles/
 - tests/solutionpacks/b2b-catalog/
 
-## Implementation
-1. Extract generic catalog entities, filters, product attribute/specification schemas and inquiry workflow.
-2. Provide FabricProduct-related textile extensions only in a textile-specific sub-pack, not in the generic catalog core.
-3. Keep measurement value/unit/basis/scope/status and evidence separate.
-4. Keep MOQ/sample/quote policy distinct from cart/order/checkout.
-5. Add reusable components, Agent tools, APIs, events, permissions and sample fixtures.
-6. Move Jianye products, content, media, claims and branding into project fixtures/data, never pack source.
-7. Verify fresh-project installation and buyer journey.
+## 实施步骤
 
-## Verification
-- go test ./...
-- Fresh-project pack install and end-to-end catalog-to-inquiry tests.
+1. 提取通用 Catalog Entity、Filter、Product Attribute/Specification Schema 和 Inquiry Workflow。
+2. 纺织专属 FabricProduct 扩展放入纺织子 Pack，不得污染通用 Catalog Core。
+3. 分别保存测量值、单位、依据、范围、状态和证据。
+4. MOQ/样品/报价策略与 Cart/Order/Checkout 分离。
+5. 增加可复用 Component、Agent Tool、API、Event、Permission 和 Sample Fixture。
+6. Jianye 产品、内容、媒体、声明和品牌放入项目 Fixture/Data，绝不进入 Pack 源码。
+7. 验证全新 Project 安装和采购方用户旅程。
 
-## Completion criteria
-A clean project can use the pack without importing Jianye-specific data, branding or business assertions.
+## 验证
+
+- `go test ./...`
+- 全新 Project Pack 安装和 Catalog-to-Inquiry 端到端测试。
+
+## 完成标准
+
+干净的新 Project 可以使用 Pack，而不导入 Jianye 专属数据、品牌或业务声明。

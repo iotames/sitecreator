@@ -1,45 +1,45 @@
-# Standards and Interoperability Baseline
+# 标准与互操作基线
 
-This document selects standards for contracts and quality. It does not require implementing every feature of every standard.
+本文选择契约和质量所需的标准，不要求实现每项标准的全部能力。
 
-| Concern | Baseline | Adoption rule |
+| 关注点 | 基线 | 采用规则 |
 |---|---|---|
-| HTML semantics | WHATWG HTML Living Standard | Semantic document structure, native forms, predictable browser behavior |
-| CSS | Current W3C CSS specifications appropriate to target browser support | Native CSS; use design tokens and progressive enhancement |
-| Accessibility | WCAG 2.2 AA | Default product acceptance target; stricter contractual profile overrides |
-| API description | OpenAPI 3.2.1 | Source-controlled descriptions for public and internal HTTP contracts |
-| Structured schema | JSON Schema 2020-12 | Blueprint, content, tool input, component props, and integration payload validation |
-| Structured web data | Schema.org vocabulary with JSON-LD where useful | Search and entity semantics; do not emit unsupported claims |
-| Agent integration | MCP specification 2026-07-28 | Optional interoperable protocol adapter; internal services do not depend on MCP wire types |
-| Event envelope | CloudEvents 1.0.2-compatible attributes | Use for cross-service/webhook events where interoperability matters; internal event store may carry additional typed fields |
-| Observability | OpenTelemetry semantic conventions | Stable trace, span, metric, and log correlation across control plane and workers |
-| Security engineering | OWASP ASVS and OWASP Top 10 guidance | Threat models and verifiable controls; exact version is pinned in each security profile |
-| Localization | BCP 47 language tags and Unicode | Explicit locale, timezone, currency, and text direction; do not infer from IP |
-| Data interchange | CSV, JSON, JSONL, ZIP with manifests | Explicit schema, encoding, provenance, and validation reports |
+| HTML 语义 | WHATWG HTML Living Standard | 使用语义文档结构、原生表单和可预测浏览器行为 |
+| CSS | 目标浏览器支持范围内的当前 W3C CSS 规范 | 使用原生 CSS、Design Token 和渐进增强 |
+| 无障碍 | WCAG 2.2 AA | 默认产品验收目标；合同要求更严格时从其规定 |
+| API 描述 | OpenAPI 3.2.1 | 为公开和内部 HTTP 契约保存受版本控制的描述 |
+| 结构化 Schema | JSON Schema 2020-12 | 用于 Blueprint、Content、Tool Input、Component Props 和 Integration Payload 校验 |
+| Web 结构化数据 | Schema.org 词汇，适用时使用 JSON-LD | 用于搜索和实体语义；不得输出无依据声明 |
+| Agent 集成 | MCP Specification 2026-07-28 | 可选的互操作协议 Adapter；内部 Service 不依赖 MCP Wire Type |
+| Event Envelope | 兼容 CloudEvents 1.0.2 的属性 | 需要跨服务/Webhook 互操作时使用；内部 Event Store 可携带额外类型字段 |
+| 可观测性 | OpenTelemetry Semantic Conventions | 统一控制面和 Worker 的 Trace、Span、Metric、Log 关联 |
+| 安全工程 | OWASP ASVS 和 OWASP Top 10 指南 | 建立威胁模型和可验证控制；具体版本在每个安全配置中固定 |
+| 本地化 | BCP 47 Language Tag 和 Unicode | 显式记录 Locale、Timezone、Currency 和文本方向；不得根据 IP 推测 |
+| 数据交换 | 带 Manifest 的 CSV、JSON、JSONL、ZIP | 显式定义 Schema、Encoding、Provenance 和校验报告 |
 
-## Contract rules
+## 契约规则
 
-1. OpenAPI, JSON Schema, tool manifests, event schemas, and data dictionaries are versioned source artifacts.
-2. A schema change is classified as compatible, conditionally compatible, or breaking. Breaking changes require a migration or a new major contract version.
-3. HTTP API evolution is additive by default. Do not rely on undocumented response fields or runtime introspection.
-4. MCP is an adapter at the boundary. Domain services and policy checks must work without an MCP client.
-5. CloudEvents standardizes event metadata/interchange; it is not a replacement for the platform's durable event store, sequencing, idempotency, or task state machine.
-6. OpenTelemetry is for operational telemetry, not an audit ledger. Business audit records remain durable and queryable.
-7. Standards are adopted selectively. Do not add a broker, schema registry, identity provider, or third-party runtime solely because a standard exists.
+1. OpenAPI、JSON Schema、Tool Manifest、Event Schema 和 Data Dictionary 都是带版本的源文件。
+2. Schema 变更必须分类为兼容、有条件兼容或破坏性变更。破坏性变更需要 Migration 或新的 Major Contract Version。
+3. HTTP API 默认采用增量演进。不得依赖未文档化 Response Field 或运行时自省。
+4. MCP 是边界 Adapter。领域 Service 和 Policy Check 必须在没有 MCP Client 时仍可工作。
+5. CloudEvents 规范化 Event Metadata/交换格式，不取代平台 Durable Event Store、Sequence、Idempotency 或 Task State Machine。
+6. OpenTelemetry 服务于运维遥测，不是审计账本。业务审计记录必须持久化且可查询。
+7. 有选择地采用标准。不得仅因某标准存在就引入 Broker、Schema Registry、Identity Provider 或第三方 Runtime。
 
-## Version review
+## 版本复核
 
-The versions above were checked against their primary specifications on 2026-12-22. Review before each major release because standards and drafts evolve.
+上列版本于 2026-12-22 对照其官方规范检查。主要 Release 前应重新复核，因为标准和 Draft 会演进。
 
-Primary references:
+## 官方参考
 
-- WHATWG HTML: https://html.spec.whatwg.org/
-- W3C WCAG 2.2: https://www.w3.org/TR/WCAG22/
-- W3C CSS Snapshot 2026: https://www.w3.org/TR/css/
-- OpenAPI 3.2.1: https://spec.openapis.org/oas/latest.html
-- JSON Schema 2020-12: https://json-schema.org/specification
-- Schema.org: https://schema.org/
-- MCP 2026-07-28: https://modelcontextprotocol.io/specification/2026-07-28
-- CloudEvents releases: https://github.com/cloudevents/spec
-- OpenTelemetry semantic conventions: https://opentelemetry.io/docs/specs/otel/semantic-conventions/
-- OWASP: https://owasp.org/
+- WHATWG HTML：<https://html.spec.whatwg.org/>
+- W3C WCAG 2.2：<https://www.w3.org/TR/WCAG22/>
+- W3C CSS Snapshot 2026：<https://www.w3.org/TR/css/>
+- OpenAPI 3.2.1：<https://spec.openapis.org/oas/latest.html>
+- JSON Schema 2020-12：<https://json-schema.org/specification>
+- Schema.org：<https://schema.org/>
+- MCP 2026-07-28：<https://modelcontextprotocol.io/specification/2026-07-28>
+- CloudEvents Releases：<https://github.com/cloudevents/spec>
+- OpenTelemetry Semantic Conventions：<https://opentelemetry.io/docs/specs/otel/semantic-conventions/>
+- OWASP：<https://owasp.org/>

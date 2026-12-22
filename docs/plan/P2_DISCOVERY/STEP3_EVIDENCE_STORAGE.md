@@ -1,28 +1,33 @@
-# STEP3 — Immutable captures and evidence storage
+# STEP3 — 不可变采集件与证据存储
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Preserve exact inspected source artifacts and metadata so findings can be reconstructed and independently reviewed.
+## 目标
 
-## Change surface
+保存被检查来源的精确内容及元数据，使发现结果可重建、可独立审查。
+
+## 变更范围
+
 - lib/discovery/evidence.go
 - apps/factory/discovery/store/
 - db/migrations/
 - docs/DATA_MODEL.md
 
-## Implementation
-1. Define SourceCapture, SourceAsset, CrawlEdge and EvidenceFinding repository ports.
-2. Store HTML, text, DOM, screenshots, documents and API responses through EasyAdmin storage.
-3. Persist SHA-256 checksum, capture time, locator, MIME, size, extractor version and rights status.
-4. Deduplicate binary objects by checksum while preserving source relationships.
-5. Make captures immutable; corrections create a new capture.
-6. Add retention and deletion policy that respects audit/legal hold.
-7. Expose stable evidence anchors for page, DOM selector, line, region or document page.
+## 实施步骤
 
-## Verification
-- go test ./...
-- checksum/size/dedup/permission/retention and restore tests.
+1. 定义 SourceCapture、SourceAsset、CrawlEdge 和 EvidenceFinding Repository Port。
+2. 通过 EasyAdmin Storage 保存 HTML、文本、DOM、截图、文档和 API 响应。
+3. 持久化 SHA-256、采集时间、定位符、MIME、大小、提取器版本和权利状态。
+4. 按校验和对二进制对象去重，同时保留每个来源关系。
+5. Capture 创建后不可修改；修正必须创建新 Capture。
+6. 增加保留/删除策略，并尊重审计留存和法律保全。
+7. 为页面、DOM Selector、行、区域或文档页定义稳定证据锚点。
 
-## Completion criteria
-A finding links to an immutable capture and exact evidence anchor after restart.
+## 验证
+
+- `go test ./...`
+- 校验和、大小、去重、权限、保留和恢复测试。
+
+## 完成标准
+
+系统重启后，Finding 仍可关联不可变 Capture 和精确证据锚点。

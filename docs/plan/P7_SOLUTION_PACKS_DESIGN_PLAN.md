@@ -1,34 +1,34 @@
-# P7 — Solution Packs and Generalization Design Plan
+# P7 — Solution Pack 与平台通用性验证设计方案
 
-Status: planned; design authority for P7.
+状态：待实施；本文件是 P7 的设计依据。
 
-## Objective
+## 一、目标
 
-Prove SiteCreator is a reusable platform by extracting the Jianye B2B catalog/inquiry solution as a governed pack and validating a materially different experience kind without cloning pilot code or content.
+通过将 Jianye B2B 目录/询盘方案提取为受治理的 Pack，并在不复制试点代码或内容的情况下验证一种明显不同的 Experience Kind，证明 SiteCreator 是可复用平台。
 
-## Scope
+## 二、范围
 
-- Pack manifest, owner/license, kind, version, compatibility and dependency rules.
-- Pack registry/resolution/activation.
-- Pack services, tools, events, schemas, migrations, components, templates, permissions and acceptance fixtures.
-- B2B catalog/inquiry pack extracted from the Jianye pilot.
-- Second independent experience proof such as knowledge/documentation or customer portal.
-- Pack upgrade, migration preview, compatibility checks, deprecation and rollback.
+- Pack Manifest、Owner/License、Kind、版本、兼容性和依赖规则。
+- Pack Registry、解析和激活。
+- Pack Service、Tool、Event、Schema、Migration、Component、Template、Permission 和 Acceptance Fixture。
+- 从 Jianye 试点提取 B2B Catalog/Inquiry Pack。
+- 第二个独立 Experience 证明，例如知识/文档门户或客户门户。
+- Pack Upgrade、Migration Preview、兼容性检查、弃用和回滚。
 
-## Design decisions
+## 三、设计决策
 
-1. Pack source is versioned in Git; customer-specific configuration and data are instance state.
-2. Pack registration is explicit. No init hooks, reflection or directory scanning.
-3. Required/optional/conflicting dependencies are resolved before activation.
-4. A pack declares compatibility with SiteCreator API, runtime, component and schema versions.
-5. Pack migrations are explicit and previewable; immutable historical pack versions remain available for releases.
-6. Jianye brand, content, images, product records, claims and credentials do not enter reusable pack source.
-7. The second proof must differ in domain data and user journeys. A second similar corporate website does not prove platform generality.
-8. Commerce remains a separate solution pack; it is not a required feature of the B2B catalog pilot.
+1. Pack 源码在 Git 中版本化；客户专属配置和数据属于 Instance State。
+2. Pack 必须显式注册；不使用 init Hook、反射或目录扫描。
+3. 激活前解析 required/optional/conflicting 依赖。
+4. Pack 声明与 SiteCreator API、Runtime、Component 和 Schema 版本的兼容关系。
+5. Pack Migration 必须显式且可预览；历史 Release 引用的旧 Pack 版本必须保留。
+6. Jianye 品牌、内容、图片、产品记录、声明和凭证不得进入可复用 Pack 源码。
+7. 第二个验证项目必须在领域数据和用户旅程上明显不同；再做一个相似企业官网不能证明平台通用性。
+8. Commerce 是独立 Solution Pack，不是 B2B Catalog 试点的必需能力。
 
-## Acceptance
+## 四、验收标准
 
-- A fresh project can install and configure the B2B catalog/inquiry pack without copying Jianye data/code.
-- A materially different experience reuses shared platform foundations without importing Jianye-specific code.
-- Pack compatibility and upgrades are reviewable and testable.
-- No lower-level platform package imports a concrete solution pack.
+- 全新 Project 无需复制 Jianye 数据/代码即可安装和配置 B2B Catalog/Inquiry Pack。
+- 明显不同的 Experience 复用平台基础设施，不导入 Jianye 专属代码。
+- Pack 兼容性和升级过程可审查、可测试。
+- 低层平台包不得反向导入具体 Solution Pack。

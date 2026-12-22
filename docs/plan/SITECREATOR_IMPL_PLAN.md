@@ -1,56 +1,44 @@
-# SiteCreator — Platform Implementation Plan
+# SiteCreator — 平台实施总计划
 
-Status: master phase sequence. Current execution state is tracked in TODO.md.
+**状态**：阶段总顺序。当前执行状态以 `docs/plan/TODO.md` 为准。
 
-## Strategy
+## 一、实施策略
 
-Implement the platform as a modular Go monolith with one composition root. Reusable services are independent Go modules under lib and are explicitly pinned/tested by the root project. Do not create modules for hypothetical future functions.
+采用 Go Modular Monolith 和唯一 Composition Root。可复用 Service 是 `lib/` 下的独立 Go Module，由根项目显式固定并联合验证。不得为假想未来功能提前创建空模块。
 
-## Phase sequence
+## 二、阶段顺序
 
-| Phase | Deliverable | Main plan pair |
+| 阶段 | 交付内容 | 详细计划 |
 |---|---|---|
-| P0 | Repository foundation, EasyAdmin, Agent base contract, generalized Experience model, CI and Jianye evidence baseline | This initial PR and P0 baseline |
-| P1 | Durable Agent runtime, event/task lifecycle, tool dispatcher, policy, MCP | P1_AGENT_RUNTIME_* |
-| P2 | Multi-source discovery, safe scanner, immutable evidence and findings | P2_DISCOVERY_* |
-| P3 | Versioned Experience Blueprint, journeys, IA, design system and human approval | P3_BLUEPRINT_* |
-| P4 | Structured content, assets, rights/provenance, editorial workflow and inquiry primitives | P4_CONTENT_* |
-| P5 | No-build runtime, versioned components, native ESM editor and shared renderer | P5_RUNTIME_* |
-| P6 | Integrations, quality evaluation, immutable release, deployment and rollback | P6_QUALITY_RELEASE_* |
-| P7 | Solution pack registry, reusable B2B catalog/inquiry pack, second-kind proof and pack upgrades | P7_SOLUTION_PACKS_* |
+| P0 | 仓库基础、EasyAdmin、Agent 基础契约、通用 Experience 模型、CI 和 Jianye 证据基线 | 初始平台基线，已合并 |
+| P1 | 持久化 Agent Runtime、Event/Task 生命周期、Tool Dispatcher、Policy、MCP | P1_AGENT_RUNTIME_* |
+| P2 | 多源 Discovery、安全扫描器、不可变 Evidence 和 Finding | P2_DISCOVERY_* |
+| P3 | 版本化 Blueprint、Journey、IA、Design System 和人工审批 | P3_BLUEPRINT_* |
+| P4 | 结构化 Content、Asset、权利/来源、Editorial Workflow 和 Inquiry | P4_CONTENT_* |
+| P5 | 免前端构建 Runtime、版本化 Component、原生 ESM Editor 和共享 Renderer | P5_RUNTIME_* |
+| P6 | Integration、Quality Evaluation、不可变 Release、Deploy 和 Rollback | P6_QUALITY_RELEASE_* |
+| P7 | Solution Pack Registry、B2B Catalog/Inquiry Pack、第二种 Experience 验证和 Pack Upgrade | P7_SOLUTION_PACKS_* |
 
-## Global implementation rules
+## 三、全局实施约束
 
-- Read the paired phase design and implementation plan before a step.
-- Execute in dependency order; use TODO.md for current state.
-- Keep API, JSON Schema, data dictionary, Agent tools/events, migrations and tests synchronized.
-- No npm, Node.js, bundler, transpiler or required frontend build process.
-- Reuse EasyAdmin Task Center, storage, audit, auth, configuration and database public contracts.
-- No network/model/browser operation inside long DB transaction.
-- Keep source evidence, inference, verified fact and human approval distinct.
-- Publish/DNS/credential reveal/destructive changes require explicit human authorization.
-- A phase is not complete because its plan exists. Completion requires actual tests, browser evidence and acceptance review.
+- 每个 STEP 开始前阅读该阶段 DESIGN_PLAN 和 IMPL_PLAN。
+- 按依赖顺序执行，当前状态写入 TODO。
+- API、JSON Schema、数据字典、Agent Tool/Event、Migration 和测试必须同步。
+- 不要求 npm、Node.js、Bundler、Transpiler 或前端 Build。
+- 复用 EasyAdmin Task Center、Storage、Audit、Auth、Config 和 Database 契约。
+- 不在长数据库事务内执行网络/模型/浏览器操作。
+- 区分来源证据、推断、已验证事实和人工审批。
+- Production Publish、DNS、凭证披露和破坏性操作需人工授权。
+- 计划存在不代表功能完成；必须具备实际测试、浏览器证据和验收结论。
 
-## Verification baseline
+## 四、验证基线
 
-For every changed Go module:
-- go mod tidy and clean diff;
-- go test ./...;
-- go vet ./...;
-- gofmt validation.
+每个变更 Go Module：`go mod tidy`、`go test ./...`、`go vet ./...`、gofmt。
 
-For the root application:
-- go build ./cmd/sitecreator;
-- architecture dependency test;
-- module integration tests.
+根应用：`go build ./cmd/sitecreator`、架构依赖测试、模块集成测试。
 
-Later phases also require:
-- SSRF/security test matrix;
-- migration/restart/recovery integration tests;
-- browser functional/visual/responsive/accessibility tests;
-- content/data integrity validation;
-- release reproducibility and rollback tests.
+后续还需 SSRF/安全矩阵、Migration/Restart/Recovery 集成测试、浏览器功能/视觉/响应式/无障碍测试、内容/数据完整性验证和 Release/Rollback 测试。
 
-## Change control
+## 五、变更治理
 
-Work on focused branches and PRs. Do not force-push or rewrite shared history. Keep old pack/runtime/release versions available for rollback. Destructive migrations and external production actions require explicit approvals.
+在聚焦分支和 PR 上工作，不强推、不改写共享历史。回滚所需旧 Pack/Runtime/Release Version 必须保留。破坏性 Migration 和 Production 外部动作需要审批。PR 合并后验证 main CI、更新状态/交接文档并清理合并分支。

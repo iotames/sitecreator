@@ -1,28 +1,33 @@
-# STEP3 — Versioned component and section registry
+# STEP3 — 带版本的 Component 与 Section Registry
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Define explicit reusable components and page sections with versioned manifests, slots, states and validated properties.
+## 目标
 
-## Change surface
+定义显式可复用的 Component 和 Page Section，使用带版本 Manifest、Slots、States 和属性校验。
+
+## 变更范围
+
 - lib/rendering/components/
 - lib/rendering/sections/
-- pack manifests
+- Pack Manifest
 - docs/EXPERIENCE_CAPABILITY_MODEL.md
 
-## Implementation
-1. Define component key/version, description, slots, variants, property schema and asset references.
-2. Define accessibility contract and responsive behavior.
-3. Define section composition schema and allowed nested/related component rules.
-4. Register manifests explicitly from selected packs at composition/instance activation.
-5. Reject unknown component keys, incompatible versions and invalid properties.
-6. Keep component identity separate from a specific route/page type.
-7. Add deterministic fixture renderer for tests.
+## 实施步骤
 
-## Verification
-- go test ./...
-- Manifest compatibility, invalid property, missing component and deterministic registry tests.
+1. 定义 Component Key/Version、Description、Slots、Variants、Property Schema 和 Asset 引用。
+2. 定义无障碍契约和响应式行为。
+3. 定义 Section Composition Schema 以及允许嵌套/关联的 Component 规则。
+4. 在组合/Instance 激活时，从已选 Pack 显式登记 Manifest。
+5. 拒绝未知 Component Key、不兼容版本和非法属性。
+6. Component 身份与具体 Route/Page Type 分离。
+7. 增加确定性 Fixture Renderer 供测试使用。
 
-## Completion criteria
-Every page section references an explicit compatible component version; no reflection or directory scanning is required.
+## 验证
+
+- `go test ./...`
+- Manifest 兼容性、非法属性、组件缺失和 Registry 确定性测试。
+
+## 完成标准
+
+每个 Page Section 都引用明确且兼容的 Component 版本；不需要反射或目录扫描。

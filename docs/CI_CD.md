@@ -1,48 +1,54 @@
-# CI/CD Engineering Contract
+# CI/CD 工程契约
 
-## Required behavior
+## 一、必须执行的事件
 
-- Pull requests targeting `main` run the Go quality gate and the lint matrix.
-- Pushes to `main` run the same verification after integration.
-- `merge_group` runs the checks required by GitHub merge queue.
-- `workflow_dispatch` is available for deliberate manual verification.
-- Feature branches are checked by their pull-request workflow; do not run a duplicate push workflow for every feature commit.
-- New commits cancel obsolete runs for the same PR/ref.
-- No path filters are used for the required PR workflow; documentation-only and workflow-only PRs still receive the required checks.
+- 针对 main 的 Pull Request 必须运行 Go 完整质量门禁和 lint 矩阵。
+- main 收到合并提交后运行同一套验证。
+- `merge_group` 事件用于 GitHub Merge Queue 所需检查。
+- `workflow_dispatch` 用于有意发起的手工验证。
+- 功能分支通过 Pull Request 工作流验证，不对每个功能提交重复启动第二套 push 工作流。
+- 同一 PR/分支的新 Commit 会取消过期运行。
+- 必需 PR 工作流不设置路径过滤，纯文档 PR 和仅修改工作流的 PR 同样必须接受检查。
 
-## Local gate
+## 二、本地质量门禁
 
-After changing Go code, module dependencies, nested modules or submodule references:
+修改 Go 代码、Module 依赖、嵌套模块或 Submodule 引用后执行：
 
-~~~bash
+```bash
 make submodules
 make ci
-~~~
+```
 
-Repair formatting/module metadata before verification with:
+修复格式和模块元数据时执行：
 
-~~~bash
+```bash
 make fmt
 make tidy
 make ci
-~~~
+```
 
-The ordered, fail-fast `make ci` gate verifies recursive submodule pins, gofmt, `go mod tidy -diff`, downloaded checksums, vet, unit/integration tests, race detection, production build and committed-patch whitespace. The separate lint matrix runs the pinned golangci-lint version for the root, `lib/agent` and `lib/experience` Go modules.
+有序的 `make ci` 门禁依次验证递归 Submodule 固定版本、gofmt、`go mod tidy -diff`、依赖校验和、vet、单元/集成测试、Race Detector、生产构建以及提交差异空白。独立 lint 矩阵覆盖根模块、`lib/agent` 和 `lib/experience`。
 
-## Workflow safety and dependencies
+## 三、工作流与依赖安全
 
-- Git submodules pin exact commit SHAs; no floating branch dependencies.
-- A foundation change is tested in its own repository and then in the parent repository at the pinned revision.
-- GitHub Actions use full immutable commit SHAs with release tags in comments.
-- CI uses read-only repository contents permissions and does not persist checkout credentials.
-- A failed check is diagnosed from its first failing step and full log; fix the cause rather than repeatedly rerunning unchanged code.
-- Exact current PR HEAD must pass Go and every lint job before merge. A green check on an earlier SHA does not count.
-- Never bypass a failed gate or force-push shared history.
+- Git Submodule 必须固定精确 Commit SHA，不允许依赖浮动分支。
+- 修改地基仓库后先在地基仓库验证，再固定版本并在父仓库完整验证。
+- GitHub Actions 使用带发布说明注释的完整不可变 Commit SHA。
+- CI 使用只读仓库内容权限，不保留 Checkout 凭证。
+- 失败时根据首个失败步骤和完整日志定位根因，不得对未变化代码盲目重跑。
+- 合并前必须确认精确当前 PR HEAD 的 Go 和所有 lint Job 通过；旧 SHA 的绿色状态不能继承。
+- 禁止跳过失败门禁或强推共享历史。
 
-## Branch protection
+## 四、分支生命周期
 
-The repository administrator should require the `go` and `lint` checks on `main`, prohibit force pushes, and require the branch to be current or use merge queue. The current GitHub connector does not expose repository ruleset/branch-protection administration, so this remains an administrator verification item.
+SiteCreator 与 EasyAdmin 都有 `.github/workflows/branch-cleanup.yml`。main 更新后，工作流只处理合并到默认分支且 Merge Commit 已可达的 PR 源分支；若有开放 PR 引用、源分支不存在或 SHA 不匹配，则安全跳过。SiteCreator 的无 PR 临时 Probe 使用 `.github/stale-branch-refs.tsv` 精确 SHA 白名单。
 
-## Release boundary
+每个智能体创建的功能分支必须包含 `docs/plan/README.md` 和最新交接 TODO。合并后更新 main 的状态、TODO、工作日志和分支台账，再由自动清理工作流删除源分支。
 
-CI verifies source integration. Release tagging, production deployment, DNS changes, credential reveal and destructive actions are separate controlled operations requiring their own authorization.
+## 五、分支保护
+
+仓库管理员应在 main 上要求 `go` 和所有 `lint` 检查通过，禁止强推，并要求分支与目标分支同步或使用 Merge Queue。当前 GitHub 集成未开放仓库 Ruleset/Branch Protection 管理接口，该项需要管理员核实。
+
+## 六、发行边界
+
+CI 只验证源码质量与可构建性。打包签名、Staging 部署、Production 发布和回滚属于独立发行阶段；不得把 CI 成功自动视为生产发布许可。

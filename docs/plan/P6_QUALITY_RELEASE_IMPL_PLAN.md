@@ -1,13 +1,13 @@
-# P6 — Integration, Quality, Release and Operations Implementation Plan
+# P6 — 集成、质量、Release 与运维实施计划
 
-Status: planned.
+状态：待实施。
 
-| Step | Deliverable | Depends on | Verification |
+| STEP | 交付物 | 依赖 | 验证 |
 |---|---|---|---|
-| 1 | Connector registry, auth schema and credential boundary | P1 | least-privilege and secret-leak tests |
-| 2 | Durable sync/webhook delivery and reconciliation | Step 1 | duplicate/retry/order/replay tests |
-| 3 | Quality profile and functional/data/security/accessibility runner | P3-P5 | seeded failure and fail-closed tests |
-| 4 | Browser visual/responsive/performance/SEO reports | P5 | screenshot and performance fixture tests |
-| 5 | Immutable release, approvals, deploy and rollback | Steps 1-4 | digest reproducibility, gate-denial and rollback tests |
+| 1 | Connector Registry、认证 Schema 和凭证边界 | P1 | 最小权限和 Secret 泄漏测试 |
+| 2 | 持久化 Sync/Webhook 投递和对账 | STEP1 | 重复/重试/顺序/重放测试 |
+| 3 | Quality Profile 及功能/数据/安全/无障碍 Runner | P3–P5 | 注入失败和 Fail-closed 测试 |
+| 4 | 浏览器视觉/响应式/性能/SEO 报告 | P5 | 截图及性能 Fixture 测试 |
+| 5 | 不可变 Release、审批、部署和回滚 | STEP1–4 | Digest 可重现、门禁拒绝和回滚测试 |
 
-Jianye may initially route inquiries to a human sales workflow. CRM/ERP synchronization is optional until a specific integration requirement is approved.
+Jianye 初期可以把询盘转入人工销售工作流。CRM/ERP 同步属于可选能力，只有在批准具体集成需求后才实施。
