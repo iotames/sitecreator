@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/iotames/easyadmin/infra/db"
@@ -703,5 +702,3 @@ func (s *Store) CompleteHandoff(ctx context.Context, projectID, handoffID string
 
 var _ agent.AgentRepository = (*Store)(nil)
 
-// Keep strings imported in the SQL implementation to make status normalization explicit.
-var _ = strings.TrimSpace
