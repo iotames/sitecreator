@@ -1,6 +1,6 @@
 # SiteCreator — Digital Experience Engineering Platform Design Plan
 
-Date: 2026-12-22  
+Date: 2026-12-22
 Status: platform-level design authority.
 
 ## OGSM
