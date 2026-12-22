@@ -142,6 +142,20 @@ func rejectExternalRefs(value any) error {
 	return nil
 }
 
+// CanonicalObjectJSON rejects duplicate keys, non-object roots, trailing documents
+// and oversized payloads, then emits deterministic JSON for hashing and policy binding.
+func CanonicalObjectJSON(data []byte) ([]byte, error) {
+	value, err := decodeStrict(data, MaxInstanceBytes, true)
+	if err != nil {
+		return nil, err
+	}
+	canonical, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	return canonical, nil
+}
+
 func decodeStrict(data []byte, maxBytes int, requireObject bool) (any, error) {
 	if len(data) == 0 || len(data) > maxBytes {
 		return nil, fmt.Errorf("JSON size must be between 1 and %d bytes", maxBytes)
