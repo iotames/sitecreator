@@ -39,8 +39,11 @@ Design/implementation pair index: docs/plan/README.md.
 - [x] Transactional event sequence allocation and durable run-scoped EventSink.
 - [x] Checkpoint persistence, restart reopening and event replay projection.
 - [x] Transactional handoff request/completion, including executor change and context version.
-- [ ] Exact latest SiteCreator HEAD: app/module metadata, tests, vet, gofmt, architecture checks and build all green.
-- [ ] Add central Tool Dispatcher with JSON Schema validation, project/resource scope, permission checks, idempotency and execution audit.
+- [x] Central Tool Dispatcher, offline JSON Schema validation, trusted project/resource scope and fail-closed policy port.
+- [x] Immutable ToolSpec registry snapshots and startup freeze.
+- [x] Durable ToolExecution idempotency reservation, policy decision audit, approval-required resume, output sensitivity retention and indeterminate-side-effect handling.
+- [ ] Exact latest SiteCreator HEAD after Step3 changes: module metadata, tests, vet, gofmt, architecture checks and build all green.
+- [ ] Connect a concrete project permission-policy adapter and one-time approval verifier; do not expose mutating tools before this is complete.
 - [ ] Link Agent task identity/progress/recovery to EasyAdmin Task Center; do not add another generic scheduler.
 - [ ] Add provider adapter only after its execution protocol, permissions and process boundary are selected and reviewed.
 - [ ] Expose application services to HTTP/MCP only after authorization and event parity tests.
