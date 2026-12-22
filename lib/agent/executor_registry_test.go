@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
@@ -19,11 +20,11 @@ func (f fakeExecutor) Execute(context.Context, ExecutionRequest) (ExecutionResul
 
 func validExecutorSpec(key string) ExecutorSpec {
 	return ExecutorSpec{
-		Key:               key,
-		Version:           "1.0.0",
-		Description:       "Test executor",
-		Capabilities:      []string{"text", "tool_calls"},
-		MaxConcurrentRuns: 2,
+		Key:                key,
+		Version:            "1.0.0",
+		Description:        "Test executor",
+		Capabilities:       []string{"text", "tool_calls"},
+		MaxConcurrentRuns:  1,
 	}
 }
 
@@ -116,5 +117,44 @@ func TestExecutorRegistryListReturnsDetachedSortedSnapshot(t *testing.T) {
 	again := registry.List()
 	if again[0].Capabilities[0] != "text" {
 		t.Fatal("List() leaked mutable capability storage")
+	}
+}
+
+func TestExecutorRegistryAcquireEnforcesConcurrencyAndCancellation(t *testing.T) {
+	registry := NewExecutorRegistry()
+	if err := registry.Register(fakeExecutor{spec: validExecutorSpec("codex.cli")}); err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := registry.Acquire(context.Background(), "codex.cli")
+	if err != nil {
+		t.Fatalf("Acquire() error = %v", err)
+	}
+
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := registry.Acquire(cancelled, "codex.cli"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Acquire() error = %v, want context.Canceled", err)
+	}
+
+	first.Release()
+	first.Release()
+
+	second, err := registry.Acquire(context.Background(), "codex.cli")
+	if err != nil {
+		t.Fatalf("Acquire() after release error = %v", err)
+	}
+	result, err := second.Run(context.Background(), ExecutionRequest{RunID: "run-1"})
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if result.Output != "completed" {
+		t.Fatalf("Run() output = %q", result.Output)
+	}
+}
+
+func TestExecutorRegistryAcquireRejectsUnknownKey(t *testing.T) {
+	if _, err := NewExecutorRegistry().Acquire(context.Background(), "missing.executor"); err == nil {
+		t.Fatal("Acquire() must reject unknown executor")
 	}
 }
