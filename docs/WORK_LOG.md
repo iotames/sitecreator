@@ -1,30 +1,32 @@
 # Work Log
 
-All timestamps below are UTC. This log records repository-visible changes and their verification evidence, not intentions.
+All times are UTC. This log records repository-visible state and verification evidence, not intentions.
 
-## 2026-12-22
+## 2026-12-22 — Main-branch handover and branch governance
 
-### SiteCreator main handover
-- Confirmed `main` previously contained only a short README and `.github/workflows/ci.yml`; no `docs/` directory, plan constitution, TODO or branch ledger existed.
-- Added a durable root README and `docs/STATUS.md`, `docs/BRANCHES.md`, `docs/WORK_LOG.md`, `docs/CI_CD.md`, `docs/plan/README.md` and `docs/plan/TODO.md` to the default branch.
-- Copied the repository plan constitution into `docs/plan/README.md`; the same path is required on every surviving branch.
-- Recorded PR #1 as the single active implementation transfer point. The P1 source is not described as merged.
+- Confirmed main previously held only a short README and the CI workflow, with no `docs/` handover or `docs/plan/README.md`.
+- Added the main-branch status, branch ledger, work log, CI contract, plan constitution and execution TODO.
+- Updated the root README to make the handover path and the active PR explicit.
+- Copied the plan-directory constitution to every currently listed SiteCreator branch, including the active implementation branch and the temporary/merged refs that still exist remotely.
+- Preserved the SiteCreator phase-specific index as `docs/plan/SITECREATOR_PLAN_INDEX.md`.
+- Set the canonical CI push trigger to main only; feature branches are validated by their pull-request workflow, avoiding duplicate push and PR runs.
 
-### CI workflow bootstrap and repair
+## CI root-cause and repair history
+
 - PR #2 merged the canonical CI workflow to main.
 - PR #3 made the push event map explicit.
-- PR #4 fixed the golangci-lint Action reference to `golangci/golangci-lint-action@<full SHA>`.
-- The diagnostic runner and actionlint probe established that GitHub-hosted runner startup works and the invalid Action reference was the workflow-graph failure.
-- Latest observed PR #1 HEAD at handover: `b7069efa030945ac67c4de188814c9b732935ffb`.
-- Latest observed CI runs on that HEAD: #51010543294 (push) and #51010550714 (pull_request), both failed at the final whitespace check. The lint matrix passed; tests, race detector and build passed before that final check.
-- Three trailing-whitespace instances are recorded in `docs/STATUS.md` and must be removed before the PR can merge.
+- PR #4 corrected the golangci-lint Action reference to the required `golangci/golangci-lint-action@<full SHA>` form.
+- A temporary runner probe confirmed GitHub-hosted runner startup and ran actionlint against the workflow.
+- The latest completed full run on feature code baseline `b7069ef` reached and passed module checks, vet, tests, race detector and build; final `git diff --check` failed on three Markdown trailing-space instances. The lint matrix passed.
+- The next code/CI action is to remove those whitespace defects and verify the resulting exact PR head.
 
-### EasyAdmin foundation changes
+## EasyAdmin infrastructure
+
 - EasyAdmin PR #4 merged as `17744e75bb63af0292fd1a322dd48d7dd5e29fe2`.
 - EasyAdmin PR #5 merged as `ee04335fd9ad7673bcc237fb42617c9942071501`.
-- The SiteCreator feature branch pins the latter SHA in `lib/easyadmin`.
-- Merged EasyAdmin feature branches remain in the remote branch list and are marked for deletion in `docs/BRANCHES.md`.
+- SiteCreator's active feature branch pins the EasyAdmin submodule to the latter SHA.
+- Both EasyAdmin PR-head Go CI runs passed. The parent SiteCreator CI still must validate the integrated submodule with the parent code.
 
-## Handover rule
+## Branch cleanup
 
-A new execution session must begin with `docs/STATUS.md`, `docs/BRANCHES.md`, and `docs/plan/TODO.md`, then verify the exact live refs and CI runs before changing code. Chat history is not the source of project state.
+Merged CI branches and the temporary probe ref in SiteCreator, plus two merged EasyAdmin feature refs, remain on the remote. They are listed in `docs/BRANCHES.md`. Their deletion is not complete; it must be verified and then recorded.
