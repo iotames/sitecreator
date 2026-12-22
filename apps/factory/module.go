@@ -11,8 +11,8 @@ import (
 	"github.com/iotames/easyadmin/infra/httpapi"
 	easytasks "github.com/iotames/easyadmin/infra/tasks"
 	"github.com/iotames/easyadmin/kernel/module"
-	agenttask "github.com/iotames/sitecreator/internal/agenttask"
 	"github.com/iotames/sitecreator/internal/agentstore"
+	agenttask "github.com/iotames/sitecreator/internal/agenttask"
 	"github.com/iotames/sitecreator/lib/agent"
 	"github.com/iotames/sitecreator/lib/experience"
 )
