@@ -1,7 +1,11 @@
-.PHONY: test vet build check submodules
+.PHONY: tidy test vet build check submodules
 
 submodules:
 	git submodule update --init --recursive
+
+tidy:
+	go mod tidy
+	cd lib/agent && go mod tidy
 
 test:
 	go test ./...
