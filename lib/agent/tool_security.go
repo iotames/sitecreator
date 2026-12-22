@@ -7,11 +7,11 @@ import (
 )
 
 var (
-	ErrToolPolicyDenied       = errors.New("agent: tool execution denied by policy")
-	ErrToolApprovalRequired   = errors.New("agent: tool requires an approved action token")
+	ErrToolPolicyDenied        = errors.New("agent: tool execution denied by policy")
+	ErrToolApprovalRequired    = errors.New("agent: tool requires an approved action token")
 	ErrToolExecutionInProgress = errors.New("agent: tool execution with this idempotency key is already in progress")
-	ErrToolExecutionFailed    = errors.New("agent: a prior execution with this idempotency key failed")
-	ErrToolReplayUnavailable  = errors.New("agent: prior result is not available for replay")
+	ErrToolExecutionFailed     = errors.New("agent: a prior execution with this idempotency key failed")
+	ErrToolReplayUnavailable   = errors.New("agent: prior result is not available for replay")
 	ErrToolIdempotencyConflict = errors.New("agent: idempotency key was reused with different input")
 )
 
@@ -29,24 +29,24 @@ const (
 // ToolExecutionRecord is a bounded audit record. Raw input is never stored here;
 // only its digest is persisted. ResultJSON may be omitted for confidential/secret output.
 type ToolExecutionRecord struct {
-	ID              string
-	ProjectID       string
-	SessionID       string
-	RunID           string
-	ActorKind       EventActorKind
-	ActorID         string
-	ToolName        string
-	ToolVersion     string
-	Effect          Effect
-	IdempotencyKey  string
-	InputHash       string
-	Status          ToolExecutionStatus
-	ResultJSON      []byte
-	ResultDigest    string
-	ErrorCode       string
-	ErrorSummary    string
-	CreatedAt       time.Time
-	CompletedAt     *time.Time
+	ID             string
+	ProjectID      string
+	SessionID      string
+	RunID          string
+	ActorKind      EventActorKind
+	ActorID        string
+	ToolName       string
+	ToolVersion    string
+	Effect         Effect
+	IdempotencyKey string
+	InputHash      string
+	Status         ToolExecutionStatus
+	ResultJSON     []byte
+	ResultDigest   string
+	ErrorCode      string
+	ErrorSummary   string
+	CreatedAt      time.Time
+	CompletedAt    *time.Time
 }
 
 // ToolPolicyRequest gives policy only trusted run scope, immutable tool metadata and
@@ -80,22 +80,22 @@ type ToolApprovalVerifier interface {
 }
 
 type ToolPolicyDecisionRecord struct {
-	ID             string
-	ExecutionID    string
-	ProjectID      string
-	SessionID      string
-	ActorKind      EventActorKind
-	ActorID        string
-	ToolName       string
-	ToolVersion    string
-	InputHash      string
-	ActionDigest   string
-	Allowed        bool
+	ID               string
+	ExecutionID      string
+	ProjectID        string
+	SessionID        string
+	ActorKind        EventActorKind
+	ActorID          string
+	ToolName         string
+	ToolVersion      string
+	InputHash        string
+	ActionDigest     string
+	Allowed          bool
 	ApprovalRequired bool
-	PolicyVersion  string
-	ReasonCode     string
-	Reason         string
-	CreatedAt      time.Time
+	PolicyVersion    string
+	ReasonCode       string
+	Reason           string
+	CreatedAt        time.Time
 }
 
 // ToolExecutionRepository reserves idempotency before executing a side effect.
@@ -120,12 +120,12 @@ type JSONSchemaValidator interface {
 
 // ToolDispatcherDependencies are ports required by the application-level dispatcher.
 type ToolDispatcherDependencies struct {
-	Registry       *Registry
-	Validator      JSONSchemaValidator
-	Policy         ToolPolicy
-	Approvals      ToolApprovalVerifier
-	Executions     ToolExecutionRepository
-	PolicyAudit    ToolPolicyAuditRepository
+	Registry    *Registry
+	Validator   JSONSchemaValidator
+	Policy      ToolPolicy
+	Approvals   ToolApprovalVerifier
+	Executions  ToolExecutionRepository
+	PolicyAudit ToolPolicyAuditRepository
 }
 
 // ToolDispatcher constructs the single authorization and audit path for every tool.
