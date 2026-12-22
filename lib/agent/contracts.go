@@ -49,8 +49,20 @@ type Tool interface {
 	Execute(context.Context, ToolCall) (ToolResult, error)
 }
 
+// ExecutorSpec declares provider-neutral identity and the operational capabilities
+// of an executor adapter. Provider-specific configuration stays inside the adapter.
+type ExecutorSpec struct {
+	Key              string   `json:"key"`
+	Version          string   `json:"version"`
+	Description      string   `json:"description"`
+	Capabilities     []string `json:"capabilities"`
+	MaxConcurrentRuns int     `json:"max_concurrent_runs"`
+}
+
 // ExecutionRequest is a provider-neutral unit of work for one executor.
+// RunID and SessionID are platform-owned; provider session identifiers are not.
 type ExecutionRequest struct {
+	RunID     string
 	ProjectID string
 	SessionID string
 	TaskID    string
@@ -59,14 +71,14 @@ type ExecutionRequest struct {
 }
 
 // ExecutionResult contains the executor's final response. Intermediate progress
-// and tool calls are delivered through the orchestration event stream in a later layer.
+// and tool calls are delivered through the normalized orchestration event stream.
 type ExecutionResult struct {
 	Output string
 }
 
 // Executor is the adapter boundary for built-in and third-party agents.
-// Session identity and durable state are owned by SiteCreator, not by a vendor session ID.
+// A run is pinned to one executor; changing executors requires a persisted handoff.
 type Executor interface {
-	ID() string
+	Spec() ExecutorSpec
 	Execute(context.Context, ExecutionRequest) (ExecutionResult, error)
 }

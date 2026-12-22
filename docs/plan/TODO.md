@@ -1,6 +1,6 @@
 # SiteCreator Execution TODO
 
-Project state: In progress — platform foundation and Jianye pilot design baseline.
+Project state: In progress — DXP platform foundation verified; P1 Agent runtime started.
 
 This file is the durable execution index. It is updated only from verified repository/CI/test/browser evidence.
 
@@ -10,14 +10,14 @@ This file is the durable execution index. It is updated only from verified repos
 - Working branch: architecture/bootstrap
 - Pull request: https://github.com/iotames/sitecreator/pull/1
 - Main is not changed by this work.
-- Current scope: general DXP platform architecture, experience kind model, Agent foundation, Jianye partial reference audit and phase-by-phase execution plans.
+- Current scope: DXP platform architecture, generalized Experience model, Jianye initial reference audit/Blueprint candidate, P1 Agent executor contract and registry.
 
 ## Phase status
 
 | Phase | Focus | Status |
 |---|---|---|
-| P0 | Platform foundation, DXP experience model, Jianye initial evidence baseline | Implemented in PR branch; CI revalidation pending for current head |
-| P1 | Durable Agent runtime and governance | Planned |
+| P0 | Platform foundation, DXP experience model, Jianye initial evidence baseline | Implemented; CI passed on commit 4392be19 |
+| P1 | Durable Agent runtime and governance | In progress — STEP1 contract/registry implemented; lifecycle/cancellation remains |
 | P2 | Multi-source discovery and evidence | Planned |
 | P3 | Experience Blueprint and design system | Planned |
 | P4 | Structured content, assets and workflow | Planned |

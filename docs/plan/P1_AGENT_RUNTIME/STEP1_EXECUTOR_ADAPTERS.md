@@ -1,32 +1,42 @@
 # STEP1 — Executor adapters and normalized lifecycle
 
-Status: 待实施
+Status: 实施中
 
 ## Goal
+
 Extend the provider-neutral Executor contract with a deterministic adapter lifecycle. Local and third-party executors must be replaceable without leaking provider-specific process/session semantics into domain services.
 
 ## Change surface
-- lib/agent/executor.go
-- lib/agent/adapter.go
-- lib/agent/registry.go
-- lib/agent/executor_test.go
 
-## Implementation
-1. Define executor manifest: key, version, capabilities, supported modalities, limits and health state.
-2. Define execution request/result with context, task/session identity, workspace root and cancellation.
-3. Normalize started, output delta, tool request, progress, waiting, completed, failed and cancelled events.
-4. Implement explicit registry and constructor injection; no init or reflection.
-5. Implement a deterministic fake executor for tests.
-6. Add a real adapter only after verifying its public process/API contract.
-7. Pin one executor to one run; changing executor requires a later persisted handoff.
+- lib/agent/contracts.go
+- lib/agent/executor_registry.go
+- lib/agent/executor_registry_test.go
+- lib/agent/registry.go
+
+## Implementation actions
+
+1. [x] Define ExecutorSpec with stable key, version, description, capabilities and max concurrent runs.
+2. [x] Extend Executor contract to expose its manifest; platform-owned RunID/SessionID are part of ExecutionRequest.
+3. [x] Add an explicit concurrency-safe ExecutorRegistry with duplicate and metadata validation.
+4. [x] Add tests for lookup, duplicate registration, invalid metadata, deterministic listing and detached metadata snapshots.
+5. [ ] Add adapter lifecycle for start/stop/readiness and explicit timeout/cancellation normalization.
+6. [ ] Add contract tests for timeout, cancellation, process exit and provider failure.
+7. [ ] Add a real executor adapter only after its process/API contract and permissions are verified.
 
 ## Verification
+
 - cd lib/agent && go test ./...
 - cd lib/agent && go vet ./...
+- Root CI Go formatting and architecture checks.
 
 ## Completion criteria
+
 - Fake and real adapters pass the same contract suite.
 - Cancellation and timeout propagate.
 - Provider raw events are normalized before application services see them.
 - Registry rejects duplicate keys and incompatible versions.
 - Provider session ID is not required to reconstruct platform identity.
+
+## Implementation notes
+
+Current change implements the manifest/registry contract and tests. Adapter lifecycle, cancellation/timeout semantics and a real adapter remain unimplemented; keep this step in progress until those checks pass.

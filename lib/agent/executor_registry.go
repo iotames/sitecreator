@@ -1,0 +1,101 @@
+package agent
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+	"sync"
+)
+
+type executorEntry struct {
+	executor Executor
+	spec     ExecutorSpec
+}
+
+// ExecutorRegistry is an explicit, concurrency-safe registry for provider adapters.
+// It does not load providers from package init hooks, reflection or filesystem scans.
+type ExecutorRegistry struct {
+	mu        sync.RWMutex
+	executors map[string]executorEntry
+}
+
+func NewExecutorRegistry() *ExecutorRegistry {
+	return &ExecutorRegistry{executors: make(map[string]executorEntry)}
+}
+
+// Register validates and stores the immutable metadata snapshot of an executor.
+func (r *ExecutorRegistry) Register(executor Executor) error {
+	if executor == nil {
+		return fmt.Errorf("agent: executor is nil")
+	}
+
+	spec := executor.Spec()
+	if err := validateExecutorSpec(spec); err != nil {
+		return err
+	}
+	spec.Capabilities = append([]string(nil), spec.Capabilities...)
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.executors == nil {
+		r.executors = make(map[string]executorEntry)
+	}
+	if _, exists := r.executors[spec.Key]; exists {
+		return fmt.Errorf("agent: executor %q is already registered", spec.Key)
+	}
+	r.executors[spec.Key] = executorEntry{executor: executor, spec: spec}
+	return nil
+}
+
+// Lookup returns the executor adapter for an exact registered key.
+func (r *ExecutorRegistry) Lookup(key string) (Executor, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	entry, ok := r.executors[key]
+	return entry.executor, ok
+}
+
+// List returns a deterministic metadata snapshot without exposing registry storage.
+func (r *ExecutorRegistry) List() []ExecutorSpec {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	out := make([]ExecutorSpec, 0, len(r.executors))
+	for _, entry := range r.executors {
+		spec := entry.spec
+		spec.Capabilities = append([]string(nil), entry.spec.Capabilities...)
+		out = append(out, spec)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+	return out
+}
+
+func validateExecutorSpec(spec ExecutorSpec) error {
+	if !validName(spec.Key) {
+		return fmt.Errorf("agent: invalid executor key %q", spec.Key)
+	}
+	if strings.TrimSpace(spec.Version) == "" {
+		return fmt.Errorf("agent: executor %q has no version", spec.Key)
+	}
+	if strings.TrimSpace(spec.Description) == "" {
+		return fmt.Errorf("agent: executor %q has no description", spec.Key)
+	}
+	if spec.MaxConcurrentRuns < 1 {
+		return fmt.Errorf("agent: executor %q max_concurrent_runs must be positive", spec.Key)
+	}
+	if len(spec.Capabilities) == 0 {
+		return fmt.Errorf("agent: executor %q must declare at least one capability", spec.Key)
+	}
+
+	seen := make(map[string]bool, len(spec.Capabilities))
+	for _, capability := range spec.Capabilities {
+		if !validToken(capability) {
+			return fmt.Errorf("agent: executor %q has invalid capability %q", spec.Key, capability)
+		}
+		if seen[capability] {
+			return fmt.Errorf("agent: executor %q has duplicate capability %q", spec.Key, capability)
+		}
+		seen[capability] = true
+	}
+	return nil
+}
