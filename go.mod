@@ -9,6 +9,7 @@ require (
 )
 
 require (
+	modernc.org/sqlite v1.34.5
 	github.com/iotames/easyconf v1.2.6 // indirect
 	github.com/iotames/easydb v0.7.0 // indirect
 	github.com/iotames/easyserver v1.8.0 // indirect
