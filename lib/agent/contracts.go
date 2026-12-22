@@ -61,6 +61,12 @@ type ToolSpec struct {
 type ToolCall struct {
 	CallID         string          `json:"call_id"`
 	ProjectID      string          `json:"project_id"`
+	WorkspaceID    string          `json:"workspace_id,omitempty"`
+	ExperienceID   string          `json:"experience_id,omitempty"`
+	Environment    string          `json:"environment,omitempty"`
+	SessionID      string          `json:"session_id"`
+	RunID          string          `json:"run_id"`
+	ActorKind      EventActorKind  `json:"actor_kind"`
 	ActorID        string          `json:"actor_id"`
 	IdempotencyKey string          `json:"idempotency_key,omitempty"`
 	Arguments      json.RawMessage `json:"arguments"`
