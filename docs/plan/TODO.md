@@ -10,8 +10,8 @@ This file is the durable execution index. It is updated only from verified repos
 - Working branch: architecture/bootstrap
 - Pull request: https://github.com/iotames/sitecreator/pull/1
 - Main is not changed by this work.
-- EasyAdmin foundation fix: https://github.com/iotames/easyadmin/pull/4 (open; latest observed PR CI passed on its reported head; parent submodule SHA must be verified separately).
-- The EasyAdmin submodule is pinned by commit SHA; do not follow its moving default branch.
+- EasyAdmin foundation fix: https://github.com/iotames/easyadmin/pull/4 (open; observed head `93dea5e4ab73689db80b9f5f46e5e650d4b9b05f`).
+- SiteCreator's `lib/easyadmin` gitlink is verified at `68e87baf7edfcdfcd97ce228d92f6b6370880a05`, three commits behind that PR head; it is an immutable pin, not a branch. Advance it only after PR #4 merges and the parent CI passes.
 - Current scope: generalized DXP platform, Experience model, Jianye evidence baseline, Agent executor lifecycle, durable Agent sessions/events/checkpoints/handoffs, governed tools and task links.
 
 ## Phase status
