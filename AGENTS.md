@@ -15,7 +15,7 @@ SiteCreator 是 Agent-driven Digital Experience Engineering Platform。不要把
 5. `docs/ARCHITECTURE.md`
 6. `docs/EXPERIENCE_CAPABILITY_MODEL.md`
 7. `docs/DECISIONS.md`
-8. 根据任务阅读 `docs/DATA_MODEL.md`、`docs/AGENT_ENGINEERING.md`、`docs/API.md`、`docs/STANDARDS.md)
+8. 根据任务阅读 `docs/DATA_MODEL.md`、`docs/AGENT_ENGINEERING.md`、`docs/API.md`、`docs/STANDARDS.md`
 9. 对应阶段的 DESIGN_PLAN、IMPL_PLAN 和 STEP 文件
 
 文档与代码冲突时，先检查源码与测试，以机器可判定证据核实真实状态，再立即修正文档。不得从聊天记录推断仓库状态。
