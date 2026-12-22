@@ -1,27 +1,32 @@
-# STEP1 — Runtime manifest and route resolution
+# STEP1 — Runtime Manifest 与 Route 解析
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Define runtime compatibility and deterministic request resolution by experience, environment, channel, locale, host and route.
+## 目标
 
-## Change surface
+定义 Runtime 兼容性，并按 Experience、Environment、Channel、Host、Locale 和 Route 确定性解析请求。
+
+## 变更范围
+
 - lib/rendering/runtime/
 - apps/delivery/runtime/
 - docs/DATA_MODEL.md
 - docs/API.md
 
-## Implementation
-1. Define RuntimeManifest with runtime version, supported component contract, channel and template capabilities.
-2. Bind each ExperienceInstance to environment, pack-set digest, runtime version and content snapshot policy.
-3. Resolve domain/host, channel, locale, route pattern and access policy in an explicit order.
-4. Detect duplicate/ambiguous route patterns before activation.
-5. Keep preview route resolution isolated from public production environment.
-6. Resolve public requests only against an immutable release; never inspect mutable workspaces.
+## 实施步骤
 
-## Verification
-- go test ./...
-- Route conflict, host binding, locale and runtime compatibility tests.
+1. 定义 RuntimeManifest，包含 Runtime Version、支持的 Component Contract、Channel 和 Template 能力。
+2. 将每个 ExperienceInstance 绑定到 Environment、Pack Set Digest、Runtime Version 和 Content Snapshot 策略。
+3. 按明确顺序解析 Domain/Host、Channel、Locale、Route Pattern 和访问策略。
+4. 激活前检测重复/歧义 Route Pattern。
+5. Preview Route 解析与公开 Production Environment 隔离。
+6. 公开请求只解析不可变 Release；不得读取可变工作区。
 
-## Completion criteria
-A public request deterministically resolves to one compatible immutable experience instance and route.
+## 验证
+
+- `go test ./...`
+- Route 冲突、Host 绑定、Locale 和 Runtime 兼容性测试。
+
+## 完成标准
+
+公开请求可确定性地解析到一个兼容的不可变 Experience Instance 和 Route。
