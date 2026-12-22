@@ -603,7 +603,11 @@ func TestListEventsByCorrelationIDReturnsOnlyTheRequestedRun(t *testing.T) {
 	if events[0].ID != "run-one-1" || events[1].ID != "run-one-2" {
 		t.Fatalf("correlated event order = [%s, %s]", events[0].ID, events[1].ID)
 	}
-	if _, err := store.ListEventsByCorrelationID(context.Background(), session.ProjectID, "other-session", "run-one", 10); err == nil {
-		t.Fatal("event query must not leak events across sessions")
+	otherSessionEvents, err := store.ListEventsByCorrelationID(context.Background(), session.ProjectID, "other-session", "run-one", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(otherSessionEvents) != 0 {
+		t.Fatalf("other-session events = %+v, want none", otherSessionEvents)
 	}
 }

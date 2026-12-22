@@ -59,7 +59,8 @@ type Submission struct {
 }
 
 type runRequestPayload struct {
-	Prompt string
+	Prompt      string `json:"prompt"`
+	InitiatorID string `json:"initiator_id"`
 }
 
 // NewRunService registers one provider-neutral Agent run handler. EasyAdmin owns
@@ -283,7 +284,7 @@ func (s *RunService) executeTask(ctx context.Context, record easytasks.TaskRecor
 		return s.failBeforeOrDuringRun(ctx, link, fmt.Errorf("run.requested event is missing"))
 	}
 	var request runRequestPayload
-	if err := json.Unmarshal(requestEvent.Payload, &request); err != nil || strings.TrimSpace(request.Prompt) == "" {
+	if err := json.Unmarshal(requestEvent.Payload, &request); err != nil || strings.TrimSpace(request.Prompt) == "" || request.InitiatorID == "" || request.InitiatorID != requestEvent.ActorID {
 		return s.failBeforeOrDuringRun(ctx, link, fmt.Errorf("run.requested payload is invalid"))
 	}
 

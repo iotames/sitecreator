@@ -55,16 +55,22 @@ func NewWithDB(tools *agent.Registry, executors *agent.ExecutorRegistry, databas
 // NewWithRuntime composes SiteCreator repositories and the durable run handler
 // using resources owned by EasyAdmin. Handler registration occurs before Task Center freeze.
 func NewWithRuntime(tools *agent.Registry, executors *agent.ExecutorRegistry, database *db.DB, taskCenter *easytasks.PersistedCenter) (*Module, error) {
-	if taskCenter == nil { return nil, fmt.Errorf("factory: EasyAdmin Task Center is required") }
+	if taskCenter == nil {
+		return nil, fmt.Errorf("factory: EasyAdmin Task Center is required")
+	}
 	repository, err := agentstore.New(database)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	recoveryCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if _, err := repository.RecoverInterruptedTaskLinks(recoveryCtx); err != nil {
 		return nil, fmt.Errorf("factory: recover interrupted Agent TaskLinks: %w", err)
 	}
 	runTasks, err := agenttasks.NewRunService(repository, executors, taskCenter)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	m := New(tools, executors)
 	m.agentRepo = repository
 	m.runTasks = runTasks
@@ -81,7 +87,9 @@ func (m *Module) AgentRepository() agent.AgentRepository {
 
 // AgentRunTasks exposes the submission service; transports must authorize the project first.
 func (m *Module) AgentRunTasks() *agenttasks.RunService {
-	if m == nil { return nil }
+	if m == nil {
+		return nil
+	}
 	return m.runTasks
 }
 

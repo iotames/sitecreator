@@ -70,8 +70,15 @@ build:
 	@mkdir -p bin
 	go build -trimpath -o bin/sitecreator ./cmd/sitecreator
 
+# Check the committed patch itself and, on PRs/feature branches, the full diff from main.
+# The latter requires Actions checkout to fetch full history.
 diff-check:
-	git diff --check
+	@set -eu; \
+	git show --check --oneline HEAD; \
+	if git show-ref --verify --quiet refs/remotes/origin/main; then \
+		base="$(git merge-base origin/main HEAD)"; \
+		git diff --check "$base...HEAD"; \
+	fi
 
 # The local command and CI invoke exactly the same ordered quality gates.
 ci: submodule-check fmt-check tidy-check mod-verify vet test race build diff-check
