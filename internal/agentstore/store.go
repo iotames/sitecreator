@@ -970,7 +970,9 @@ func (s *Store) FinishToolExecution(ctx context.Context, projectID, executionID 
 			"WHERE project_id = ? AND id = ? AND status = ?",
 		status, truncateText(errorCode, 128), truncateText(errorSummary, 512), db.FormatTime(completedAt),
 		projectID, executionID, agent.ToolExecutionPending)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		var exists int
 		if err := s.db.QueryRowContext(ctx, "SELECT 1 FROM sc_tool_execution WHERE project_id = ? AND id = ?", projectID, executionID).Scan(&exists); err != nil {
