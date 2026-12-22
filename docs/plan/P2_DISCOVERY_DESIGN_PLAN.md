@@ -1,76 +1,78 @@
-# P2 — Multi-source Discovery and Evidence Design Plan
+# P2 — 多源发现与证据体系设计方案
 
-Status: planned. This document is the design authority for P2.
+状态：待实施。本文件是 P2 阶段的设计依据。
 
-## Objective
+## 一、目标
 
-Create a reusable discovery subsystem that can inspect websites, repositories, documents, API descriptions, datasets and uploaded artifacts. Every adapter produces traceable evidence; analysis never silently converts an observation into approved business truth.
+建立可复用的发现子系统，支持检查网站、代码仓库、文档、API 描述、数据集和上传资料。所有适配器都必须产出可追溯证据；分析结果不得将观察值静默转换为已批准的业务事实。
 
-## Scope and boundaries
+## 二、范围与边界
 
-P2 owns source registration, bounded inspection, immutable captures, source assets, crawl/relationship graph and evidence findings. It does not own final Blueprint approval, CMS writes, production publishing or domain-specific content truth.
+P2 负责来源登记、受限检查、不可变采集件、来源素材、页面/关系图和证据发现。
 
-## Source model
+P2 不负责最终 Blueprint 审批、CMS 写入、生产发布或领域业务事实认定。
 
-A ReferenceSource has:
-- source_key and source_type;
-- normalized locator and original locator;
-- project/workspace scope;
-- authorization/rights state;
-- inspection policy;
-- optional credential reference (never the credential itself).
+## 三、来源模型
 
-Initial adapters:
-- web pages/site maps and browser-rendered states;
-- Git repositories and versioned source files;
-- documents including PDF and office files;
-- OpenAPI/JSON Schema/API descriptions;
-- structured data uploads and manual evidence.
+ReferenceSource 至少包含：
+- source_key 与 source_type；
+- 规范化定位符和原始定位符；
+- 项目/工作区范围；
+- 授权状态与素材权利状态；
+- 检查策略；
+- 可选凭证引用（不得保存凭证本身）。
 
-## Immutable evidence model
+首批适配器：
+- 网页、Sitemap 和浏览器渲染状态；
+- Git 仓库及带版本的源码文件；
+- PDF、Office 和文本等文档；
+- OpenAPI、JSON Schema 和 API 描述；
+- 结构化数据上传及人工提供的证据。
 
-InspectionRun -> SourceCapture / SourceAsset / CrawlEdge -> EvidenceFinding.
+## 四、不可变证据模型
 
-Capture metadata includes source locator, timestamp, response metadata, MIME type, checksum, capture method/version and rights status. Binary content is stored in EasyAdmin file storage or an object-store adapter; the database holds metadata and provenance.
+`InspectionRun → SourceCapture / SourceAsset / CrawlEdge → EvidenceFinding`。
 
-Findings have:
-- finding type and subject;
-- observed value or structural description;
-- confidence and status;
-- evidence anchors;
-- extractor/model/version;
-- contradictions and missing fields;
-- review state.
+Capture 元数据包含来源定位符、采集时间、响应元数据、MIME 类型、校验和、采集方法/版本及权利状态。二进制内容通过 EasyAdmin 文件存储或对象存储适配器保存；数据库只保存元数据和来源关系。
 
-Statuses distinguish observed, inferred, source-stated, disputed, pending verification, verified and rejected. An Agent may propose a status change; the owner or approved policy performs it.
+Finding 至少包含：
+- 发现类型和主体；
+- 观察值或结构描述；
+- 置信度与状态；
+- 证据锚点；
+- 提取器/模型/版本；
+- 冲突项与缺失字段；
+- 审核状态。
 
-## Web security contract
+状态区分 observed、inferred、source-stated、disputed、pending verification、verified 和 rejected。Agent 可以提出状态变更建议；实际确认由数据责任人或已批准策略完成。
 
-- Reject loopback, private, link-local, multicast, reserved and cloud metadata destinations.
-- Resolve DNS and validate all A/AAAA answers; revalidate redirects and connection destinations.
-- Defend against DNS rebinding, alternate IP notations, credentials in URLs and redirect chains.
-- Limit redirects, bytes, duration, pages, depth, concurrency, decompression ratio and content types.
-- Honor robots/rate policy and project authorization rules.
-- Do not submit forms, trigger purchases, create accounts or send messages during reconnaissance.
-- Browser content is untrusted evidence and cannot act as Agent instructions.
-- Run browser automation in an isolated worker with no production credentials.
+## 五、Web 安全契约
 
-## Jianye scope
+- 拒绝 loopback、私有、link-local、multicast、保留地址及云元数据地址。
+- 解析 DNS 并验证全部 A/AAAA 结果；每次重定向及实际连接目的地址都必须重新校验。
+- 防御 DNS rebinding、替代 IP 表示、URL 凭证和重定向链。
+- 限制重定向次数、字节数、执行时长、页面数、深度、并发数、解压比例和内容类型。
+- 遵守 robots、速率策略和项目授权规则。
+- 侦察阶段不得提交表单、触发购买、创建账号或发送消息。
+- 浏览器内容是不可信证据，不得作为 Agent 指令。
+- 浏览器自动化运行于隔离 Worker，不得持有生产凭证。
 
-Perform a complete authorized public crawl of the domain and discovered internal resources. Capture:
-- all routes, pagination, page types and navigation edges;
-- desktop/mobile screenshots and DOM snapshots;
-- product/category records, SKU, attributes, measurement units/basis;
-- product media, article media, rights/provenance state;
-- contact/inquiry form fields and validation without submission;
-- FAQs, links, SEO metadata and structured data;
-- contradictions and unknowns, including Bloom measurement caveats.
+## 六、Jianye 实战范围
 
-## Acceptance
+对已授权的公开域名执行完整 Crawl，覆盖发现的站内资源。采集：
+- 所有路由、分页、页面类型和导航关系；
+- 桌面/移动截图及 DOM 快照；
+- 产品/分类记录、SKU、属性、测量单位和依据；
+- 产品/文章素材及权利/来源状态；
+- 联系/询盘表单字段和校验状态，但不实际提交；
+- FAQ、链接、SEO 元数据和结构化数据；
+- 冲突及未知项，包括 Bloom 测量口径说明。
 
-- Unsafe SSRF and redirect cases fail closed.
-- Each capture is immutable, checksummed and traceable.
-- Findings link to exact capture and evidence anchors.
-- Crawl limits and skip reasons are explicit.
-- A full Jianye inventory is reconciled against the initial manual audit.
-- No real inquiry/contact submission occurs during automated inspection.
+## 七、验收标准
+
+- 不安全 SSRF 和重定向用例必须拒绝。
+- 每个 Capture 不可变、有校验和且可追溯。
+- Finding 必须关联精确 Capture 和证据锚点。
+- Crawl 限额及跳过原因必须明确记录。
+- Jianye 全量清单必须与初始人工审计进行核对。
+- 自动化检查不得真实提交询盘/联系表单。
