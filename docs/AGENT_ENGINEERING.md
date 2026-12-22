@@ -42,10 +42,11 @@ Every Agent-visible capability declares:
 - stable tool key and semantic version;
 - description and input/output JSON Schema;
 - effect: read, write, external, or destructive;
-- required permission and resource scope;
+- required permission and project/workspace/experience/resource scope;
+- input/output data sensitivity and approval requirements;
 - idempotency behavior;
 - timeout, cancellation, and task behavior;
-- audit category and output sensitivity;
+- audit category and schema version;
 - compatibility and deprecation policy.
 
 Read tools must not mutate durable business state. Write tools change project/CMS/runtime state. External tools communicate with another system or create an externally visible effect. Destructive tools require a stronger human gate.
@@ -72,7 +73,7 @@ The names are target examples; they are not all implemented by P0.
 2. Validate arguments against JSON Schema; reject ambiguous coercion and unexpected input.
 3. Resolve actor, organization, workspace, project, experience, environment, and resource scope.
 4. Evaluate permission and policy; verify approval token for gated actions.
-5. Reserve or replay idempotency key; same key with a different input hash is a conflict.
+5. Reserve or replay idempotency key before any mutating side effect; same key with a different request/scope/input is a conflict. An approval-required reservation may resume only through a single-use approved transition.
 6. Submit long-running operations to EasyAdmin's durable task center and create the SiteCreator TaskLink.
 7. Invoke a narrow application service; never write directly to an unrelated repository.
 8. Record normalized start/progress/result/failure events and the redacted tool audit record.
@@ -114,7 +115,7 @@ Always human-gated in the initial product:
 - external action with material cost or legal/commercial effect;
 - approval of business facts or claims that affect trust or purchasing decisions.
 
-A human approval is a distinct immutable event linked to the exact proposal/version. A model-generated sentence is not approval.
+A human approval is a distinct immutable event linked to the exact proposal/version and action digest. Approval must be checked by a verifier that binds actor, project, resource, action digest, expiry and one-time use. A model-generated sentence is not approval.
 
 ## 7. Capabilities and solution packs
 
