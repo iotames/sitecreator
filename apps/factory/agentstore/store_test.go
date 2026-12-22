@@ -263,3 +263,42 @@ func TestRepositoryEnforcesProjectScopeAndCheckpointMonotonicity(t *testing.T) {
 		t.Fatalf("duplicate checkpoint error = %v, want ErrConflict", err)
 	}
 }
+
+func TestSessionLifecycleUpdateAndEventAreAtomic(t *testing.T) {
+	_, store, _ := openTestStore(t)
+	_, session := createProfileAndSession(t, store, "provider.local")
+
+	duplicateEvent := eventDraft("event-session-started", session.ID, "session.completed")
+	if _, err := store.TransitionSession(
+		context.Background(), session.ProjectID, session.ID,
+		agent.SessionActive, agent.SessionCompleted, "finished", duplicateEvent,
+	); err == nil {
+		t.Fatal("duplicate event id must abort the session transition")
+	}
+	unchanged, err := store.GetSession(context.Background(), session.ProjectID, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unchanged.Status != agent.SessionActive || unchanged.LastSequence != 1 {
+		t.Fatalf("failed transaction changed session: %+v", unchanged)
+	}
+
+	completedEvent := eventDraft("event-session-completed", session.ID, "session.completed")
+	saved, err := store.TransitionSession(
+		context.Background(), session.ProjectID, session.ID,
+		agent.SessionActive, agent.SessionCompleted, "finished", completedEvent,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Sequence != 2 {
+		t.Fatalf("completion sequence = %d, want 2", saved.Sequence)
+	}
+	completed, err := store.GetSession(context.Background(), session.ProjectID, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if completed.Status != agent.SessionCompleted || completed.LastSequence != 2 {
+		t.Fatalf("completed session = %+v", completed)
+	}
+}
