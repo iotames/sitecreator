@@ -191,15 +191,18 @@ func (s *Store) CreateSession(ctx context.Context, session agent.AgentSession) e
 		return err
 	}
 	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		var status string
+		var status, profileExecutor string
 		err := tx.QueryRowContext(ctx,
-			`SELECT status FROM sc_agent_profile WHERE project_id = ? AND id = ?`,
-			session.ProjectID, session.ProfileID).Scan(&status)
+			`SELECT status, executor_key FROM sc_agent_profile WHERE project_id = ? AND id = ?`,
+			session.ProjectID, session.ProfileID).Scan(&status, &profileExecutor)
 		if err != nil {
 			return fmt.Errorf("agentstore: verify session profile: %w", classifyNoRows(err))
 		}
 		if status != string(agent.ProfileActive) {
 			return fmt.Errorf("agentstore: %w: profile is disabled", agent.ErrConflict)
+		}
+		if session.ExecutorKey != profileExecutor {
+			return fmt.Errorf("agentstore: %w: initial executor does not match profile", agent.ErrConflict)
 		}
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO sc_agent_session
