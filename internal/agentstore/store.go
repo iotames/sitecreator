@@ -341,7 +341,7 @@ func (s *Store) TransitionSession(ctx context.Context, projectID, sessionID stri
 	}
 
 	var savedEvent agent.AgentEvent
-	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+	err = s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
 			`UPDATE sc_agent_session SET status = ?, summary = CASE WHEN ? = '' THEN summary ELSE ? END, updated_at = ?
 			WHERE project_id = ? AND id = ? AND status = ?`,
