@@ -791,7 +791,9 @@ func (s *Store) CompleteHandoff(ctx context.Context, projectID, handoffID string
 var _ agent.AgentRepository = (*Store)(nil)
 
 func boolInt(value bool) int {
-	if value { return 1 }
+	if value {
+		return 1
+	}
 	return 0
 }
 
@@ -808,13 +810,21 @@ func scanToolExecution(row scanner) (agent.ToolExecutionRecord, error) {
 		&record.Effect, &record.IdempotencyKey, &record.InputHash, &record.Status,
 		&resultJSON, &record.ResultDigest, &record.ErrorCode, &record.ErrorSummary,
 		&createdAt, &completedAt,
-	); err != nil { return record, classifyNoRows(err) }
-	if resultJSON.Valid { record.ResultJSON = []byte(resultJSON.String) }
+	); err != nil {
+		return record, classifyNoRows(err)
+	}
+	if resultJSON.Valid {
+		record.ResultJSON = []byte(resultJSON.String)
+	}
 	var err error
-	if record.CreatedAt, err = timestamp(createdAt); err != nil { return record, err }
+	if record.CreatedAt, err = timestamp(createdAt); err != nil {
+		return record, err
+	}
 	if completedAt.Valid {
 		t, err := timestamp(completedAt.String)
-		if err != nil { return record, err }
+		if err != nil {
+			return record, err
+		}
 		record.CompletedAt = &t
 	}
 	return record, nil
@@ -822,7 +832,9 @@ func scanToolExecution(row scanner) (agent.ToolExecutionRecord, error) {
 
 // ReserveToolExecution claims an idempotency key before any policy decision or tool side effect.
 func (s *Store) ReserveToolExecution(ctx context.Context, record agent.ToolExecutionRecord) (agent.ToolExecutionRecord, bool, error) {
-	if ctx == nil { return agent.ToolExecutionRecord{}, false, fmt.Errorf("agentstore: ReserveToolExecution requires context") }
+	if ctx == nil {
+		return agent.ToolExecutionRecord{}, false, fmt.Errorf("agentstore: ReserveToolExecution requires context")
+	}
 	if record.ID == "" || record.ProjectID == "" || record.SessionID == "" || record.RunID == "" ||
 		record.ActorID == "" || record.ToolName == "" || record.ToolVersion == "" || record.InputHash == "" {
 		return agent.ToolExecutionRecord{}, false, fmt.Errorf("agentstore: tool execution identity and input digest are required")
@@ -840,7 +852,9 @@ func (s *Store) ReserveToolExecution(ctx context.Context, record agent.ToolExecu
 	default:
 		return agent.ToolExecutionRecord{}, false, fmt.Errorf("agentstore: invalid tool execution effect %q", record.Effect)
 	}
-	if record.CreatedAt.IsZero() { record.CreatedAt = time.Now().UTC() }
+	if record.CreatedAt.IsZero() {
+		record.CreatedAt = time.Now().UTC()
+	}
 
 	var saved agent.ToolExecutionRecord
 	reserved := false
@@ -852,14 +866,16 @@ func (s *Store) ReserveToolExecution(ctx context.Context, record agent.ToolExecu
 			return classifyNoRows(err)
 		}
 		_, err := tx.ExecContext(ctx,
-			"INSERT INTO sc_tool_execution " +
-			"(id, project_id, session_id, run_id, actor_kind, actor_id, tool_name, tool_version, effect, " +
-			"idempotency_key, input_hash, status, result_json, result_digest, error_code, error_summary, created_at, completed_at) " +
-			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, '', '', '', ?, NULL) ON CONFLICT DO NOTHING",
+			"INSERT INTO sc_tool_execution "+
+				"(id, project_id, session_id, run_id, actor_kind, actor_id, tool_name, tool_version, effect, "+
+				"idempotency_key, input_hash, status, result_json, result_digest, error_code, error_summary, created_at, completed_at) "+
+				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, '', '', '', ?, NULL) ON CONFLICT DO NOTHING",
 			record.ID, record.ProjectID, record.SessionID, record.RunID,
 			record.ActorKind, record.ActorID, record.ToolName, record.ToolVersion,
 			record.Effect, record.IdempotencyKey, record.InputHash, record.Status, db.FormatTime(record.CreatedAt))
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 
 		query := "SELECT " + toolExecutionColumns + " FROM sc_tool_execution WHERE id = ? AND project_id = ?"
 		args := []any{record.ID, record.ProjectID}
@@ -868,7 +884,9 @@ func (s *Store) ReserveToolExecution(ctx context.Context, record agent.ToolExecu
 			args = []any{record.ProjectID, record.ActorID, record.ToolName, record.IdempotencyKey}
 		}
 		saved, err = scanToolExecution(tx.QueryRowContext(ctx, query, args...))
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		reserved = saved.ID == record.ID
 		if !reserved && (saved.ProjectID != record.ProjectID || saved.ActorKind != record.ActorKind ||
 			saved.ActorID != record.ActorID || saved.ToolName != record.ToolName) {
@@ -876,10 +894,11 @@ func (s *Store) ReserveToolExecution(ctx context.Context, record agent.ToolExecu
 		}
 		return nil
 	})
-	if err != nil { return agent.ToolExecutionRecord{}, false, fmt.Errorf("agentstore: reserve tool execution: %w", err) }
+	if err != nil {
+		return agent.ToolExecutionRecord{}, false, fmt.Errorf("agentstore: reserve tool execution: %w", err)
+	}
 	return saved, reserved, nil
 }
-
 
 func (s *Store) ResumeToolExecution(ctx context.Context, projectID, executionID string) (bool, error) {
 	if ctx == nil {
@@ -900,9 +919,15 @@ func (s *Store) ResumeToolExecution(ctx context.Context, projectID, executionID 
 }
 
 func (s *Store) CompleteToolExecution(ctx context.Context, projectID, executionID string, resultJSON []byte, resultDigest string, completedAt time.Time) error {
-	if ctx == nil { return fmt.Errorf("agentstore: CompleteToolExecution requires context") }
-	if completedAt.IsZero() { completedAt = time.Now().UTC() }
-	if resultDigest == "" { return fmt.Errorf("agentstore: completed tool execution requires result digest") }
+	if ctx == nil {
+		return fmt.Errorf("agentstore: CompleteToolExecution requires context")
+	}
+	if completedAt.IsZero() {
+		completedAt = time.Now().UTC()
+	}
+	if resultDigest == "" {
+		return fmt.Errorf("agentstore: completed tool execution requires result digest")
+	}
 	var persisted any
 	if resultJSON != nil {
 		if !json.Valid(resultJSON) || len(resultJSON) > agent.MaxAgentEventPayloadBytes {
@@ -911,11 +936,13 @@ func (s *Store) CompleteToolExecution(ctx context.Context, projectID, executionI
 		persisted = string(resultJSON)
 	}
 	res, err := s.db.ExecContext(ctx,
-		"UPDATE sc_tool_execution SET status = ?, result_json = ?, result_digest = ?, completed_at = ? " +
-		"WHERE project_id = ? AND id = ? AND status = ?",
+		"UPDATE sc_tool_execution SET status = ?, result_json = ?, result_digest = ?, completed_at = ? "+
+			"WHERE project_id = ? AND id = ? AND status = ?",
 		agent.ToolExecutionSucceeded, persisted, resultDigest, db.FormatTime(completedAt),
 		projectID, executionID, agent.ToolExecutionPending)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		var exists int
 		if err := s.db.QueryRowContext(ctx, "SELECT 1 FROM sc_tool_execution WHERE project_id = ? AND id = ?", projectID, executionID).Scan(&exists); err != nil {
@@ -927,16 +954,20 @@ func (s *Store) CompleteToolExecution(ctx context.Context, projectID, executionI
 }
 
 func (s *Store) FinishToolExecution(ctx context.Context, projectID, executionID string, status agent.ToolExecutionStatus, errorCode, errorSummary string, completedAt time.Time) error {
-	if ctx == nil { return fmt.Errorf("agentstore: FinishToolExecution requires context") }
+	if ctx == nil {
+		return fmt.Errorf("agentstore: FinishToolExecution requires context")
+	}
 	switch status {
 	case agent.ToolExecutionFailed, agent.ToolExecutionDenied, agent.ToolExecutionApprovalRequired, agent.ToolExecutionIndeterminate:
 	default:
 		return fmt.Errorf("agentstore: invalid non-success tool execution status %q", status)
 	}
-	if completedAt.IsZero() { completedAt = time.Now().UTC() }
+	if completedAt.IsZero() {
+		completedAt = time.Now().UTC()
+	}
 	res, err := s.db.ExecContext(ctx,
-		"UPDATE sc_tool_execution SET status = ?, error_code = ?, error_summary = ?, completed_at = ? " +
-		"WHERE project_id = ? AND id = ? AND status = ?",
+		"UPDATE sc_tool_execution SET status = ?, error_code = ?, error_summary = ?, completed_at = ? "+
+			"WHERE project_id = ? AND id = ? AND status = ?",
 		status, truncateText(errorCode, 128), truncateText(errorSummary, 512), db.FormatTime(completedAt),
 		projectID, executionID, agent.ToolExecutionPending)
 	if err != nil { return err }
@@ -952,12 +983,16 @@ func (s *Store) FinishToolExecution(ctx context.Context, projectID, executionID 
 
 func truncateText(value string, max int) string {
 	value = strings.TrimSpace(value)
-	if len(value) <= max { return value }
+	if len(value) <= max {
+		return value
+	}
 	return value[:max]
 }
 
 func (s *Store) RecordToolPolicyDecision(ctx context.Context, decision agent.ToolPolicyDecisionRecord) error {
-	if ctx == nil { return fmt.Errorf("agentstore: RecordToolPolicyDecision requires context") }
+	if ctx == nil {
+		return fmt.Errorf("agentstore: RecordToolPolicyDecision requires context")
+	}
 	if decision.ID == "" || decision.ExecutionID == "" || decision.ProjectID == "" ||
 		decision.SessionID == "" || decision.ActorID == "" || decision.ToolName == "" ||
 		decision.InputHash == "" || decision.ActionDigest == "" {
@@ -968,17 +1003,19 @@ func (s *Store) RecordToolPolicyDecision(ctx context.Context, decision agent.Too
 	default:
 		return fmt.Errorf("agentstore: invalid policy decision actor kind %q", decision.ActorKind)
 	}
-	if decision.CreatedAt.IsZero() { decision.CreatedAt = time.Now().UTC() }
+	if decision.CreatedAt.IsZero() {
+		decision.CreatedAt = time.Now().UTC()
+	}
 	var execution struct {
-		SessionID string
-		ActorKind agent.EventActorKind
-		ActorID string
-		ToolName string
+		SessionID   string
+		ActorKind   agent.EventActorKind
+		ActorID     string
+		ToolName    string
 		ToolVersion string
-		InputHash string
+		InputHash   string
 	}
 	if err := s.db.QueryRowContext(ctx,
-		"SELECT session_id, actor_kind, actor_id, tool_name, tool_version, input_hash " +
+		"SELECT session_id, actor_kind, actor_id, tool_name, tool_version, input_hash "+
 			"FROM sc_tool_execution WHERE project_id = ? AND id = ?",
 		decision.ProjectID, decision.ExecutionID).Scan(
 		&execution.SessionID, &execution.ActorKind, &execution.ActorID,
@@ -991,15 +1028,17 @@ func (s *Store) RecordToolPolicyDecision(ctx context.Context, decision agent.Too
 		return fmt.Errorf("agentstore: %w: policy decision scope does not match execution", agent.ErrConflict)
 	}
 	_, err := s.db.ExecContext(ctx,
-		"INSERT INTO sc_tool_policy_decision " +
-		"(id, execution_id, project_id, session_id, actor_kind, actor_id, tool_name, tool_version, input_hash, " +
-		"action_digest, allowed, approval_required, policy_version, reason_code, reason, created_at) " +
-		"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO sc_tool_policy_decision "+
+			"(id, execution_id, project_id, session_id, actor_kind, actor_id, tool_name, tool_version, input_hash, "+
+			"action_digest, allowed, approval_required, policy_version, reason_code, reason, created_at) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		decision.ID, decision.ExecutionID, decision.ProjectID, decision.SessionID,
 		decision.ActorKind, decision.ActorID, decision.ToolName, decision.ToolVersion,
 		decision.InputHash, decision.ActionDigest, boolInt(decision.Allowed), boolInt(decision.ApprovalRequired),
 		truncateText(decision.PolicyVersion, 128), truncateText(decision.ReasonCode, 128),
 		truncateText(decision.Reason, 512), db.FormatTime(decision.CreatedAt))
-	if err != nil { return fmt.Errorf("agentstore: record tool policy decision: %w", err) }
+	if err != nil {
+		return fmt.Errorf("agentstore: record tool policy decision: %w", err)
+	}
 	return nil
 }
