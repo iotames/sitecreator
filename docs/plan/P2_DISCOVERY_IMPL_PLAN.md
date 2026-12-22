@@ -1,25 +1,25 @@
-# P2 — Multi-source Discovery and Evidence Implementation Plan
+# P2 — 多源发现与证据体系实施计划
 
-Status: planned. Steps are executed in dependency order.
+状态：待实施。按依赖顺序执行各 STEP。
 
-## Ordered slices
+## 一、实施切片顺序
 
-| Step | Deliverable | Depends on | Verification |
+| STEP | 交付物 | 依赖 | 验证方式 |
 |---|---|---|---|
-| 1 | Source registry, URL normalization and SSRF policy | P1 | SSRF/DNS/redirect property tests |
-| 2 | Bounded website crawler and browser inspection | Step 1 | controlled fixture crawl |
-| 3 | Immutable capture/evidence store and relationship graph | Steps 1-2 | checksum, size, retention and restore tests |
-| 4 | Document/repository/API/data adapters | Step 3 | source adapter contract fixtures |
-| 5 | Evidence findings, provenance and full Jianye scan | Steps 2-4 | crawl report reconciliation and reviewer audit |
+| 1 | 来源登记、URL 规范化和 SSRF 策略 | P1 | SSRF/DNS/重定向属性测试 |
+| 2 | 受限网站爬虫和浏览器检查 | STEP1 | 受控 Fixture Crawl |
+| 3 | 不可变采集件/证据存储和关系图 | STEP1–2 | 校验和、大小、保留和恢复测试 |
+| 4 | 文档/仓库/API/数据适配器 | STEP3 | 来源适配器契约 Fixture |
+| 5 | 证据发现、来源关系和 Jianye 全量扫描 | STEP2–4 | Crawl 报告核对及审查 |
 
-## Risks and rollback
+## 二、风险与回退
 
-- A scanner may reach private infrastructure: use strict egress policy and DNS/redirect revalidation.
-- Malicious content may inject instructions: source content is never trusted as prompt policy.
-- Very large files may exhaust storage: enforce size/ratio/time and budget controls.
-- Source content may be copyrighted: preserve provenance and rights state; do not publish copied assets without permission.
-- Partial scan must not be labeled complete: persist frontier, completion reason and coverage statistics.
+- 扫描器可能访问内网：采用严格出口策略，并重新校验 DNS 和重定向。
+- 恶意内容可能注入指令：来源内容永远不能成为提示词策略。
+- 超大文件可能耗尽存储：实施大小、压缩比例、时长和预算限制。
+- 来源内容可能受版权保护：保留来源与权利状态，未确认授权前不得发布复制素材。
+- 部分扫描不得标记为完整：持久化 Frontier、完成原因和覆盖统计。
 
-## Completion evidence
+## 三、完成证据
 
-A full crawl report, route inventory, asset inventory, browser captures, content findings and explicit gaps must be stored in the Jianye project workspace. The audit owner reviews coverage before P2 is marked complete.
+必须在 Jianye 项目工作区保存完整 Crawl 报告、路由清单、素材清单、浏览器采集件、内容发现和明确缺口。P2 只有在审查人确认覆盖范围后才可标记完成。
