@@ -1,20 +1,23 @@
-# P4 — Structured Content, Assets and Workflow Implementation Plan
+# P4 — 结构化内容、素材与工作流实施计划
 
-Status: planned.
+状态：待实施。
 
-| Step | Deliverable | Depends on | Verification |
+| STEP | 交付物 | 依赖 | 验证 |
 |---|---|---|---|
-| 1 | Content type registry and versioned JSON Schema validation | P3 | valid/invalid payload and schema compatibility tests |
-| 2 | Entry/revision/typed relation/taxonomy repositories | Step 1 | transactions, optimistic concurrency and relation integrity |
-| 3 | Asset storage metadata, rights/provenance and renditions | Step 1 | checksum, MIME, rights, retention and authorization tests |
-| 4 | Editorial transitions, localization and form/workflow primitives | Steps 1-3 | state-machine, locale and submission tests |
-| 5 | Jianye B2B catalog/inquiry solution domain | Steps 1-4 | product-to-swatch-inquiry end-to-end acceptance |
+| 1 | Content Type Registry 和带版本 JSON Schema 校验 | P3 | 有效/非法 Payload 及 Schema 兼容测试 |
+| 2 | Entry/Revision/类型化关系/Taxonomy Repository | STEP1 | 事务、乐观并发和关系完整性 |
+| 3 | Asset Storage 元数据、权利/来源和 Rendition | STEP1 | 校验和、MIME、权利、保留和授权测试 |
+| 4 | Editorial 状态迁移、本地化和表单/工作流基础能力 | STEP1–3 | 状态机、Locale 和 Submission 测试 |
+| 5 | Jianye B2B Catalog/Inquiry 领域方案 | STEP1–4 | Product → Swatch → Inquiry 端到端验收 |
 
-Implementation red lines:
-- Do not flatten product properties into a free-form text field.
-- Do not treat all content as generic Page records.
-- Do not create checkout/orders/payments without a separate approved commerce scope.
-- Do not expose storage paths or unknown-rights assets publicly.
-- Keep content publish separate from release/deploy.
+## 实施红线
 
-Completion evidence: verified schema, migration and CRUD tests; Jianye products and collections linked across journeys; unresolved product claims retained; safe inquiry workflow and asset provenance verified.
+- 不得将产品属性压平为自由文本字段。
+- 不得把所有内容都建模成通用 Page 记录。
+- 未经独立批准的 Commerce 范围，不得创建 Checkout/Order/Payment。
+- 不得公开暴露存储路径或权利未知的素材。
+- Content Publish 必须与 Release/Deploy 分离。
+
+## 完成证据
+
+Schema、Migration 和 CRUD 测试通过；Jianye 产品和分类在各用户旅程间正确关联；未确认产品声明仍然保留；Inquiry 工作流和素材来源可验证。

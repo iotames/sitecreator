@@ -1,46 +1,46 @@
-# P4 — Structured Content, Assets and Workflow Design Plan
+# P4 — 结构化内容、素材与工作流设计方案
 
-Status: planned; design authority for P4.
+状态：待实施；本文件是 P4 的设计依据。
 
-## Objective
+## 一、目标
 
-Provide reusable structured content, media/asset, localization and editorial workflow infrastructure, while keeping business transactions and industry-specific entities in solution packs.
+提供可复用的结构化内容、媒体/素材、本地化和编辑工作流基础设施，同时将业务交易及行业专属实体保留在 Solution Pack 中。
 
-## Scope
+## 二、范围
 
-- Versioned content type schemas and compatibility.
-- Entries, revisions, typed relations, taxonomy and query contract.
-- Assets, metadata, renditions, rights, provenance, checksum and retention.
-- Editorial draft/review/approval/publish workflow.
-- Locale variants and fallback policy.
-- Schema-driven forms and inquiry workflow primitives.
+- 带版本的 Content Type Schema 及兼容性。
+- Entry、Revision、类型化关系、Taxonomy 和查询契约。
+- Asset、元数据、Rendition、权利、来源、校验和和保留策略。
+- 编辑草稿/审查/审批/发布工作流。
+- Locale Variant 和回退策略。
+- Schema 驱动表单及 Inquiry 工作流基础能力。
 
-P4 does not create a universal CMS table for all business data. Stable and queryable domain entities remain relationally modeled by the owning solution pack. Commerce order/payment/inventory are separate bounded contexts.
+P4 不创建承载所有业务数据的万能 CMS 表。稳定且可查询的领域实体仍由所属 Solution Pack 使用关系模型定义。Commerce 订单/支付/库存属于独立 Bounded Context。
 
-## Design decisions
+## 三、设计决策
 
-1. ContentType carries a versioned JSON Schema. Entry revisions bind to the schema version used to validate them.
-2. Content entries are reusable entities; page composition references them instead of copying facts into multiple pages.
-3. Revisions are immutable. Draft updates use optimistic concurrency.
-4. Content publication is distinct from build, release approval and deployment.
-5. Asset metadata always preserves provenance and rights state. Unknown rights are not approved rights.
-6. The data model distinguishes source-stated, inferred, verified, disputed and pending values.
-7. Product specifications require typed value, unit, measurement basis, scope, status and evidence.
-8. Forms and inquiry submissions are workflow records with consent, validation, spam protection and audit.
-9. Locale and translation state are explicit; fallback does not imply translation approval.
+1. ContentType 携带带版本的 JSON Schema；Entry Revision 必须绑定创建时所用 Schema 版本。
+2. Content Entry 是可复用实体；页面组合引用它，不得将事实复制到多个页面。
+3. Revision 不可修改；草稿更新使用乐观并发控制。
+4. Content Publish 与 Build、Release Approval、Deployment 分离。
+5. Asset 元数据必须保留来源和权利状态；权利未知不等于权利已批准。
+6. 数据模型区分 source-stated、inferred、verified、disputed 和 pending。
+7. 产品规格必须使用类型化的 value、unit、measurement basis、scope、status 和 evidence。
+8. 表单与 Inquiry Submission 是工作流记录，具备 consent、validation、spam protection 和 audit。
+9. Locale 和翻译状态显式建模；回退展示不代表翻译已通过审核。
 
-## Data model
+## 四、数据模型
 
-ContentType, ContentEntry, ContentRevision, ContentRelation, Taxonomy, TaxonomyTerm, Asset, AssetRendition, LocaleVariant, EditorialTransition, FormDefinition, FormSubmission and WorkflowInstance. Exact DDL and migration behavior are introduced during implementation.
+ContentType、ContentEntry、ContentRevision、ContentRelation、Taxonomy、TaxonomyTerm、Asset、AssetRendition、LocaleVariant、EditorialTransition、FormDefinition、FormSubmission 和 WorkflowInstance。精确 DDL 和迁移行为在实施阶段引入。
 
-## Jianye solution requirements
+## 五、Jianye Solution 需求
 
-FabricProduct, FabricCollection, FiberComposition, FabricMeasurement, FabricConstruction, SamplingPolicy, GarmentApplication, CompanyClaim, CertificationEvidence, ContactPerson, Inquiry and SwatchRequest. A fabric's commercial metadata is distinct from an order/transaction.
+FabricProduct、FabricCollection、FiberComposition、FabricMeasurement、FabricConstruction、SamplingPolicy、GarmentApplication、CompanyClaim、CertificationEvidence、ContactPerson、Inquiry 和 SwatchRequest。面料商业元数据与订单/交易分离。
 
-## Acceptance
+## 六、验收标准
 
-- Content schema validation and revision integrity survive restart.
-- Product data is reusable across collection/detail/application pages.
-- Unknown units and unresolved measurement basis remain visible and block unsupported normalization.
-- Assets with unknown rights cannot enter approved production release without an explicit rights decision.
-- Swatch/inquiry captures enough data for human sales follow-up, without assuming online checkout.
+- Content Schema 校验和 Revision 完整性在重启后保持有效。
+- 产品数据可复用于 Collection、Detail 和 Application 页面。
+- 未知单位和未确认测量口径必须显式保留，并阻止不受支持的标准化。
+- 权利未知的素材在没有明确权利决定前，不得进入已批准的生产 Release。
+- Swatch/Inquiry 捕获足以供人工销售跟进的信息，但不假定存在在线结账。

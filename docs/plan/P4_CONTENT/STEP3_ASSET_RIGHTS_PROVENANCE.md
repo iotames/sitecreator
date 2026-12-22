@@ -1,28 +1,33 @@
-# STEP3 — Asset rights and provenance service
+# STEP3 — 素材权利与来源服务
 
-Status: 待实施
+状态：待实施
 
-## Goal
-Manage media and evidence assets with provenance, rights, checksums, safe processing and controlled renditions.
+## 目标
 
-## Change surface
+管理媒体和证据素材的来源、权利、校验和、安全处理及受控 Rendition。
+
+## 变更范围
+
 - lib/content/assets/
 - apps/cms/assets/
 - db/migrations/
 - docs/DATA_MODEL.md
 
-## Implementation
-1. Add upload metadata: media type, checksum, size, source, project scope and rights status.
-2. Validate MIME by content sniffing, size, extension policy and image/document decoder limits.
-3. Generate approved renditions with explicit processing metadata.
-4. Preserve original object and transformation provenance.
-5. Represent license, rights owner, permitted use, expiry and review state.
-6. Keep storage outside directly served code path; issue access through authorized handler.
-7. Track references; deletion requires explicit policy and must not erase audit evidence.
+## 实施步骤
 
-## Verification
-- go test ./...
-- MIME spoofing, oversize, checksum, rights-state and cross-project authorization tests.
+1. 增加上传元数据：媒体类型、校验和、大小、来源、项目范围和权利状态。
+2. 通过内容嗅探校验 MIME，并限制大小、扩展名策略及图片/文档解码资源。
+3. 生成经过批准的 Rendition，并记录处理元数据。
+4. 保留原始对象和转换来源记录。
+5. 表示 License、权利主体、允许用途、过期时间和审核状态。
+6. 存储不放在可直接访问的代码路径下；访问必须经授权 Handler。
+7. 跟踪素材引用；删除必须依据明确策略，且不得抹除审计证据。
 
-## Completion criteria
-Unknown-rights assets cannot enter a production release without explicit rights decision; every rendition traces to source.
+## 验证
+
+- `go test ./...`
+- MIME 伪造、超限、校验和、权利状态和跨项目授权测试。
+
+## 完成标准
+
+权利未知素材在没有明确权利决定前不能进入 Production Release；每个 Rendition 均可追溯到来源。
