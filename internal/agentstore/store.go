@@ -845,6 +845,12 @@ func (s *Store) ReserveToolExecution(ctx context.Context, record agent.ToolExecu
 	var saved agent.ToolExecutionRecord
 	reserved := false
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		var sessionExists int
+		if err := tx.QueryRowContext(ctx,
+			"SELECT 1 FROM sc_agent_session WHERE project_id = ? AND id = ?",
+			record.ProjectID, record.SessionID).Scan(&sessionExists); err != nil {
+			return classifyNoRows(err)
+		}
 		_, err := tx.ExecContext(ctx,
 			"INSERT INTO sc_tool_execution " +
 			"(id, project_id, session_id, run_id, actor_kind, actor_id, tool_name, tool_version, effect, " +
@@ -963,6 +969,27 @@ func (s *Store) RecordToolPolicyDecision(ctx context.Context, decision agent.Too
 		return fmt.Errorf("agentstore: invalid policy decision actor kind %q", decision.ActorKind)
 	}
 	if decision.CreatedAt.IsZero() { decision.CreatedAt = time.Now().UTC() }
+	var execution struct {
+		SessionID string
+		ActorKind agent.EventActorKind
+		ActorID string
+		ToolName string
+		ToolVersion string
+		InputHash string
+	}
+	if err := s.db.QueryRowContext(ctx,
+		"SELECT session_id, actor_kind, actor_id, tool_name, tool_version, input_hash " +
+			"FROM sc_tool_execution WHERE project_id = ? AND id = ?",
+		decision.ProjectID, decision.ExecutionID).Scan(
+		&execution.SessionID, &execution.ActorKind, &execution.ActorID,
+		&execution.ToolName, &execution.ToolVersion, &execution.InputHash); err != nil {
+		return classifyNoRows(err)
+	}
+	if execution.SessionID != decision.SessionID || execution.ActorKind != decision.ActorKind ||
+		execution.ActorID != decision.ActorID || execution.ToolName != decision.ToolName ||
+		execution.ToolVersion != decision.ToolVersion || execution.InputHash != decision.InputHash {
+		return fmt.Errorf("agentstore: %w: policy decision scope does not match execution", agent.ErrConflict)
+	}
 	_, err := s.db.ExecContext(ctx,
 		"INSERT INTO sc_tool_policy_decision " +
 		"(id, execution_id, project_id, session_id, actor_kind, actor_id, tool_name, tool_version, input_hash, " +
