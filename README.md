@@ -37,7 +37,7 @@ Default management address is inherited from EasyAdmin: http://127.0.0.1:19527.
 
 Initial read-only endpoints:
 - GET /api/sitecreator/factory/status
-- GET /api/sitecreator/agent/tools
+- GET /api/sitecreator/agent/tools\n- GET /api/sitecreator/agent/executors
 - GET /api/sitecreator/experience/kinds
 
 The current branch establishes the project foundation and technology-neutral experience model. It does not yet claim to implement the full Agent runtime, source scanner, CMS, visual editor, website runtime, or release system.

@@ -1,19 +1,41 @@
-// Package main is the single process entry point for SiteCreator.
+// Package main is the single process entry point and composition root for SiteCreator.
 package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/iotames/easyadmin"
 	"github.com/iotames/sitecreator/apps/factory"
 	"github.com/iotames/sitecreator/lib/agent"
 )
 
+func run(ctx context.Context) (runErr error) {
+	toolRegistry := agent.NewRegistry()
+	executorRegistry := agent.NewExecutorRegistry()
+
+	supervisor, err := agent.NewExecutorSupervisor(executorRegistry)
+	if err != nil {
+		return err
+	}
+	if err := supervisor.Start(ctx); err != nil {
+		return err
+	}
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		runErr = errors.Join(runErr, supervisor.Stop(shutdownCtx))
+	}()
+
+	app := easyadmin.New().Use(factory.New(toolRegistry, executorRegistry))
+	return app.Run(ctx)
+}
+
 func main() {
-	app := easyadmin.New().Use(factory.New(agent.NewRegistry()))
-	if err := app.Run(context.Background()); err != nil {
+	if err := run(context.Background()); err != nil {
 		slog.Error("SiteCreator stopped with an error", "error", err)
 		os.Exit(1)
 	}
