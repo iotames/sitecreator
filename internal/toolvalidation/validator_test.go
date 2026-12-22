@@ -64,6 +64,7 @@ func TestStrictJSONRejectsDuplicateKeysAndTrailingDocuments(t *testing.T) {
 func TestValidateRejectsMissingContextAndOversizedValues(t *testing.T) {
 	validator := New()
 	schema := []byte("{\"type\":\"object\"}")
+	//lint:ignore SA1012 This test verifies the explicit nil-context guard.
 	if err := validator.Validate(nil, "site.test@1", schema, []byte("{}")); err == nil {
 		t.Fatal("nil context must be rejected")
 	}

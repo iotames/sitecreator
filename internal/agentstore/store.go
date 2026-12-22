@@ -124,7 +124,7 @@ func (s *Store) GetProfile(ctx context.Context, projectID, profileID string) (ag
 	return profile, nil
 }
 
-func (s *Store) ListProfiles(ctx context.Context, projectID string) ([]agent.AgentProfile, error) {
+func (s *Store) ListProfiles(ctx context.Context, projectID string) (profiles []agent.AgentProfile, retErr error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("agentstore: ListProfiles requires context")
 	}
@@ -134,7 +134,15 @@ func (s *Store) ListProfiles(ctx context.Context, projectID string) ([]agent.Age
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if closeErr := rows.Close(); closeErr != nil {
+			if retErr != nil {
+				retErr = fmt.Errorf("%w (close profile rows: %v)", retErr, closeErr)
+			} else {
+				retErr = fmt.Errorf("agentstore: close profile rows: %w", closeErr)
+			}
+		}
+	}()
 	out := make([]agent.AgentProfile, 0)
 	for rows.Next() {
 		profile, err := scanProfile(rows)
@@ -273,7 +281,7 @@ func (s *Store) GetSession(ctx context.Context, projectID, sessionID string) (ag
 	return session, nil
 }
 
-func (s *Store) ListSessions(ctx context.Context, projectID string) ([]agent.AgentSession, error) {
+func (s *Store) ListSessions(ctx context.Context, projectID string) (sessions []agent.AgentSession, retErr error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("agentstore: ListSessions requires context")
 	}
@@ -283,7 +291,15 @@ func (s *Store) ListSessions(ctx context.Context, projectID string) ([]agent.Age
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if closeErr := rows.Close(); closeErr != nil {
+			if retErr != nil {
+				retErr = fmt.Errorf("%w (close session rows: %v)", retErr, closeErr)
+			} else {
+				retErr = fmt.Errorf("agentstore: close session rows: %w", closeErr)
+			}
+		}
+	}()
 	out := make([]agent.AgentSession, 0)
 	for rows.Next() {
 		session, err := scanSession(rows)
@@ -457,7 +473,7 @@ func scanEvent(row scanner) (agent.AgentEvent, error) {
 const eventColumns = `event_id, project_id, session_id, sequence_no, event_type, schema_version, actor_kind, actor_id,
 correlation_id, causation_id, payload_json, occurred_at, created_at`
 
-func (s *Store) ListEvents(ctx context.Context, projectID, sessionID string, afterSequence int64, limit int) ([]agent.AgentEvent, error) {
+func (s *Store) ListEvents(ctx context.Context, projectID, sessionID string, afterSequence int64, limit int) (events []agent.AgentEvent, retErr error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("agentstore: ListEvents requires context")
 	}
@@ -478,7 +494,15 @@ func (s *Store) ListEvents(ctx context.Context, projectID, sessionID string, aft
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if closeErr := rows.Close(); closeErr != nil {
+			if retErr != nil {
+				retErr = fmt.Errorf("%w (close event rows: %v)", retErr, closeErr)
+			} else {
+				retErr = fmt.Errorf("agentstore: close event rows: %w", closeErr)
+			}
+		}
+	}()
 	out := make([]agent.AgentEvent, 0)
 	for rows.Next() {
 		event, err := scanEvent(rows)
@@ -490,25 +514,40 @@ func (s *Store) ListEvents(ctx context.Context, projectID, sessionID string, aft
 	return out, rows.Err()
 }
 
-
-func (s *Store) ListEventsByCorrelationID(ctx context.Context, projectID, sessionID, correlationID string, limit int) ([]agent.AgentEvent, error) {
+func (s *Store) ListEventsByCorrelationID(ctx context.Context, projectID, sessionID, correlationID string, limit int) (events []agent.AgentEvent, retErr error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("agentstore: ListEventsByCorrelationID requires context")
 	}
 	if strings.TrimSpace(projectID) == "" || strings.TrimSpace(sessionID) == "" || strings.TrimSpace(correlationID) == "" {
 		return nil, fmt.Errorf("agentstore: project, session and correlation IDs are required")
 	}
-	if limit <= 0 { limit = 20 }
-	if limit > 100 { limit = 100 }
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
 	rows, err := s.db.QueryContext(ctx,
 		"SELECT "+eventColumns+" FROM sc_agent_event WHERE project_id = ? AND session_id = ? AND correlation_id = ? ORDER BY sequence_no ASC LIMIT ?",
 		projectID, sessionID, correlationID, limit)
-	if err != nil { return nil, err }
-	defer rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if closeErr := rows.Close(); closeErr != nil {
+			if retErr != nil {
+				retErr = fmt.Errorf("%w (close correlated event rows: %v)", retErr, closeErr)
+			} else {
+				retErr = fmt.Errorf("agentstore: close correlated event rows: %w", closeErr)
+			}
+		}
+	}()
 	out := make([]agent.AgentEvent, 0)
 	for rows.Next() {
 		event, err := scanEvent(rows)
-		if err != nil { return nil, err }
+		if err != nil {
+			return nil, err
+	}
 		out = append(out, event)
 	}
 	return out, rows.Err()

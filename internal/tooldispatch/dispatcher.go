@@ -114,7 +114,6 @@ func (d *Dispatcher) Dispatch(ctx context.Context, scope agent.ToolScope, invoca
 		record = existing
 		record.Status = agent.ToolExecutionPending
 		executionID = existing.ID
-		reserved = true
 	}
 
 	policyRequest := agent.ToolPolicyRequest{

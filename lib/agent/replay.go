@@ -43,7 +43,7 @@ func ReplaySession(checkpoint *AgentCheckpoint, events []AgentEvent) (SessionPro
 	}
 
 	for _, event := range events {
-		if err := event.AgentEventDraft.Validate(); err != nil {
+		if err := event.Validate(); err != nil {
 			return SessionProjection{}, fmt.Errorf("agent: invalid event at sequence %d: %w", event.Sequence, err)
 		}
 		if event.Sequence != expectedSequence+1 {

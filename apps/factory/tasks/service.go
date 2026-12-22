@@ -143,7 +143,7 @@ func (s *RunService) Submit(ctx context.Context, request SubmitRequest) (Submiss
 		return Submission{}, err
 	}
 	payload, err := json.Marshal(map[string]string{
-		"prompt":      request.Prompt,
+		"prompt":       request.Prompt,
 		"initiator_id": request.InitiatorID,
 	})
 	if err != nil {
@@ -332,12 +332,12 @@ func (s *RunService) executeTask(ctx context.Context, record easytasks.TaskRecor
 	}
 
 	result, runErr := lease.Run(ctx, agent.ExecutionRequest{
-		RunID:      link.RunID,
-		ProjectID:  link.ProjectID,
-		SessionID:  link.SessionID,
-		TaskID:     link.TaskNo,
-		Input:      request.Prompt,
-		EventSink:  sink,
+		RunID:     link.RunID,
+		ProjectID: link.ProjectID,
+		SessionID: link.SessionID,
+		TaskID:    link.TaskNo,
+		Input:     request.Prompt,
+		EventSink: sink,
 	})
 	if runErr != nil {
 		next := agent.AgentTaskFailed
@@ -382,10 +382,10 @@ func (s *RunService) finish(
 	cause error,
 ) error {
 	payload, err := json.Marshal(map[string]string{
-		"task_no":   link.TaskNo,
-		"run_id":    link.RunID,
-		"status":    string(next),
-		"output":    output,
+		"task_no":    link.TaskNo,
+		"run_id":     link.RunID,
+		"status":     string(next),
+		"output":     output,
 		"error_code": errorCode,
 	})
 	if err != nil {

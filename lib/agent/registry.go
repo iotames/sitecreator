@@ -181,7 +181,7 @@ func validName(name string) bool {
 			return false
 		}
 		for _, r := range part {
-			if !((r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_' || r == '-') {
+			if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '_' && r != '-' {
 				return false
 			}
 		}

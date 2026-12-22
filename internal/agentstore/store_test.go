@@ -163,7 +163,11 @@ func TestCheckpointAndEventHistorySurviveDatabaseRestart(t *testing.T) {
 		_ = reopened.Close()
 		t.Fatal(err)
 	}
-	defer reopened.Close()
+	t.Cleanup(func() {
+		if err := reopened.Close(); err != nil {
+			t.Errorf("close reopened database: %v", err)
+		}
+	})
 
 	gotSession, err := recovered.GetSession(context.Background(), session.ProjectID, session.ID)
 	if err != nil {
@@ -584,7 +588,6 @@ func TestAgentTaskLinkRecoversInterruptedTasksAndWritesEvents(t *testing.T) {
 	}
 }
 
-
 func TestListEventsByCorrelationIDReturnsOnlyTheRequestedRun(t *testing.T) {
 	_, store, _ := openTestStore(t)
 	_, session := createProfileAndSession(t, store, "provider.local")
@@ -595,11 +598,17 @@ func TestListEventsByCorrelationIDReturnsOnlyTheRequestedRun(t *testing.T) {
 	third := eventDraft("run-one-2", session.ID, "run.completed")
 	third.CorrelationID = "run-one"
 	for _, draft := range []agent.AgentEventDraft{first, second, third} {
-		if _, err := store.AppendEvent(context.Background(), draft); err != nil { t.Fatal(err) }
+		if _, err := store.AppendEvent(context.Background(), draft); err != nil {
+			t.Fatal(err)
+		}
 	}
 	events, err := store.ListEventsByCorrelationID(context.Background(), session.ProjectID, session.ID, "run-one", 10)
-	if err != nil { t.Fatal(err) }
-	if len(events) != 2 { t.Fatalf("correlated events = %d, want 2: %+v", len(events), events) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 2 {
+		t.Fatalf("correlated events = %d, want 2: %+v", len(events), events)
+	}
 	if events[0].ID != "run-one-1" || events[1].ID != "run-one-2" {
 		t.Fatalf("correlated event order = [%s, %s]", events[0].ID, events[1].ID)
 	}
