@@ -9,7 +9,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -78,7 +77,8 @@ func (d *Dispatcher) Dispatch(ctx context.Context, scope agent.ToolScope, invoca
 		scope.ResourceID, scope.Environment, scope.SessionID, scope.RunID,
 		string(scope.ActorKind), scope.ActorID, spec.Name, spec.Version, string(spec.Effect),
 		string(spec.Scope), spec.RequiredPermission, fmt.Sprint(spec.RequiresApproval),
-		spec.AuditCategory, string(spec.InputSensitivity), string(spec.OutputSensitivity), inputHash,
+		spec.AuditCategory, string(spec.InputSensitivity), string(spec.OutputSensitivity),
+		digest(spec.InputSchema), digest(spec.OutputSchema), inputHash,
 	}, "\x00")))
 
 	executionID, err := newID("tool")
@@ -210,17 +210,21 @@ func (d *Dispatcher) Dispatch(ctx context.Context, scope agent.ToolScope, invoca
 
 	resultDigest := digest(resultJSON)
 	var persistedResult []byte
+	output := append([]byte(nil), resultJSON...)
 	if spec.OutputSensitivity == agent.SensitivityPublic || spec.OutputSensitivity == agent.SensitivityInternal {
 		persistedResult = resultJSON
+	} else {
+		// Confidential/secret results never return to the Agent model context.
+		output, _ = json.Marshal(map[string]any{"redacted": true, "result_digest": resultDigest})
 	}
 	if err := d.deps.Executions.CompleteToolExecution(ctx, scope.ProjectID, executionID, persistedResult, resultDigest, time.Now().UTC()); err != nil {
-		// The capability may already have changed external state. Retain the pending
-		// reservation (or mark it indeterminate) so a retry never invokes it twice.
+		// The capability may already have changed external state. Mark indeterminate;
+		// never return success or permit automatic re-execution.
 		_ = d.deps.Executions.FinishToolExecution(ctx, scope.ProjectID, executionID,
 			agent.ToolExecutionIndeterminate, "RESULT_PERSIST_FAILED", "tool result persistence failed", time.Now().UTC())
-		return agent.ToolResult{}, fmt.Errorf("tooldispatch: execution result could not be committed; reconcile before retry: %w", err)
+		return agent.ToolResult{}, fmt.Errorf("tooldispatch: result persistence failed; reconcile before retry: %w", agent.ErrToolExecutionFailed)
 	}
-	return agent.ToolResult{Data: append([]byte(nil), resultJSON...)}, nil
+	return agent.ToolResult{Data: output}, nil
 }
 
 func (d *Dispatcher) finishFailure(
@@ -228,13 +232,20 @@ func (d *Dispatcher) finishFailure(
 	record agent.ToolExecutionRecord,
 	status agent.ToolExecutionStatus,
 	code, summary string,
-	cause error,
+	_ error,
 ) error {
 	err := d.deps.Executions.FinishToolExecution(ctx, record.ProjectID, record.ID, status, code, truncate(summary, maxAuditTextBytes), time.Now().UTC())
 	if err != nil {
-		return errors.Join(cause, fmt.Errorf("tooldispatch: persist execution outcome: %w", err))
+		return fmt.Errorf("tooldispatch: failed to persist the execution outcome: %w", agent.ErrToolExecutionFailed)
 	}
-	return fmt.Errorf("tooldispatch: %s: %w", summary, cause)
+	sentinel := agent.ErrToolExecutionFailed
+	switch code {
+	case "POLICY_DENIED":
+		sentinel = agent.ErrToolPolicyDenied
+	case "APPROVAL_REQUIRED", "APPROVAL_INVALID":
+		sentinel = agent.ErrToolApprovalRequired
+	}
+	return fmt.Errorf("tooldispatch: %s: %w", summary, sentinel)
 }
 
 func sameExecutionRequest(existing, requested agent.ToolExecutionRecord) bool {
@@ -256,7 +267,11 @@ func replayExisting(existing, requested agent.ToolExecutionRecord) (agent.ToolRe
 	switch existing.Status {
 	case agent.ToolExecutionSucceeded:
 		if len(existing.ResultJSON) == 0 {
-			return agent.ToolResult{}, agent.ErrToolReplayUnavailable
+			if existing.ResultDigest == "" {
+				return agent.ToolResult{}, agent.ErrToolReplayUnavailable
+			}
+			redacted, _ := json.Marshal(map[string]any{"redacted": true, "result_digest": existing.ResultDigest})
+			return agent.ToolResult{Data: redacted}, nil
 		}
 		return agent.ToolResult{Data: append([]byte(nil), existing.ResultJSON...)}, nil
 	case agent.ToolExecutionPending:
