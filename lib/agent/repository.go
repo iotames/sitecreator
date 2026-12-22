@@ -52,4 +52,6 @@ type AgentRepository interface {
 	EventRepository
 	CheckpointRepository
 	HandoffRepository
+	ToolExecutionRepository
+	ToolPolicyAuditRepository
 }
