@@ -19,7 +19,7 @@ This file is the durable execution index. It is updated only from verified repos
 | Phase | Focus | Status |
 |---|---|---|
 | P0 | Platform foundation, DXP experience model, Jianye initial evidence baseline | Implemented; prior baseline CI passed |
-| P1 | Durable Agent runtime and governance | In progress — executor lifecycle and durable persistence implemented; central tool dispatch and Task Center integration are progressing; exact latest HEAD must pass full CI and lint. |
+| P1 | Durable Agent runtime and governance | In progress — executor lifecycle, durable persistence and the EasyAdmin Task Center adapter are committed; central policy wiring, real Executor adapter, authenticated entry point and real Task Center restart test remain open. The current HEAD is not CI-verified. |
 | P2 | Multi-source discovery and evidence | Planned |
 | P3 | Experience Blueprint and design system | Planned |
 | P4 | Structured content, assets and workflow | Planned |
@@ -31,16 +31,19 @@ Design/implementation pair index: docs/plan/README.md.
 
 ## CI/CD baseline
 
-- [x] PR-only validation for feature branches; pushes validate main after integration.
-- [x] Concurrency cancels stale runs for the same PR/ref.
-- [x] Merge queue event is covered.
-- [x] Local and remote quality gates share `make ci`.
-- [x] First-party nested Go modules are checked independently.
-- [x] Recursive submodule pins, tidy state and module checksums are verified.
-- [x] Unit/integration tests, race detector, vet, build and whitespace checks are part of the shared gate.
-- [x] Actions are pinned to immutable commit SHAs; Dependabot tracks Go and Actions dependencies.
-- [ ] Exact latest PR HEAD passes the full `go` and `lint` CI jobs.
+Workflow configuration present on `architecture/bootstrap`:
+
+- [x] Push trigger covers all branches; pull requests target `main`; merge queue and manual dispatch events are declared.
+- [x] Concurrency cancels obsolete runs for the same PR/ref.
+- [x] The root Go job delegates to the shared `make ci` quality gate.
+- [x] Lint has an explicit matrix for the root, `lib/agent` and `lib/experience` modules.
+- [x] Recursive submodule checkout, full Git history for diff checks, module metadata/checksum checks, unit tests, race detector, vet and build are configured.
+- [x] Third-party Actions are pinned to immutable commit SHAs.
+- [ ] GitHub Actions creates actual `go` and `lint` jobs for the exact current PR head.
+- [ ] Exact current PR head passes the complete Go and lint quality gates.
 - [ ] Repository administrator verifies branch protection requires the `go` and `lint` checks on `main`.
+
+**Current CI evidence:** run [51000788662](https://github.com/iotames/sitecreator/actions/runs/51000788662) was created for commit `78ec480`, but GitHub returned zero jobs and zero check runs. No runner steps executed; this is not a code-test failure and is not a passing CI result. The workflow configuration itself is present, but its execution path remains unverified.
 
 ## P1 Agent runtime implementation state
 
@@ -56,7 +59,7 @@ Design/implementation pair index: docs/plan/README.md.
 - [x] Immutable ToolSpec registry snapshots and startup freeze.
 - [x] Durable ToolExecution idempotency reservation, policy decision audit, approval-required resume, output sensitivity retention and indeterminate-side-effect handling.
 - [ ] Connect a concrete project permission-policy adapter and one-time approval verifier; do not expose mutating tools before this is complete.
-- [ ] Link Agent task identity/progress/recovery to EasyAdmin Task Center; do not add another generic scheduler.
+- [ ] Verify the committed EasyAdmin Task Center adapter with the real PersistedCenter/SQLite worker, startup recovery, cancellation and failure injection; no second generic scheduler is allowed.
 - [ ] Add provider adapter only after its execution protocol, permissions and process boundary are selected and reviewed.
 - [ ] Expose application services to HTTP/MCP only after authorization and event parity tests.
 

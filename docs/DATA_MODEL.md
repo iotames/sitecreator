@@ -96,7 +96,7 @@ Page composition and reusable content are separate. A Page references ordered Se
 | AgentHandoff | id, project_id, session_id, from_executor, to_executor, reason, actor_kind, actor_id, status, context_json, created_at, completed_at | Explicit, durable executor transition with work summary and evidence |
 | ToolExecution | id, project_id, session_id, task_id, tool_key, version, input_hash, idempotency_key, status | Durable tool invocation audit |
 | PolicyDecision | id, actor, project_id, resource, action, decision, policy_version, reason | Authorization decision log |
-| TaskLink | id, project_id, aggregate_type, aggregate_id, easyadmin_task_id, task_kind, state | Connects business operation to EasyAdmin task lifecycle |
+| TaskLink | id, project_id, session_id, run_id, easyadmin_task_no, task_kind, attempt_no, state | Connects a SiteCreator Agent run/session to one EasyAdmin task attempt |
 
 Agent persistence starts with an EasyAdmin-managed SQLite database. `lib/agent` contains domain records and repository ports only; `internal/agentstore` is the SQL adapter. Session creation/start event, state transitions/lifecycle events and handoff state/event changes are transactional. Events are immutable and unique by `(session_id, sequence_no)`. Checkpoints cannot exceed the committed session sequence and must advance monotonically. The replay projection rejects event gaps, wrong scope and invalid lifecycle transitions.
 

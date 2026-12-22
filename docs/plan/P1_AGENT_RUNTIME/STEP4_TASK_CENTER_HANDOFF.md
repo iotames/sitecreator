@@ -1,17 +1,21 @@
 # STEP4 — EasyAdmin Task Center integration and recovery
 
-Status: 基础串接已实现；端到端任务执行仍需真实 Executor adapter 与授权后的服务入口。
+Status: 集成代码已提交（7442425）；尚未通过真实 CI 执行验证。端到端任务执行仍需真实 Executor adapter、授权后的服务入口和真实 PersistedCenter/SQLite 集成测试。
 
-## Implemented
+## Code committed — verification pending
 
-1. [x] Register the sitecreator_agent_run handler during the SiteCreator module factory phase, before EasyAdmin freezes its handler registry.
-2. [x] Persist the bounded run.requested event first, then use SubmitWithHooks to create the SiteCreator TaskLink before EasyAdmin enqueues the worker.
-3. [x] Bind task_no, kind, and attempt_no from EasyAdmin's execution context and verify them against the TaskLink.
-4. [x] Resolve the prompt from the correlation-scoped immutable Agent event, not from an untyped generic task payload or task title.
-5. [x] Execute one selected executor through the concurrency/timeout lease and propagate cancellation through the task context.
-6. [x] Persist executor and terminal events under the same run correlation ID; transition the TaskLink with an expected-state check.
-7. [x] Recover pending/running Agent TaskLinks before EasyAdmin recovers generic task rows.
-8. [x] Disable generic Task Center retry until an application-owned retry operation can atomically create a new run event and TaskLink.
+The current branch contains the following implementation slices. These are source-level observations, not a claim that their tests have passed:
+
+1. Registers the `sitecreator_agent_run` handler from the SiteCreator factory composition phase.
+2. Persists a bounded `run.requested` Agent event, then uses EasyAdmin `SubmitWithHooks` to persist the business TaskLink before the worker can start.
+3. Obtains `task_no`, `kind` and `attempt_no` from EasyAdmin's task context and checks them against the TaskLink.
+4. Resolves the prompt from the immutable, correlation-scoped Agent event instead of an untyped generic task payload or task title.
+5. Acquires one executor lease, passes task cancellation through the execution context, and records normalized executor events under the run correlation ID.
+6. Writes the terminal Agent event before the expected-state TaskLink transition.
+7. Calls SiteCreator's interrupted-TaskLink recovery before EasyAdmin's generic task recovery.
+8. Disables generic Task Center retry until a domain-owned retry can safely create a new run event and TaskLink.
+
+The SQL event query and a set of unit tests were added with this code. They have **not** been executed on the current branch head because the latest GitHub Actions run produced no jobs.
 
 ## Boundaries and safety
 
@@ -33,6 +37,8 @@ Status: 基础串接已实现；端到端任务执行仍需真实 Executor adapt
 
 ## Verification
 
-- Repository tests cover event correlation, TaskLink transitions, task submission hooks, executor events and cancellation.
-- Root CI must pass formatting, module metadata, module verification, vet, tests, race detector, build and whitespace checks.
-- Full STEP4 completion also requires a real Executor and the real Task Center integration tests above.
+- [ ] Run formatting, module metadata, module verification, vet, all tests, race detector, build and commit/PR whitespace checks on the exact current HEAD.
+- [ ] Run adapter tests against the real EasyAdmin PersistedCenter and the persistent SQL store, including submit-hook rollback, cancellation, restart recovery and failure injection.
+- [ ] Verify TaskLink state and EasyAdmin task state converge after success, failure, cancellation and process interruption.
+- [ ] Register at least one real Executor adapter and expose submission only through an authenticated, project-scoped service boundary.
+- Full STEP4 completion requires all verification items above; source code alone is not completion evidence.

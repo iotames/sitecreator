@@ -13,7 +13,7 @@ Implement the Agent execution substrate on top of P0 contracts and EasyAdmin pub
 | 1 | Executor adapters, cancellation, timeout and lifecycle | P0 | Implemented; CI previously green on exact commit | fake executor, lifecycle rollback and timeout tests |
 | 2 | Durable sessions, normalized events, checkpoints and handoff | Step 1 | Implemented; exact HEAD CI green at `aa847315` before Step3 changes | concurrency, transactional rollback, restart and replay tests |
 | 3 | Tool dispatcher, JSON Schema, project/resource scope, policy and idempotency | Steps 1-2 | In progress; core path, persistence and tests implemented; latest CI pending | allow/deny/approval/replay/scope and database integration tests |
-| 4 | EasyAdmin Task Center link, progress and recovery | Steps 2-3 | Planned | task integration and crash-recovery tests |
+| 4 | EasyAdmin Task Center link, progress and recovery | Steps 2-3 | Adapter code committed on 7442425; CI and durable integration verification pending | real PersistedCenter, restart/cancel/failure-injection and TaskLink/task convergence tests |
 | 5 | MCP adapter and unified end-to-end path | Steps 3-4 | Planned | protocol tests and HTTP/MCP policy parity |
 
 ## Implementation constraints
@@ -37,4 +37,4 @@ Implement the Agent execution substrate on top of P0 contracts and EasyAdmin pub
 
 ## Completion evidence
 
-Update each STEP with actual CI/test evidence. P1 is complete only when restart/replay is proven, tool effects are governed by one dispatcher, and task/event state is durably recoverable.
+Update each STEP with actual CI/test evidence. The Task Center adapter is source-committed but not yet execution-verified on the current HEAD. P1 is complete only when restart/replay is proven, tool effects are governed by one dispatcher, and task/event state is durably recoverable.
