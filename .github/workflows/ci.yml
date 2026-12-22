@@ -46,6 +46,8 @@ jobs:
           unformatted="$(gofmt -l cmd apps internal lib/agent lib/experience)"
           if [ -n "$unformatted" ]; then
             printf 'Unformatted Go files:\n%s\n' "$unformatted"
+            printf '\\nGofmt diff:\\n'
+            printf '%s\\n' "$unformatted" | xargs -r gofmt -d
             exit 1
           fi
       - name: Build
