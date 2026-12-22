@@ -136,10 +136,10 @@ func (d *Dispatcher) Dispatch(ctx context.Context, scope agent.ToolScope, invoca
 		ToolName: spec.Name, ToolVersion: spec.Version, InputHash: inputHash,
 		ActionDigest: actionDigest, Allowed: decision.Allowed,
 		ApprovalRequired: decision.ApprovalRequired || spec.RequiresApproval,
-		PolicyVersion: truncate(decision.PolicyVersion, 128),
-		ReasonCode: truncate(decision.ReasonCode, 128),
-		Reason: truncate(decision.Reason, maxAuditTextBytes),
-		CreatedAt: time.Now().UTC(),
+		PolicyVersion:    truncate(decision.PolicyVersion, 128),
+		ReasonCode:       truncate(decision.ReasonCode, 128),
+		Reason:           truncate(decision.Reason, maxAuditTextBytes),
+		CreatedAt:        time.Now().UTC(),
 	}
 	if err := d.deps.PolicyAudit.RecordToolPolicyDecision(ctx, decisionRecord); err != nil {
 		return agent.ToolResult{}, d.finishFailure(ctx, record, agent.ToolExecutionFailed, "AUDIT_PERSIST_FAILED", "policy audit could not be persisted", err)
