@@ -40,7 +40,7 @@ type AgentEventDraft struct {
 // AgentEvent is an immutable normalized event with a store-assigned session sequence.
 type AgentEvent struct {
 	AgentEventDraft
-	Sequence int64     `json:"sequence"`
+	Sequence  int64     `json:"sequence"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
