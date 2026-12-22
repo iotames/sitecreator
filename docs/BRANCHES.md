@@ -1,38 +1,39 @@
 # Branch and Pull Request Ledger
 
-**Status date:** 2026-12-22 (UTC)  
-**Rule:** every live branch contains `docs/plan/README.md`. A feature branch is deleted immediately after its PR is merged and its merge commit is verified on the target branch. An unmerged implementation branch is retained.
+**Status date:** 2026-12-22 (UTC)
 
-## SiteCreator branches
+## SiteCreator
 
-| Branch | Head at audit | PR / purpose | Merge state | Branch action |
-|---|---|---|---|---|
-| `main` | `fd1b5d6b758cb9868366ce00775bdfcf05a066ee` | Default integration branch | Current | Keep |
-| `architecture/bootstrap` | `b7069efa030945ac67c4de188814c9b732935ffb` | [PR #1](https://github.com/iotames/sitecreator/pull/1), platform foundation and Agent runtime | Open; not merged | Keep; do not delete |
-| `ci/bootstrap-default-branch-workflow` | `6068e1521a1d7af00da24b98b43a1947c2d0dfe6` | [PR #2](https://github.com/iotames/sitecreator/pull/2), install CI workflow on main | Merged | Delete |
-| `ci/fix-push-trigger-map` | `44597d14b34287e36dd7cc87550e82bb062899fb` | [PR #3](https://github.com/iotames/sitecreator/pull/3), explicit push event mapping | Merged | Delete |
-| `ci/fix-golangci-action-reference` | `23383081d36236ddef85756e80418e400c0703d2` | [PR #4](https://github.com/iotames/sitecreator/pull/4), valid immutable lint Action reference | Merged | Delete |
-| `ci/probe-runner` | `9d4f64ca846fabb7b4103c0e64948e0c0bd9ab8c` | Temporary runner/actionlint diagnostic workflow | Diagnostic only; no product PR | Delete after confirming diagnostic result (confirmed) |
+| Branch | PR / purpose | Merge state | Required action |
+|---|---|---|---|
+| `main` | Default integration branch | Active | Keep |
+| `architecture/bootstrap` | [PR #1](https://github.com/iotames/sitecreator/pull/1), platform foundation and Agent runtime | Open; not merged | Keep until PR #1 is merged |
+| `ci/bootstrap-default-branch-workflow` | [PR #2](https://github.com/iotames/sitecreator/pull/2), default-branch CI bootstrap | Merged | Delete |
+| `ci/fix-push-trigger-map` | [PR #3](https://github.com/iotames/sitecreator/pull/3), push event trigger correction | Merged | Delete |
+| `ci/fix-golangci-action-reference` | [PR #4](https://github.com/iotames/sitecreator/pull/4), valid immutable lint Action reference | Merged | Delete |
+| `ci/probe-runner` | Temporary runner/actionlint diagnostic workflow | Diagnostic completed; no product PR | Delete |
 
-## EasyAdmin branches touched for SiteCreator
+## EasyAdmin branches changed for this project
 
-| Branch | Head at audit | PR / purpose | Merge state | Branch action |
-|---|---|---|---|---|
-| `main` | `ee04335fd9ad7673bcc237fb42617c9942071501` | Default integration branch | Current | Keep |
-| `fix/context-aware-module-sql` | `93dea5e4ab73689db80b9f5f46e5e650d4b9b05f` | [PR #4](https://github.com/iotames/easyadmin/pull/4) | Merged | Delete |
-| `fix/task-center-mutex-key` | `19d365ff326eaf5d4ba1ce88a3d89e54ae4d36d7` | [PR #5](https://github.com/iotames/easyadmin/pull/5) | Merged | Delete |
+| Branch | PR / purpose | Merge state | Required action |
+|---|---|---|---|
+| `main` | Default integration branch | Active | Keep |
+| `fix/context-aware-module-sql` | [PR #4](https://github.com/iotames/easyadmin/pull/4) | Merged | Delete |
+| `fix/task-center-mutex-key` | [PR #5](https://github.com/iotames/easyadmin/pull/5) | Merged | Delete |
 
-EasyAdmin's `docs/plan/README.md` was already present on all three inspected branches.
+EasyAdmin's `docs/plan/README.md` was verified present on all three inspected EasyAdmin branches. SiteCreator's plan constitution has now been added to every currently listed SiteCreator branch.
 
-## Cleanup protocol
+## Branch lifecycle
 
-1. Verify the PR is merged and obtain its merge commit SHA.
-2. Verify the merge commit is reachable from the destination branch.
-3. Verify no open PR or active work references the branch.
-4. Delete the merged feature branch; never delete `main` or an unmerged active branch.
-5. Re-list remote branches and confirm the ref is absent.
-6. Record the deletion date/result in this ledger.
+1. Before a branch is considered ready, ensure it contains `docs/plan/README.md` and a current execution handoff.
+2. Keep one active implementation branch for the current integration unit; do not create parallel branches for successive fixes.
+3. Verify PR merge status and merge commit reachability on the destination branch.
+4. Delete the merged feature branch immediately after verification. Never delete main or an unmerged active branch.
+5. Re-list remote branches and verify the ref is absent.
+6. Update this ledger and the work log in main after every merge/deletion.
 
-## Current cleanup limitation
+## Cleanup outstanding
 
-The GitHub connector available in this session can inspect branches and update refs, but it does not expose a branch-delete operation. No deletion has been performed or claimed. The six SiteCreator cleanup targets and two EasyAdmin cleanup targets above remain explicit outstanding cleanup actions. Use GitHub's branch delete UI or `git push origin --delete <branch>` after the normal merge/ownership checks. The product branch `architecture/bootstrap` must remain until PR #1 is merged.
+The merged CI feature branches and the temporary probe branch remain remote refs and still need deletion. The two merged EasyAdmin feature refs also remain. The GitHub operation set available in this session exposes branch listing and ref updates but no branch-delete action; no deletion is claimed here. Use GitHub's branch delete UI or `git push origin --delete <branch>` after the normal merge/ownership checks.
+
+Do not delete `architecture/bootstrap` until PR #1 is merged and the resulting main branch passes its post-merge CI.
