@@ -19,6 +19,7 @@ import (
 const (
 	MaxSchemaBytes   = 256 * 1024
 	MaxInstanceBytes = 256 * 1024
+	MaxJSONDepth     = 64
 )
 
 type Validator struct {
@@ -162,7 +163,7 @@ func decodeStrict(data []byte, maxBytes int, requireObject bool) (any, error) {
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
-	value, err := decodeValue(decoder)
+	value, err := decodeValue(decoder, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +181,10 @@ func decodeStrict(data []byte, maxBytes int, requireObject bool) (any, error) {
 	return value, nil
 }
 
-func decodeValue(decoder *json.Decoder) (any, error) {
+func decodeValue(decoder *json.Decoder, depth int) (any, error) {
+	if depth > MaxJSONDepth {
+		return nil, fmt.Errorf("maximum JSON nesting depth %d exceeded", MaxJSONDepth)
+	}
 	token, err := decoder.Token()
 	if err != nil {
 		return nil, err
@@ -205,7 +209,7 @@ func decodeValue(decoder *json.Decoder) (any, error) {
 			if _, duplicate := object[key]; duplicate {
 				return nil, fmt.Errorf("duplicate object key %q", key)
 			}
-			value, err := decodeValue(decoder)
+			value, err := decodeValue(decoder, depth+1)
 			if err != nil {
 				return nil, err
 			}
