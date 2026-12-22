@@ -118,19 +118,34 @@ func TestCheckpointAndEventHistorySurviveDatabaseRestart(t *testing.T) {
 	database, store, path := openTestStore(t)
 	_, session := createProfileAndSession(t, store, "provider.local")
 	for _, draft := range []agent.AgentEventDraft{
-		eventDraft("event-1", session.ID, "session.started"),
+		eventDraft("event-1", session.ID, "message.received"),
 		eventDraft("event-2", session.ID, "message.received"),
 	} {
 		if _, err := store.AppendEvent(context.Background(), draft); err != nil {
 			t.Fatal(err)
 		}
 	}
+	checkpointSession, err := store.GetSession(context.Background(), session.ProjectID, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := json.Marshal(checkpointSession.Projection())
+	if err != nil {
+		t.Fatal(err)
+	}
 	checkpoint := agent.AgentCheckpoint{
 		ID: "checkpoint-1", ProjectID: session.ProjectID, SessionID: session.ID,
-		Sequence: 2, SchemaVersion: 1, Summary: "Initial request captured",
-		State: json.RawMessage(`{"goal":"build experience"}`),
+		Sequence: checkpointSession.LastSequence, SchemaVersion: 1,
+		Summary: "Initial request captured", State: state,
 	}
 	if err := store.SaveCheckpoint(context.Background(), checkpoint); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.TransitionSession(
+		context.Background(), session.ProjectID, session.ID,
+		agent.SessionActive, agent.SessionCompleted, "recovered completion",
+		eventDraft("event-completed", session.ID, "session.completed"),
+	); err != nil {
 		t.Fatal(err)
 	}
 	if err := database.Close(); err != nil {
@@ -153,23 +168,42 @@ func TestCheckpointAndEventHistorySurviveDatabaseRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotSession.LastSequence != 3 || gotSession.ExecutorKey != "provider.local" {
+	if gotSession.LastSequence != 4 || gotSession.ExecutorKey != "provider.local" || gotSession.Status != agent.SessionCompleted {
 		t.Fatalf("recovered session = %+v", gotSession)
 	}
 	events, err := recovered.ListEvents(context.Background(), session.ProjectID, session.ID, 0, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 3 || events[2].Sequence != 3 {
+	if len(events) != 4 || events[3].Sequence != 4 {
 		t.Fatalf("recovered events = %+v", events)
 	}
-	gotCheckpoint, err := recovered.GetLatestCheckpoint(context.Background(), session.ProjectID, session.ID, 2)
+	gotCheckpoint, err := recovered.GetLatestCheckpoint(context.Background(), session.ProjectID, session.ID, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotCheckpoint.Sequence != 2 || gotCheckpoint.Summary != checkpoint.Summary ||
+	if gotCheckpoint.Sequence != 3 || gotCheckpoint.Summary != checkpoint.Summary ||
 		string(gotCheckpoint.State) != string(checkpoint.State) {
 		t.Fatalf("recovered checkpoint = %+v", gotCheckpoint)
+	}
+	afterCheckpoint, err := recovered.ListEvents(context.Background(), session.ProjectID, session.ID, gotCheckpoint.Sequence, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rebuilt, err := agent.ReplaySession(&gotCheckpoint, afterCheckpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rebuilt.Status != agent.SessionCompleted || rebuilt.LastSequence != 4 || rebuilt.ExecutorKey != "provider.local" {
+		t.Fatalf("replayed projection = %+v", rebuilt)
+	}
+	fullReplay, err := agent.ReplaySession(nil, events)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fullReplay.Status != rebuilt.Status || fullReplay.LastSequence != rebuilt.LastSequence ||
+		fullReplay.ProfileID != rebuilt.ProfileID {
+		t.Fatalf("full replay = %+v, checkpoint replay = %+v", fullReplay, rebuilt)
 	}
 }
 
@@ -231,6 +265,18 @@ func TestHandoffPersistsContextAndChangesExecutorAtomically(t *testing.T) {
 	if len(history) != 1 || history[0].Context.Goal != handoff.Context.Goal ||
 		len(history[0].Context.RemainingWork) != 2 {
 		t.Fatalf("handoff history = %+v", history)
+	}
+	events, err := store.ListEvents(context.Background(), session.ProjectID, session.ID, 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rebuilt, err := agent.ReplaySession(nil, events)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rebuilt.ExecutorKey != "provider.remote" || rebuilt.Status != agent.SessionActive ||
+		rebuilt.ContextVersion != 2 || rebuilt.LastSequence != 3 {
+		t.Fatalf("replayed handoff projection = %+v", rebuilt)
 	}
 }
 
