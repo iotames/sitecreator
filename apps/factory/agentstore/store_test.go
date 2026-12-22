@@ -48,9 +48,11 @@ func createProfileAndSession(t *testing.T, store *Store, executor string) (agent
 		ID: "session-1", ProjectID: "project-1", ProfileID: profile.ID,
 		ExecutorKey: executor, Status: agent.SessionActive, ContextVersion: 1,
 	}
-	if err := store.CreateSession(ctx, session); err != nil {
+	started := eventDraft("event-session-started", session.ID, "session.started")
+	if _, err := store.CreateSession(ctx, session, started); err != nil {
 		t.Fatal(err)
 	}
+	session.LastSequence = 1
 	return profile, session
 }
 
@@ -94,8 +96,8 @@ func TestConcurrentEventAppendAssignsUniqueMonotonicSequences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != count {
-		t.Fatalf("event count = %d, want %d", len(events), count)
+	if len(events) != count+1 {
+		t.Fatalf("event count = %d, want %d", len(events), count+1)
 	}
 	for i, event := range events {
 		want := int64(i + 1)
@@ -107,8 +109,8 @@ func TestConcurrentEventAppendAssignsUniqueMonotonicSequences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotSession.LastSequence != count {
-		t.Fatalf("last sequence = %d, want %d", gotSession.LastSequence, count)
+	if gotSession.LastSequence != count+1 {
+		t.Fatalf("last sequence = %d, want %d", gotSession.LastSequence, count+1)
 	}
 }
 
@@ -125,7 +127,7 @@ func TestCheckpointAndEventHistorySurviveDatabaseRestart(t *testing.T) {
 	}
 	checkpoint := agent.AgentCheckpoint{
 		ID: "checkpoint-1", ProjectID: session.ProjectID, SessionID: session.ID,
-		Sequence: 1, SchemaVersion: 1, Summary: "Initial request captured",
+		Sequence: 2, SchemaVersion: 1, Summary: "Initial request captured",
 		State: json.RawMessage(`{"goal":"build experience"}`),
 	}
 	if err := store.SaveCheckpoint(context.Background(), checkpoint); err != nil {
@@ -151,21 +153,21 @@ func TestCheckpointAndEventHistorySurviveDatabaseRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotSession.LastSequence != 2 || gotSession.ExecutorKey != "provider.local" {
+	if gotSession.LastSequence != 3 || gotSession.ExecutorKey != "provider.local" {
 		t.Fatalf("recovered session = %+v", gotSession)
 	}
 	events, err := recovered.ListEvents(context.Background(), session.ProjectID, session.ID, 0, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 2 || events[1].Sequence != 2 {
+	if len(events) != 3 || events[2].Sequence != 3 {
 		t.Fatalf("recovered events = %+v", events)
 	}
 	gotCheckpoint, err := recovered.GetLatestCheckpoint(context.Background(), session.ProjectID, session.ID, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotCheckpoint.Sequence != 1 || gotCheckpoint.Summary != checkpoint.Summary ||
+	if gotCheckpoint.Sequence != 2 || gotCheckpoint.Summary != checkpoint.Summary ||
 		string(gotCheckpoint.State) != string(checkpoint.State) {
 		t.Fatalf("recovered checkpoint = %+v", gotCheckpoint)
 	}
@@ -194,7 +196,7 @@ func TestHandoffPersistsContextAndChangesExecutorAtomically(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created.Status != agent.HandoffPending || requestedEvent.Sequence != 1 {
+	if created.Status != agent.HandoffPending || requestedEvent.Sequence != 2 {
 		t.Fatalf("created handoff/event = %+v / %+v", created, requestedEvent)
 	}
 	waiting, err := store.GetSession(context.Background(), session.ProjectID, session.ID)
@@ -212,7 +214,7 @@ func TestHandoffPersistsContextAndChangesExecutorAtomically(t *testing.T) {
 	if completed.Status != agent.HandoffCompleted || completed.CompletedAt == nil {
 		t.Fatalf("completed handoff = %+v", completed)
 	}
-	if completedEvent.EventType != "handoff.completed" || completedEvent.Sequence != 2 {
+	if completedEvent.EventType != "handoff.completed" || completedEvent.Sequence != 3 {
 		t.Fatalf("completed event = %+v", completedEvent)
 	}
 	active, err := store.GetSession(context.Background(), session.ProjectID, session.ID)
@@ -243,14 +245,14 @@ func TestRepositoryEnforcesProjectScopeAndCheckpointMonotonicity(t *testing.T) {
 	}
 	future := agent.AgentCheckpoint{
 		ID: "checkpoint-future", ProjectID: session.ProjectID, SessionID: session.ID,
-		Sequence: 2, SchemaVersion: 1, State: json.RawMessage(`{}`),
+		Sequence: 3, SchemaVersion: 1, State: json.RawMessage(`{}`),
 	}
 	if err := store.SaveCheckpoint(context.Background(), future); !errors.Is(err, agent.ErrConflict) {
 		t.Fatalf("future checkpoint error = %v, want ErrConflict", err)
 	}
 	first := agent.AgentCheckpoint{
 		ID: "checkpoint-1", ProjectID: session.ProjectID, SessionID: session.ID,
-		Sequence: 1, SchemaVersion: 1, State: json.RawMessage(`{}`),
+		Sequence: 2, SchemaVersion: 1, State: json.RawMessage(`{}`),
 	}
 	if err := store.SaveCheckpoint(context.Background(), first); err != nil {
 		t.Fatal(err)
