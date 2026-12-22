@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS sc_tool_execution (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    run_id TEXT NOT NULL,
+    actor_kind TEXT NOT NULL CHECK (actor_kind IN ('human', 'agent')),
+    actor_id TEXT NOT NULL,
+    tool_name TEXT NOT NULL,
+    tool_version TEXT NOT NULL,
+    effect TEXT NOT NULL CHECK (effect IN ('read', 'write', 'external', 'destructive')),
+    idempotency_key TEXT NOT NULL DEFAULT '',
+    input_hash TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'succeeded', 'failed', 'denied', 'approval_required', 'indeterminate')),
+    result_json TEXT,
+    result_digest TEXT NOT NULL DEFAULT '',
+    error_code TEXT NOT NULL DEFAULT '',
+    error_summary TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    completed_at TEXT,
+    FOREIGN KEY (session_id) REFERENCES sc_agent_session (id) ON DELETE RESTRICT
+);
