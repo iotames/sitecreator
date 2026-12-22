@@ -223,7 +223,7 @@ func decodeValue(decoder *json.Decoder, depth int) (any, error) {
 	case '[':
 		var array []any
 		for decoder.More() {
-			value, err := decodeValue(decoder)
+			value, err := decodeValue(decoder, depth+1)
 			if err != nil {
 				return nil, err
 			}
