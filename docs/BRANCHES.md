@@ -6,27 +6,30 @@
 
 | 仓库 | 分支 | 用途/状态 | 处理 |
 |---|---|---|---|
-| SiteCreator | `main` | P0/P1 基础集成分支 | 保留 |
-| SiteCreator | `docs/chinese-review-acceptance` | PR #6：全仓中文文档、REVIEW、功能验收和真实 SQLite 集成测试 | PR 合并后自动删除 |
-| SiteCreator | `dependabot/go_modules/modernc.org/sqlite-1.64.0` | 开放 Dependabot 依赖更新 | 保留，由 Bot 管理 |
+| SiteCreator | `main` | P0/P1 基础集成分支；最新提交 `64e8d41` | 保留 |
+| SiteCreator | `dependabot/go_modules/modernc.org/sqlite-1.64.0` | 开放 Dependabot 依赖更新 PR #5 | 保留，由 Bot 管理 |
 | EasyAdmin | `main` | 默认集成分支 | 保留 |
 
-PR #6 的基准 HEAD `36bdf2ccac9a7c615c7d75167e62f014aa58e425` 全部 CI 通过；此后新增文档提交必须重新验证当前精确 HEAD。
+当前没有智能体创建的未合并功能分支。开放的 Dependabot PR 是唯一保留的非 main 分支。
 
-## 二、已合并且确认删除的分支
+## 二、已合并功能分支及清理结果
 
 ### SiteCreator
-- `architecture/bootstrap`：PR #1，合并提交 `4526848ccaa90e56c763be1cb44233df67db7ccd`。
-- `ci/bootstrap-default-branch-workflow`：PR #2。
-- `ci/fix-push-trigger-map`：PR #3。
-- `ci/fix-golangci-action-reference`：PR #4。
-- `ci/probe-runner`：临时 Runner/Actionlint 诊断分支，按精确 SHA 白名单删除。
+- `architecture/bootstrap`：PR #1，合并提交 `4526848ccaa90e56c763be1cb44233df67db7ccd`，已删除。
+- `ci/bootstrap-default-branch-workflow`：PR #2，已删除。
+- `ci/fix-push-trigger-map`：PR #3，已删除。
+- `ci/fix-golangci-action-reference`：PR #4，已删除。
+- `ci/probe-runner`：临时 Runner/Actionlint 诊断分支，按精确 SHA 白名单清理，已删除。
+- `docs/chinese-review-acceptance`：PR #6，合并提交 `e581ba4703e254d7d053388abeb758893194a806`，已删除。
+- `docs/handoff-2026-12-22`：PR #7，合并提交 `64e8d41b90e93ca9d35691866d0582b2ecc93ae1`，已删除。
+
+PR #7 合并后的自动清理运行 [#51027144399](https://github.com/iotames/sitecreator/actions/runs/51027144399) 成功。清理后远端只保留 main 和 Dependabot 分支。
 
 ### EasyAdmin
-- `fix/context-aware-module-sql`：PR #4，提交 `17744e75bb63af0292fd1a322dd48d7dd5e29fe2`。
-- `fix/task-center-mutex-key`：PR #5，提交 `ee04335fd9ad7673bcc237fb42617c9942071501`。
+- `fix/context-aware-module-sql`：PR #4，提交 `17744e75bb63af0292fd1a322dd48d7dd5e29fe2`，已删除。
+- `fix/task-center-mutex-key`：PR #5，提交 `ee04335fd9ad7673bcc237fb42617c9942071501`，已删除。
 
-上述合并分支均由自动清理工作流删除，并在删除后重新读取远端分支列表验证。
+EasyAdmin 的合并分支清理工作流成功；远端只保留 main。
 
 ## 三、自动分支生命周期
 

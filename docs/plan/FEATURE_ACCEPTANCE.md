@@ -1,9 +1,10 @@
 # 已合并功能测试与验收台账
 
 **状态日期**：2026-12-22
-**P0 合并提交**：`4526848ccaa90e56c763be1cb44233df67db7ccd`
-**真实 Task Center 集成测试基准 HEAD**：`36bdf2ccac9a7c615c7d75167e62f014aa58e425`
-**CI 证据**：[运行 #51024349341](https://github.com/iotames/sitecreator/actions/runs/51024349341)，Go 和三个 lint Job 全部通过。
+**当前 main 验收基线**：`64e8d41b90e93ca9d35691866d0582b2ecc93ae1`
+**PR #6 测试代码 HEAD**：`4286101cd7cce0aa43d602068dd207b62a502c16`
+**PR #6 CI**：[运行 #51026078340](https://github.com/iotames/sitecreator/actions/runs/51026078340)，Go 和三个 lint Job 全部通过。
+**当前 main CI**：[运行 #51027144428](https://github.com/iotames/sitecreator/actions/runs/51027144428)，Go 和三个 lint Job 全部通过。
 
 本文区分自动化门禁、单元测试、模拟依赖测试、真实集成测试和业务/生产验收。不能把“代码合并”“CI 全绿”直接等同于完整功能交付。
 
@@ -19,7 +20,7 @@
 
 ## 二、统一 CI 证据
 
-运行 #51024349341 对应 HEAD `36bdf2ccac9a7c615c7d75167e62f014aa58e425`，全部成功：
+当前 main `64e8d41b90e93ca9d35691866d0582b2ecc93ae1` 的 CI #51027144428 全部成功：
 
 | Job | 结果 | 覆盖 |
 |---|---|---|
@@ -28,7 +29,7 @@
 | `lint (lib/agent)` | 通过 | Agent 嵌套 Go Module |
 | `lint (lib/experience)` | 通过 | Experience 嵌套 Go Module |
 
-该证据只对上述精确 SHA 有效。后续文档提交产生新 HEAD 后，仍须检查新 HEAD 的 CI。
+PR #6 的精确测试代码 HEAD `4286101` 亦通过 Go 和全部 lint，CI 为 #51026078340。每次新提交必须重新执行当前 SHA 的门禁，旧 SHA 绿色结果不能复用。
 
 ## 三、功能验收矩阵
 
@@ -52,8 +53,8 @@
 | TaskLink/Event 状态收敛 | 同上 | 成功、取消、中断恢复后读取 Task、TaskLink 和 Event | 所覆盖场景通过 | Timeout、Worker 关闭窗口和更广故障注入 |
 | 同 Session 互斥/跨 Session 并发 | SiteCreator + EasyAdmin MutexKey | 真实集成测试：同 Session 第二次提交拒绝，不同 Session 同时启动 | 自动化集成验收通过 | 多 Worker 压力和队列饱和 |
 | 架构依赖方向 | `internal/archtest` | `TestDependencyDirection` 等 | 自动化通过 | 不代替运行态授权和数据边界 |
-| CI 质量门禁 | Workflow/Makefile | PR #6 精确 HEAD #51024349341 | 自动化通过 | Branch Protection 仍需管理员确认 |
-| 合并分支自动清理 | `.github/workflows/branch-cleanup.yml` | SiteCreator/EasyAdmin 清理运行和远端分支复核 | 自动化通过 | Dependabot 不属于清理目标 |
+| CI 质量门禁 | Workflow/Makefile | main CI #51027144428 | 自动化通过 | Branch Protection 仍需管理员确认 |
+| 合并分支自动清理 | `.github/workflows/branch-cleanup.yml` | SiteCreator #51027144399 及 EasyAdmin 清理运行 | 自动化通过 | Dependabot 不属于清理目标 |
 | CMS | 尚未实现 | 无 | 未实现 | P4 |
 | Dynamic Template Runtime | 尚未实现 | 无 | 未实现 | P5 |
 | 原生 ESM Visual Editor | 尚未实现 | 无 | 未实现 | P5 |
@@ -72,11 +73,7 @@
 - 注册 SiteCreator Agent Run Handler；
 - 使用 Executor Test Double 验证 Task Center 与 Agent 业务状态的集成。
 
-已覆盖：
-1. Run 提交、真实 Worker 执行、Task 成功、TaskLink 成功和 Agent Event；
-2. 同一 Session 有活动任务时拒绝第二次提交，并验证未遗留孤立 EasyAdmin Task；
-3. 不同 Session 同时运行，取消其中一个并验证 Task/TaskLink 终态；
-4. 模拟进程中断后的 Pending/Running Task 和 TaskLink 恢复为 Interrupted。
+已覆盖 Run 提交/真实 Worker 执行、Task/TaskLink/Event 终态、同 Session 重复提交拒绝及无孤立 Task、不同 Session 并发、取消，以及 Pending/Running Task 和 TaskLink 中断恢复。
 
 这是**真实 Task Center/数据库集成测试**，但 Executor 仍是测试替身，不能宣称真实模型 Provider 已通过。
 

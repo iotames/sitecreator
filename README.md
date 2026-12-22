@@ -12,13 +12,14 @@ P1 仍在进行中：真实模型执行器、生产权限与审批适配器、�
 
 接手工作必须以仓库文档为准，而不是依赖聊天记录：
 
-1. [当前状态](docs/STATUS.md)
-2. [功能验收台账](docs/plan/FEATURE_ACCEPTANCE.md)
-3. [分支与 PR 台账](docs/BRANCHES.md)
-4. [工作日志](docs/WORK_LOG.md)
-5. [执行 TODO](docs/plan/TODO.md)
-6. [计划目录工作宪法](docs/plan/README.md)
-7. [代码审查与质量控制规范](docs/plan/REVIEW.md)
+1. [环境切换交接记录](docs/HANDOFF.md)
+2. [当前状态](docs/STATUS.md)
+3. [功能验收台账](docs/plan/FEATURE_ACCEPTANCE.md)
+4. [分支与 PR 台账](docs/BRANCHES.md)
+5. [工作日志](docs/WORK_LOG.md)
+6. [执行 TODO](docs/plan/TODO.md)
+7. [计划目录工作宪法](docs/plan/README.md)
+8. [代码审查与质量控制规范](docs/plan/REVIEW.md)
 
 ## 产品模型
 

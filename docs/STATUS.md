@@ -2,35 +2,34 @@
 
 **状态日期**：2026-12-22（UTC）
 **默认分支**：`main`
+**当前 main**：`64e8d41b90e93ca9d35691866d0582b2ecc93ae1`
 **P0 平台合并提交**：`4526848ccaa90e56c763be1cb44233df67db7ccd`
-**当前整理 PR**：[#6 — 中文文档、REVIEW 与功能验收](https://github.com/iotames/sitecreator/pull/6)
+**PR #6 文档与验收合并提交**：`e581ba4703e254d7d053388abeb758893194a806`
+**PR #7 环境交接合并提交**：`64e8d41b90e93ca9d35691866d0582b2ecc93ae1`
 **当前阶段**：P1 — Agent Runtime 与治理
 
 ## 一、总体结论
 
-P0 平台基础已进入 main。Agent Runtime 基础实现也已合并，包括 Provider-neutral Executor、Agent 持久化、Tool Dispatcher 和 EasyAdmin Task Center Adapter。
+P0 平台基础、P1 Agent Runtime 初始实现、中文工程文档、REVIEW 规范、功能验收台账和环境切换交接记录均已合并到 main。当前仓库不依赖任何智能体功能分支才能恢复工程现场。
 
-P1 尚未完成生产级端到端验收。PR #6 增加真实 EasyAdmin PersistedCenter + SQLite 集成测试、功能验收台账、代码审查准则和全仓 Markdown 中文化。
+P1 尚未完成生产级端到端验收。真实 EasyAdmin PersistedCenter + SQLite 集成测试已补充并通过，但测试执行器仍是 Test Double；生产 Policy/Approval、真实 Provider Executor、认证项目级入口、MCP 和更完整的故障恢复仍需实施。
 
 ## 二、合并与 CI 证据
 
-### SiteCreator P0
-- [x] PR #1 已合并，提交 `4526848ccaa90e56c763be1cb44233df67db7ccd`。
-- [x] 精确 PR HEAD 的 Go 和三个 lint Job 全部通过。
-- [x] 合并后 main CI 通过。
-- [x] SiteCreator 已合并功能分支由清理工作流删除。
+### SiteCreator
+- [x] [PR #1](https://github.com/iotames/sitecreator/pull/1) — 平台基础及 Agent Runtime 初始实现；合并提交 `4526848ccaa90e56c763be1cb44233df67db7ccd`。
+- [x] [PR #6](https://github.com/iotames/sitecreator/pull/6) — REVIEW、全仓 Markdown 中文化、功能验收台账和真实 Task Center/SQLite 集成测试；合并提交 `e581ba4703e254d7d053388abeb758893194a806`。
+- [x] [PR #7](https://github.com/iotames/sitecreator/pull/7) — 环境切换交接记录 `docs/HANDOFF.md`；合并提交 `64e8d41b90e93ca9d35691866d0582b2ecc93ae1`。
+- [x] PR #6 精确 HEAD `4286101cd7cce0aa43d602068dd207b62a502c16` 的 Go 和三个 lint Job 全部通过：[CI #51026078340](https://github.com/iotames/sitecreator/actions/runs/51026078340)。
+- [x] PR #6 合并后 main CI 通过：[运行 #51026611325](https://github.com/iotames/sitecreator/actions/runs/51026611325)。
+- [x] PR #7 合并后 main CI 通过：[运行 #51027144428](https://github.com/iotames/sitecreator/actions/runs/51027144428)，Go、根模块 lint、Agent lint、Experience lint 全部成功。
+- [x] PR #6、#7 源分支已由自动清理工作流删除；PR #7 后的清理运行成功：[运行 #51027144399](https://github.com/iotames/sitecreator/actions/runs/51027144399)。
 
 ### EasyAdmin 基础设施
-- [x] PR #4 合并：Context-aware DB/Task Hook 和模块 SQL 注册，提交 `17744e75bb63af0292fd1a322dd48d7dd5e29fe2`。
-- [x] PR #5 合并：每次提交独立 MutexKey，提交 `ee04335fd9ad7673bcc237fb42617c9942071501`。
+- [x] [PR #4](https://github.com/iotames/easyadmin/pull/4)：Context-aware DB/Task Hook 和模块 SQL 注册，合并提交 `17744e75bb63af0292fd1a322dd48d7dd5e29fe2`。
+- [x] [PR #5](https://github.com/iotames/easyadmin/pull/5)：每次任务提交独立 MutexKey，合并提交 `ee04335fd9ad7673bcc237fb42617c9942071501`。
 - [x] SiteCreator `lib/easyadmin` 固定到 PR #5 合并版本。
 - [x] EasyAdmin main CI 和合并分支清理工作流通过。
-
-### PR #6 功能验收及文档整理
-- 当前 PR HEAD 已加入 `internal/agenttask/persisted_integration_test.go`。
-- 真实 EasyAdmin PersistedCenter、SQLStore 和 SQLite 已用于集成测试。
-- 基准 HEAD `36bdf2ccac9a7c615c7d75167e62f014aa58e425` 的 CI #51024349341 全部通过。
-- 后续中文化文档提交会产生新 HEAD，必须重新检查最新 HEAD 的 Go 和三个 lint Job，旧结果不能复用。
 
 ## 三、P0 已完成
 
@@ -42,10 +41,11 @@ P1 尚未完成生产级端到端验收。PR #6 增加真实 EasyAdmin Persisted
 - [x] EasyAdmin 集成、不可变 Submodule 固定版本和 CI/CD。
 - [x] 平台工程文档、路线图、P1–P7 配对计划。
 - [x] Jianye 初步公开网站审计和候选 Blueprint。
+- [x] `docs/plan/REVIEW.md`、`docs/plan/FEATURE_ACCEPTANCE.md` 和 `docs/HANDOFF.md` 已进入 main。
 
 ## 四、P1 当前实现与缺口
 
-已实现并有自动化覆盖：
+已实现并通过自动化门禁：
 - Executor/Registry/Lease/Timeout/Cancel/Supervisor；
 - Agent Profile/Session/Event/Checkpoint/Handoff；
 - SQLite Store、事务化 Event Sequence、Replay、Checkpoint/Handoff；
@@ -76,11 +76,20 @@ P1 尚未完成生产级端到端验收。PR #6 增加真实 EasyAdmin Persisted
 | P6 | Connector、质量评估、Release、Deploy、Rollback | 有计划，未实现 |
 | P7 | Solution Pack、Jianye B2B Pack、第二种 Experience | 有计划，未实现 |
 
-## 六、后续智能体恢复顺序
+## 六、交接入口
 
-README → STATUS → FEATURE_ACCEPTANCE → BRANCHES → WORK_LOG → TODO → 计划目录宪法 → REVIEW → P1 对应 DESIGN/IMPL/STEP。
+新智能体从 main 恢复现场，按顺序阅读：
+1. `README.md`
+2. `docs/HANDOFF.md`
+3. `docs/STATUS.md`
+4. `docs/plan/TODO.md`
+5. `docs/plan/FEATURE_ACCEPTANCE.md`
+6. `docs/BRANCHES.md`
+7. `docs/WORK_LOG.md`
+8. `docs/plan/README.md` 和 `docs/plan/REVIEW.md`
+9. P1 对应 DESIGN_PLAN/IMPL_PLAN/STEP
 
-新工作从 main 开始。PR 合并后必须复验 main CI、更新交接文档并确认自动清理源分支。
+新工作从最新 main 开始。PR 合并后必须复验 main CI、更新交接文档并确认自动清理源分支。
 
 ## 七、需要人类提供的输入
 

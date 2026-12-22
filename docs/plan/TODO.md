@@ -6,7 +6,7 @@
 
 ## §0 恢复协议
 
-1. 阅读 `docs/STATUS.md`、`docs/BRANCHES.md`、本文件和 `docs/plan/README.md`。
+1. 阅读 `README.md`、`docs/HANDOFF.md`、`docs/STATUS.md`、`docs/BRANCHES.md`、本文件和 `docs/plan/README.md`。
 2. 核验当前 main SHA、Submodule SHA、最新 main CI 和开放 PR。
 3. 阅读 P1 设计/实施配对文档及依赖顺序中的第一个未完成 STEP。
 4. 仅在一个连贯实施切片需要隔离时，从 main 创建一个聚焦分支；每个新分支必须带 `docs/plan/README.md` 和最新交接 TODO。
@@ -20,20 +20,19 @@
 | 项目 | 状态 | 证据/下一步 |
 |---|---|---|
 | P0 平台基础 | 已合并 | PR #1，Commit `4526848ccaa90e56c763be1cb44233df67db7ccd` |
-| EasyAdmin 地基 PR #4/#5 | 已合并 | `17744e75` / `ee04335`，SiteCreator Submodule 固定版本 |
-| Agent Runtime 基础 | 已合并 | Executor/Session/Event/Checkpoint/Handoff/Tool Dispatcher/TaskLink |
-| 真实 Task Center 集成测试 | 已实现，初轮通过 | PR #6 的 `internal/agenttask/persisted_integration_test.go`，真实 PersistedCenter + SQLite |
-| 中文文档与 REVIEW | PR #6 中 | 架构、数据模型、Jianye 审计和各阶段计划统一中文；`docs/plan/REVIEW.md` 为审查准则 |
-| 功能验收台账 | PR #6 中 | `docs/plan/FEATURE_ACCEPTANCE.md` |
-| PR #6 基准 CI | 通过 | HEAD `36bdf2ccac9a7c615c7d75167e62f014aa58e425`，运行 #51024349341；后续文档提交须在最新 HEAD 重新验证 |
-| 自动分支清理 | 已启用 | SiteCreator/EasyAdmin 均有 `.github/workflows/branch-cleanup.yml` |
+| 文档/验收/中文化 | 已合并 | PR #6，Commit `e581ba4703e254d7d053388abeb758893194a806` |
+| 环境切换交接 | 已合并 | PR #7，Commit `64e8d41b90e93ca9d35691866d0582b2ecc93ae1`；`docs/HANDOFF.md` |
+| 当前 main CI | 通过 | 运行 [#51027144428](https://github.com/iotames/sitecreator/actions/runs/51027144428)，Go 和三个 lint Job 全部成功 |
+| PR #6 真实 Task Center 测试 | 通过 | 精确 PR HEAD CI [#51026078340](https://github.com/iotames/sitecreator/actions/runs/51026078340) |
+| 合并分支清理 | 通过 | PR #7 后清理运行 [#51027144399](https://github.com/iotames/sitecreator/actions/runs/51027144399) |
+| 智能体未合并功能分支 | 无 | SiteCreator 仅 main + Dependabot；EasyAdmin 仅 main |
 
 ## §2 P1 剩余实施顺序
 
 | 顺序 | 工作项 | 状态 | 验收要求 |
 |---|---|---|---|
 | P1-A | Project/Resource Permission Policy Adapter 和一次性 Approval Verifier | 未实现 | Allow/Deny/Error、Action Digest、Expiry、Replay、并发和审计；Fail-closed |
-| P1-B | 真实 PersistedCenter + SQLite 任务集成 | 已有核心集成覆盖 | 已覆盖提交/执行、TaskLink/Event、同 Session 互斥、跨 Session 并发、取消和中断恢复；补充 Timeout、队列饱和、更多 Crash Window 和 Worker 启停集成 |
+| P1-B | 真实 PersistedCenter + SQLite 任务集成深化 | 核心场景通过 | 已覆盖提交/执行、TaskLink/Event、同 Session 互斥、跨 Session 并发、取消和中断恢复；补 Timeout、队列饱和、Worker 启停和更多 Crash Window |
 | P1-C | 真实 Provider/Executor Adapter | 未实现 | 进程/API 生命周期、凭证引用、健康检查、超时/取消、断连、输出限制和脱敏 |
 | P1-D | 认证后的项目级 Application Service/HTTP 入口 | 未实现 | 身份绑定、跨 Project 隔离、Session 生命周期和 Run Submit 授权 |
 | P1-E | ToolExecution 标准 Event 和大输出/Checkpoint 策略 | 部分设计 | 事件顺序、Payload 限额、脱敏、持久化引用和重启 Replay |
@@ -49,6 +48,7 @@
 - Tool Dispatcher、严格 JSON Schema、可信 Run Scope、Fail-closed Policy Port、幂等预留及 Tool/Policy 持久化。
 - EasyAdmin Task Center Adapter、TaskLink、Task Context 校验、取消、Event Sink 和终态迁移。
 - 项目+Session MutexKey；不同 Session 可并发，同一 Session 不可重叠。
+- 真实 EasyAdmin PersistedCenter + SQLStore + SQLite 集成测试；注意 Executor 仍是 Test Double，不代表真实 Provider 已验收。
 
 ## §4 P2–P7 顺序
 
@@ -84,6 +84,6 @@
 
 | 日期（UTC） | 结果 |
 |---|---|
-| 2026-12-22 | P0/P1 基础已合并；SiteCreator/EasyAdmin 合并分支清理自动化通过。 |
-| 2026-12-22 | 增加真实 PersistedCenter + SQLite 集成测试；HEAD `36bdf2c` 的 Go 和三个 lint Job 通过。 |
-| 2026-12-22 | 全仓 Markdown 中文化、REVIEW 规范和功能验收台账进入 PR #6；文档更新后须用最新 HEAD 复验。 |
+| 2026-12-22 | PR #1 平台基础、PR #6 中文/验收、PR #7 环境交接均已合并 main。 |
+| 2026-12-22 | PR #6 精确 HEAD Go 和三个 lint Job 通过；真实 PersistedCenter/SQLite 集成测试纳入验收。 |
+| 2026-12-22 | PR #7 后 main CI #51027144428 通过；清理 #51027144399 成功，已合并功能分支均已删除。 |
