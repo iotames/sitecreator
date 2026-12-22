@@ -89,7 +89,7 @@ func validateExecutorSpec(spec ExecutorSpec) error {
 
 	seen := make(map[string]bool, len(spec.Capabilities))
 	for _, capability := range spec.Capabilities {
-		if !validToken(capability) {
+		if !validExecutorCapability(capability) {
 			return fmt.Errorf("agent: executor %q has invalid capability %q", spec.Key, capability)
 		}
 		if seen[capability] {
@@ -98,4 +98,16 @@ func validateExecutorSpec(spec ExecutorSpec) error {
 		seen[capability] = true
 	}
 	return nil
+}
+
+func validExecutorCapability(value string) bool {
+	if value == "" || strings.TrimSpace(value) != value {
+		return false
+	}
+	for _, r := range value {
+		if !((r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_' || r == '-') {
+			return false
+		}
+	}
+	return true
 }
