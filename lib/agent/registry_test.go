@@ -20,7 +20,11 @@ func validSpec(name string) ToolSpec {
 		Version:     "1",
 		Description: "Test capability",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{}}`),
-		Effect:      EffectRead,
+		Effect:             EffectRead,
+		Scope:              ToolScopeProject,
+		AuditCategory:      "test",
+		InputSensitivity:   SensitivityInternal,
+		OutputSensitivity:  SensitivityInternal,
 	}
 }
 
@@ -83,5 +87,59 @@ func TestRegistryListReturnsSortedSnapshot(t *testing.T) {
 	again := registry.List()
 	if strings.HasPrefix(string(again[0].InputSchema), "X") {
 		t.Fatal("List() leaked mutable schema storage")
+	}
+}
+
+type mutableSpecTool struct {
+	spec ToolSpec
+}
+
+func (t *mutableSpecTool) Spec() ToolSpec { return t.spec }
+func (t *mutableSpecTool) Execute(context.Context, ToolCall) (ToolResult, error) {
+	return ToolResult{Data: json.RawMessage(`{"ok":true}`)}, nil
+}
+
+func TestRegistryStoresImmutableRegistrationManifestAndFreezes(t *testing.T) {
+	registry := NewRegistry()
+	spec := validSpec("site.project.inspect")
+	tool := &mutableSpecTool{spec: spec}
+	if err := registry.Register(tool); err != nil {
+		t.Fatal(err)
+	}
+
+	tool.spec.Description = "Mutated after registration"
+	tool.spec.InputSchema[0] = 'X'
+	snapshot, ok := registry.Spec(spec.Name)
+	if !ok {
+		t.Fatal("registered spec not found")
+	}
+	if snapshot.Description != spec.Description || snapshot.InputSchema[0] != '{' {
+		t.Fatalf("registration manifest changed after registration: %+v", snapshot)
+	}
+	snapshot.OutputSchema = json.RawMessage(`{"type":"string"}`)
+	again, _ := registry.Spec(spec.Name)
+	if len(again.OutputSchema) != 0 {
+		t.Fatal("Spec() leaked mutable manifest storage")
+	}
+
+	registry.Freeze()
+	if !registry.IsFrozen() {
+		t.Fatal("registry should report frozen")
+	}
+	if err := registry.Register(testTool{spec: validSpec("site.other.inspect")}); err == nil {
+		t.Fatal("registration after Freeze must fail")
+	}
+}
+
+func TestRegistryRequiresHumanGateForDestructiveTools(t *testing.T) {
+	spec := validSpec("site.project.delete")
+	spec.Effect = EffectDestructive
+	spec.RequiredPermission = "sitecreator.project.delete"
+	if err := NewRegistry().Register(testTool{spec: spec}); err == nil {
+		t.Fatal("destructive tool without explicit approval must fail")
+	}
+	spec.RequiresApproval = true
+	if err := NewRegistry().Register(testTool{spec: spec}); err != nil {
+		t.Fatalf("destructive tool with explicit approval: %v", err)
 	}
 }
