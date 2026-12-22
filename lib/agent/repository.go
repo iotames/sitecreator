@@ -1,0 +1,55 @@
+package agent
+
+import (
+	"context"
+	"errors"
+)
+
+var (
+	ErrNotFound = errors.New("agent: record not found")
+	ErrConflict = errors.New("agent: state conflict")
+)
+
+// ProfileRepository persists project-scoped Agent role and executor configuration.
+type ProfileRepository interface {
+	CreateProfile(context.Context, AgentProfile) error
+	GetProfile(context.Context, projectID, profileID string) (AgentProfile, error)
+	ListProfiles(context.Context, projectID string) ([]AgentProfile, error)
+}
+
+// SessionRepository persists platform-owned session identity and lifecycle.
+type SessionRepository interface {
+	CreateSession(context.Context, AgentSession) error
+	GetSession(context.Context, projectID, sessionID string) (AgentSession, error)
+	ListSessions(context.Context, projectID string) ([]AgentSession, error)
+	TransitionSession(context.Context, projectID, sessionID string, expected, next SessionStatus, summary string) error
+}
+
+// EventRepository appends immutable events. Sequence allocation is owned by the store.
+type EventRepository interface {
+	AppendEvent(context.Context, AgentEventDraft) (AgentEvent, error)
+	ListEvents(context.Context, projectID, sessionID string, afterSequence int64, limit int) ([]AgentEvent, error)
+}
+
+// CheckpointRepository stores versioned state projections tied to an exact event sequence.
+type CheckpointRepository interface {
+	SaveCheckpoint(context.Context, AgentCheckpoint) error
+	GetLatestCheckpoint(context.Context, projectID, sessionID string, atOrBeforeSequence int64) (AgentCheckpoint, error)
+}
+
+// HandoffRepository persists explicit executor transfer and its completion event atomically.
+type HandoffRepository interface {
+	CreateHandoff(context.Context, AgentHandoff) (AgentHandoff, AgentEvent, error)
+	GetHandoff(context.Context, projectID, handoffID string) (AgentHandoff, error)
+	ListHandoffs(context.Context, projectID, sessionID string) ([]AgentHandoff, error)
+	CompleteHandoff(context.Context, projectID, handoffID string) (AgentHandoff, AgentEvent, error)
+}
+
+// AgentRepository is the aggregate persistence port used by SiteCreator application services.
+type AgentRepository interface {
+	ProfileRepository
+	SessionRepository
+	EventRepository
+	CheckpointRepository
+	HandoffRepository
+}
