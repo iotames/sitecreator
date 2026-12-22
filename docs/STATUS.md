@@ -7,34 +7,27 @@
 
 ## Executive state
 
-The repository handover gap is now being closed on `main`. Previously, the default branch contained only a short README and the CI workflow; the implementation, phase plans, Jianye audit, and Agent runtime code lived on the feature branch. This file makes that separation explicit.
+The main-branch handover gap is being closed. The default branch now has a README, plan-directory constitution, execution TODO, status report, branch ledger, work log, CI contract, and the default-branch Actions workflow.
 
-The product implementation is **not merged**. PR #1 remains open. The feature branch has an initial platform foundation and a P1 Agent-runtime implementation slice, but the complete product lifecycle is not implemented.
+The product implementation is **not merged**. PR #1 remains open. The feature branch contains the initial platform foundation and a P1 Agent-runtime implementation slice. This is not a completed product lifecycle.
 
-## Main branch contents
+## Completed and evidenced
 
-At the time of this handover, `main` contains:
-- The default-branch GitHub Actions workflow and CI bootstrap fixes merged through PRs #2, #3, and #4.
-- This repository-level status, branch ledger, work log, plan constitution, and execution handover.
+### Main-branch / CI foundation
+- [x] Main-branch CI workflow is installed.
+- [x] Push event declaration was corrected.
+- [x] golangci-lint Action uses the required immutable `owner/repository@SHA` syntax.
+- [x] The workflow creates the expected Go and lint jobs.
+- [x] CI is configured to run push verification on main and pull-request verification on feature branches; feature pushes no longer create a duplicate second CI run.
+- [x] Handover/status/branch/plan files have been committed to main.
+- [x] All six currently listed SiteCreator branch refs have `docs/plan/README.md`.
 
-The SiteCreator application source, Agent runtime and phase plans are in PR #1 until integration succeeds.
-
-## Verified completed work
-
-### Repository / CI foundation
-- [x] GitHub Actions workflow installed on the default branch (PR #2).
-- [x] Push event mapping made explicit (PR #3).
-- [x] golangci-lint action reference corrected to the required `owner/repository@SHA` form (PR #4).
-- [x] CI now creates the intended Go and lint jobs instead of failing before job creation.
-- [x] The lint matrix has passed on the latest observed feature-branch run.
-- [x] The Go job has reached tests, race detection, and production build successfully on the latest observed run; the final whitespace gate still fails.
-
-### EasyAdmin infrastructure
+### EasyAdmin foundation
 - [x] [EasyAdmin PR #4](https://github.com/iotames/easyadmin/pull/4) merged: context-aware database/task hooks and module SQL registration.
-- [x] [EasyAdmin PR #5](https://github.com/iotames/easyadmin/pull/5) merged: per-submission task mutex keys; existing callers retain the old fallback behavior.
-- [x] SiteCreator feature branch pins `lib/easyadmin` to `ee04335fd9ad7673bcc237fb42617c9942071501`.
+- [x] [EasyAdmin PR #5](https://github.com/iotames/easyadmin/pull/5) merged: per-submission task mutex keys, retaining the old fallback behavior.
+- [x] SiteCreator's feature branch pins `lib/easyadmin` to `ee04335fd9ad7673bcc237fb42617c9942071501`.
 
-### Feature-branch implementation (not yet part of main)
+### Feature branch implementation (not yet in main)
 - [x] General DXP product boundary and Experience kind/channel/capability vocabulary.
 - [x] Initial Jianye public-page audit, sampled sitemap, and candidate Blueprint.
 - [x] Go modular-monolith composition root and application/infrastructure layering baseline.
@@ -42,32 +35,34 @@ The SiteCreator application source, Agent runtime and phase plans are in PR #1 u
 - [x] SQLite-backed Agent store and replay/checkpoint/handoff implementation.
 - [x] Tool registry, schema validation, dispatch and fail-closed policy ports.
 - [x] EasyAdmin Task Center adapter under `internal/agenttask`, TaskLink persistence, cancellation/event/terminal-state path, and session-scoped mutex key.
-- [x] Architecture test corrected by placing the Task Center adapter below the application-composition layer.
+- [x] Architecture test corrected by keeping the Task Center adapter below the application-composition layer.
 
-These are source-level completed slices, not evidence that every production integration is complete.
+These are source-level implementation slices. They do not imply production policy, real provider execution, or end-to-end restart acceptance is complete.
 
-## Current CI evidence
+## Latest verified CI evidence
 
-Latest observed exact-head runs before this handover:
-- Push run [51010543294](https://github.com/iotames/sitecreator/actions/runs/51010543294) — failed.
-- Pull-request run [51010550714](https://github.com/iotames/sitecreator/actions/runs/51010550714) — failed.
+Latest completed runs on the code baseline `b7069efa030945ac67c4de188814c9b732935ffb`:
+- Push run [51010543294](https://github.com/iotames/sitecreator/actions/runs/51010543294) — failed at final whitespace check.
+- Pull-request run [51010550714](https://github.com/iotames/sitecreator/actions/runs/51010550714) — failed at final whitespace check.
+- All three lint jobs passed.
+- The Go job completed dependency/module checks, vet, unit/integration tests, race detector, and binary build, then failed at `make diff-check`.
 
-Both runs target feature HEAD `b7069efa030945ac67c4de188814c9b732935ffb`. The three lint jobs passed. The Go job completed module metadata/checksum verification, vet, unit/integration tests, race detector, and binary build, then failed at `make diff-check` because three newly added Markdown lines contain trailing spaces:
-- `docs/case-studies/jianye-textiles/REFERENCE_AUDIT.md` lines 3–4.
-- `docs/plan/SITECREATOR_DESIGN_PLAN.md` line 3.
+The exact outstanding findings were trailing spaces in:
+- `docs/case-studies/jianye-textiles/REFERENCE_AUDIT.md`: audit date and reference lines.
+- `docs/plan/SITECREATOR_DESIGN_PLAN.md`: date line.
 
-This is a real quality-gate failure. Remove the trailing whitespace without disabling `git diff --check`, then rerun CI on the resulting exact HEAD. Do not merge PR #1 until the current PR head has successful Go and all lint checks.
+**Do not treat the PR as green.** Remove these spaces, rerun the PR workflow, and use only the resulting exact HEAD's checks as merge evidence. Documentation-only synchronization commits have since been added to the feature branch; the exact current head must be fetched again before any merge decision.
 
-## Outstanding P1 work
+## P1 outstanding work
 
-- [ ] Remove the three reported trailing-whitespace instances; rerun the complete CI.
-- [ ] Run the real EasyAdmin PersistedCenter + SQLite worker integration tests, including hook rollback, cancellation, restart recovery and failure injection.
-- [ ] Connect a concrete project-permission policy adapter and one-time approval verifier before enabling mutating Agent tools.
+- [ ] Remove the three reported trailing whitespace instances; run the exact CI again.
+- [ ] Run real EasyAdmin PersistedCenter + SQLite worker integration tests: submit-hook rollback, cancellation, restart recovery, failure injection, and TaskLink/task state convergence.
+- [ ] Connect a concrete project permission-policy adapter and one-time approval verifier before enabling mutating Agent tools.
 - [ ] Add and verify at least one real Agent executor/provider adapter.
 - [ ] Expose Agent submission only through an authenticated, project-scoped application boundary.
-- [ ] Verify task state, TaskLink state and Agent run event history converge after success, failure, cancellation and process interruption.
-- [ ] Complete code/design review of PR #1 and merge only after exact-head checks pass.
-- [ ] After merge, verify `main` CI and delete the merged feature branch.
+- [ ] Verify event history, EasyAdmin task state, and SiteCreator TaskLink state converge after success, failure, cancellation, and process interruption.
+- [ ] Complete source/design review of PR #1 and merge only when its exact HEAD passes Go and all lint checks.
+- [ ] After merge, verify main CI and delete `architecture/bootstrap`.
 
 ## Later phases
 
@@ -80,9 +75,9 @@ This is a real quality-gate failure. Remove the trailing whitespace without disa
 | P6 | Integrations, quality evaluation, release, deployment and rollback | Planned |
 | P7 | Reusable solution packs and a second materially different experience proof | Planned |
 
-## Human / environment inputs still needed later
+## External inputs required later
 
 - Business-owner confirmation of Jianye's product units, measurement basis, MOQ, sampling policies, claims and certifications.
 - Confirmation of rights to reuse original images, logos, article copy and certificates.
 - Production publishing, DNS/domain changes, credential reveal and destructive operations require explicit authorization.
-- Repository ruleset/branch protection should require the `go` and `lint` checks on `main`; current integration permissions do not expose a write/read path for repository administration settings.
+- Main branch protection/ruleset should require Go and lint checks. The current integration permission does not expose repository-administration settings.
