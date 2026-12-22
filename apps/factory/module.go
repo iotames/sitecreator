@@ -11,7 +11,7 @@ import (
 	"github.com/iotames/easyadmin/infra/httpapi"
 	easytasks "github.com/iotames/easyadmin/infra/tasks"
 	"github.com/iotames/easyadmin/kernel/module"
-	agenttasks "github.com/iotames/sitecreator/apps/factory/tasks"
+	agenttask "github.com/iotames/sitecreator/internal/agenttask"
 	"github.com/iotames/sitecreator/internal/agentstore"
 	"github.com/iotames/sitecreator/lib/agent"
 	"github.com/iotames/sitecreator/lib/experience"
@@ -22,7 +22,7 @@ type Module struct {
 	executors *agent.ExecutorRegistry
 	kinds     *experience.Catalog
 	agentRepo agent.AgentRepository
-	runTasks  *agenttasks.RunService
+	runTasks  *agenttask.RunService
 }
 
 func New(tools *agent.Registry, executors *agent.ExecutorRegistry) *Module {
@@ -67,7 +67,7 @@ func NewWithRuntime(tools *agent.Registry, executors *agent.ExecutorRegistry, da
 	if _, err := repository.RecoverInterruptedTaskLinks(recoveryCtx); err != nil {
 		return nil, fmt.Errorf("factory: recover interrupted Agent TaskLinks: %w", err)
 	}
-	runTasks, err := agenttasks.NewRunService(repository, executors, taskCenter)
+	runTasks, err := agenttask.NewRunService(repository, executors, taskCenter)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +86,7 @@ func (m *Module) AgentRepository() agent.AgentRepository {
 }
 
 // AgentRunTasks exposes the submission service; transports must authorize the project first.
-func (m *Module) AgentRunTasks() *agenttasks.RunService {
+func (m *Module) AgentRunTasks() *agenttask.RunService {
 	if m == nil {
 		return nil
 	}

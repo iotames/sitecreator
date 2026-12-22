@@ -1,5 +1,5 @@
-// Package tasks adapts SiteCreator Agent runs to EasyAdmin's durable Task Center.
-package tasks
+// Package agenttask adapts SiteCreator Agent runs to EasyAdmin's durable Task Center.
+package agenttask
 
 import (
 	"context"

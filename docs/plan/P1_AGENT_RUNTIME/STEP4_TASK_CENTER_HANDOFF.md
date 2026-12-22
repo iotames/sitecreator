@@ -1,6 +1,6 @@
 # STEP4 — EasyAdmin Task Center integration and recovery
 
-Status: 集成代码已提交（7442425）；尚未通过真实 CI 执行验证。端到端任务执行仍需真实 Executor adapter、授权后的服务入口和真实 PersistedCenter/SQLite 集成测试。
+Status: Task Center 适配器已下沉到 internal 实现层并纳入架构测试；当前 CI 验证进行中。端到端任务执行仍需真实 Executor adapter、授权后的服务入口和真实 PersistedCenter/SQLite 集成测试。
 
 ## Code committed — verification pending
 
@@ -15,7 +15,7 @@ The current branch contains the following implementation slices. These are sourc
 7. Calls SiteCreator's interrupted-TaskLink recovery before EasyAdmin's generic task recovery.
 8. Disables generic Task Center retry until a domain-owned retry can safely create a new run event and TaskLink.
 
-The SQL event query and a set of unit tests were added with this code. They have **not** been executed on the current branch head because the latest GitHub Actions run produced no jobs.
+The SQL event query and unit tests are included. The current CI run detected and rejected the original peer-application import; the adapter is now placed in `internal/agenttask` so the Factory composition layer imports only lower-level implementation services.
 
 ## Boundaries and safety
 
@@ -37,7 +37,7 @@ The SQL event query and a set of unit tests were added with this code. They have
 
 ## Verification
 
-- [ ] Run formatting, module metadata, module verification, vet, all tests, race detector, build and commit/PR whitespace checks on the exact current HEAD.
+- [ ] Run formatting, module metadata, module verification, vet, all tests, race detector, build and commit/PR whitespace checks on the exact current HEAD after the layering correction.
 - [ ] Run adapter tests against the real EasyAdmin PersistedCenter and the persistent SQL store, including submit-hook rollback, cancellation, restart recovery and failure injection.
 - [ ] Verify TaskLink state and EasyAdmin task state converge after success, failure, cancellation and process interruption.
 - [ ] Register at least one real Executor adapter and expose submission only through an authenticated, project-scoped service boundary.
