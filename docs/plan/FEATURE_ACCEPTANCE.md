@@ -1,7 +1,7 @@
 # 已合并功能测试与验收台账
 
-状态日期：2026-12-22  
-验收基线：SiteCreator 主分支 `7dec43080a3566d3cfb8fe5438a01dd1af44eaac`  
+状态日期：2026-12-22
+验收基线：SiteCreator 主分支 `7dec43080a3566d3cfb8fe5438a01dd1af44eaac`
 主分支 CI：[运行 #51015853115](https://github.com/iotames/sitecreator/actions/runs/51015853115)
 
 本文记录已经合并到主分支的功能、实际存在的自动化测试、CI 证据和未覆盖的真实运行场景。不得把“代码已合并”“单测通过”或“CI 全绿”混称为完整功能验收。
