@@ -1067,7 +1067,6 @@ func (s *Store) RecordToolPolicyDecision(ctx context.Context, decision agent.Too
 	return nil
 }
 
-
 // --- AgentTaskLink repository ------------------------------------------------
 
 const taskLinkColumns = "id, task_no, project_id, session_id, run_id, task_kind, attempt_no, status, created_at, updated_at"

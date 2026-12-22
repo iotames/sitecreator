@@ -13,9 +13,10 @@ on:
 permissions:
   contents: read
 
-# A new commit supersedes older validations for the same branch or PR.
+# PR number avoids collisions between branches with the same name; newer commits
+# supersede obsolete runs so stale checks do not consume runners or create noise.
 concurrency:
-  group: sitecreator-ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: sitecreator-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,38 +28,54 @@ jobs:
       GOTOOLCHAIN: local
     steps:
       - name: Checkout source and pinned dependencies
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
           cache-dependency-path: '**/go.sum'
 
-      - name: Verify Go formatting
-        run: make fmt-check
+      - name: Run the complete repository quality gate
+        run: make ci
 
-      - name: Verify module metadata is tidy
-        run: make tidy-check
+  lint:
+    name: lint (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - module: .
+            config: .golangci.yml
+          - module: lib/agent
+            config: ../../.golangci.yml
+          - module: lib/experience
+            config: ../../.golangci.yml
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - name: Checkout source and pinned dependencies
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
 
-      - name: Verify module checksums
-        run: make mod-verify
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: '**/go.sum'
 
-      - name: Run unit and integration tests
-        run: make test
-
-      - name: Run race detector
-        run: make race
-
-      - name: Run static analysis
-        run: make vet
-
-      - name: Build application
-        run: make build
-
-      - name: Verify patch whitespace
-        run: git diff --check
+      - name: Run golangci-lint
+        uses: ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.16.0
+          working-directory: ${{ matrix.module }}
+          args: --config=${{ matrix.config }} --timeout=5m

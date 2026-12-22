@@ -86,5 +86,10 @@ The diagram describes dependency depth, not a mandatory import chain. A service 
 - Quality covers functional behavior, visual fidelity, accessibility, performance, SEO/discoverability, security/privacy, content integrity, data quality, localization, resilience, and operational recovery.
 - Architecture, data, dependency, public API, runtime, or Agent contract changes require a paired DESIGN_PLAN and IMPL_PLAN.
 - Every independently verifiable implementation slice has a repeatable command and durable status record.
+- Before committing or pushing code, initialize recursive submodules and run `make ci`. This is the same ordered gate used by GitHub Actions; do not substitute a partial set of checks.
+- Run `make fmt` and `make tidy` to repair formatting or module metadata, then rerun the complete gate.
+- Group a coherent implementation slice into reviewable commits. Do not push file-by-file or push known-incomplete states to use remote CI as a formatter/compiler.
+- A CI result only validates the exact commit SHA it reports. A later commit invalidates the earlier green result.
+- On CI failure, inspect the first failing step and full log, fix the root cause, rerun the matching local target, then push once. Do not repeatedly rerun an unchanged failure.
 - Never label an unexecuted test or build as passing.
-- Do not push directly to main, force-push, or rewrite shared history. Use focused branches and pull requests.
+- Do not push directly to main, force-push, or rewrite shared history. Use focused branches and pull requests. A PR is merge-ready only when both `go` and `lint` checks pass on its exact HEAD.

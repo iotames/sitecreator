@@ -1,10 +1,19 @@
-.PHONY: submodules fmt fmt-check tidy tidy-check mod-verify test race vet build ci check
+.PHONY: submodules submodule-check fmt fmt-check tidy tidy-check mod-verify test race vet build diff-check ci check
 
 GOFMT_PATHS := cmd apps internal lib/agent lib/experience
 GO_MODULES := . lib/agent lib/experience
 
 submodules:
 	git submodule update --init --recursive
+
+# Fail when a recursive submodule is missing or differs from the SHA pinned by Git.
+submodule-check:
+	@set -eu; status="$$(git submodule status --recursive)"; \
+	printf '%s\n' "$$status"; \
+	if printf '%s\n' "$$status" | grep -Eq '^[-+U]'; then \
+		echo "Submodule checkout does not match the repository-pinned revisions."; \
+		exit 1; \
+	fi
 
 # Format Go sources. This target mutates files and should run before committing.
 fmt:
@@ -19,17 +28,18 @@ fmt-check:
 		exit 1; \
 	fi
 
+# Developer maintenance command; unlike tidy-check, this intentionally edits module files.
 tidy:
 	@set -eu; for module in $(GO_MODULES); do \
 		echo "==> go mod tidy: $$module"; \
 		(cd "$$module" && go mod tidy); \
 	done
 
-# Fail with the exact patch when go.mod/go.sum are not already canonical.
+# Read-only check: go mod tidy -diff prints a patch and fails without modifying files.
 tidy-check:
 	@set -eu; for module in $(GO_MODULES); do \
 		echo "==> verify module metadata: $$module"; \
-		(cd "$$module" && go mod tidy && git diff --exit-code -- go.mod go.sum); \
+		(cd "$$module" && go mod tidy -diff); \
 	done
 
 mod-verify:
@@ -60,7 +70,10 @@ build:
 	@mkdir -p bin
 	go build -trimpath -o bin/sitecreator ./cmd/sitecreator
 
-# Same complete gate locally and in CI.
-ci: fmt-check tidy-check mod-verify test race vet build
+diff-check:
+	git diff --check
+
+# The local command and CI invoke exactly the same ordered quality gates.
+ci: submodule-check fmt-check tidy-check mod-verify vet test race build diff-check
 
 check: ci

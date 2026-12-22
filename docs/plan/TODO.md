@@ -1,8 +1,8 @@
 # SiteCreator Execution TODO
 
-Project state: In progress — DXP foundation and P1 executor/persistence implementation are on the feature branch; current exact HEAD verification is running.
+Project state: In progress — platform foundation and P1 Agent runtime are being implemented on the feature branch. CI/CD hardening is part of the engineering baseline.
 
-This file is the durable execution index. It is updated only from verified repository/CI/test/browser evidence.
+This file is the durable execution index. It is updated only from verified repository, test and exact-HEAD CI evidence.
 
 ## Current baseline
 
@@ -10,16 +10,16 @@ This file is the durable execution index. It is updated only from verified repos
 - Working branch: architecture/bootstrap
 - Pull request: https://github.com/iotames/sitecreator/pull/1
 - Main is not changed by this work.
-- EasyAdmin foundation fix: https://github.com/iotames/easyadmin/pull/4 (open; CI green at pinned commit `68e87baf7edfcdfcd97ce228d92f6b6370880a05`).
-- SiteCreator pins that exact EasyAdmin feature commit in `lib/easyadmin`; do not update to main until the dependency PR is merged.
-- Current scope: generalized DXP platform, Experience model, Jianye evidence baseline, Agent executor lifecycle, durable Agent sessions/events/checkpoints/handoffs.
+- EasyAdmin foundation fix: https://github.com/iotames/easyadmin/pull/4 (open; latest observed PR CI passed on its reported head; parent submodule SHA must be verified separately).
+- The EasyAdmin submodule is pinned by commit SHA; do not follow its moving default branch.
+- Current scope: generalized DXP platform, Experience model, Jianye evidence baseline, Agent executor lifecycle, durable Agent sessions/events/checkpoints/handoffs, governed tools and task links.
 
 ## Phase status
 
 | Phase | Focus | Status |
 |---|---|---|
-| P0 | Platform foundation, DXP experience model, Jianye initial evidence baseline | Implemented; CI passed on baseline commit `4392be19` |
-| P1 | Durable Agent runtime and governance | In progress — STEP1 executor registry/lifecycle had a green CI baseline at `7c2ae1a`; STEP2 SQL persistence/replay is implemented but exact latest HEAD CI is pending. |
+| P0 | Platform foundation, DXP experience model, Jianye initial evidence baseline | Implemented; prior baseline CI passed |
+| P1 | Durable Agent runtime and governance | In progress — executor lifecycle and durable persistence implemented; central tool dispatch and Task Center integration are progressing; exact latest HEAD must pass full CI and lint. |
 | P2 | Multi-source discovery and evidence | Planned |
 | P3 | Experience Blueprint and design system | Planned |
 | P4 | Structured content, assets and workflow | Planned |
@@ -28,6 +28,19 @@ This file is the durable execution index. It is updated only from verified repos
 | P7 | Solution packs and second-experience proof | Planned |
 
 Design/implementation pair index: docs/plan/README.md.
+
+## CI/CD baseline
+
+- [x] PR-only validation for feature branches; pushes validate main after integration.
+- [x] Concurrency cancels stale runs for the same PR/ref.
+- [x] Merge queue event is covered.
+- [x] Local and remote quality gates share `make ci`.
+- [x] First-party nested Go modules are checked independently.
+- [x] Recursive submodule pins, tidy state and module checksums are verified.
+- [x] Unit/integration tests, race detector, vet, build and whitespace checks are part of the shared gate.
+- [x] Actions are pinned to immutable commit SHAs; Dependabot tracks Go and Actions dependencies.
+- [ ] Exact latest PR HEAD passes the full `go` and `lint` CI jobs.
+- [ ] Repository administrator verifies branch protection requires the `go` and `lint` checks on `main`.
 
 ## P1 Agent runtime implementation state
 
@@ -42,7 +55,6 @@ Design/implementation pair index: docs/plan/README.md.
 - [x] Central Tool Dispatcher, offline JSON Schema validation, trusted project/resource scope and fail-closed policy port.
 - [x] Immutable ToolSpec registry snapshots and startup freeze.
 - [x] Durable ToolExecution idempotency reservation, policy decision audit, approval-required resume, output sensitivity retention and indeterminate-side-effect handling.
-- [ ] Exact latest SiteCreator HEAD after Step3 changes: module metadata, tests, vet, gofmt, architecture checks and build all green.
 - [ ] Connect a concrete project permission-policy adapter and one-time approval verifier; do not expose mutating tools before this is complete.
 - [ ] Link Agent task identity/progress/recovery to EasyAdmin Task Center; do not add another generic scheduler.
 - [ ] Add provider adapter only after its execution protocol, permissions and process boundary are selected and reviewed.
@@ -71,6 +83,6 @@ Design/implementation pair index: docs/plan/README.md.
 1. Read the current phase pair and STEP before implementation.
 2. Verify branch/dependency state; never infer progress from chat.
 3. Work in dependency order; do not mark unrun commands as passed.
-4. Update STEP and TODO.md after each verified slice.
+4. Update STEP and TODO.md after verified state changes.
 5. Preserve blockers, unresolved facts and human approvals as durable records.
 6. Production publish, DNS, credential reveal and destructive operations require explicit authorization.

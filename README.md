@@ -37,7 +37,8 @@ Default management address is inherited from EasyAdmin: http://127.0.0.1:19527.
 
 Initial read-only endpoints:
 - GET /api/sitecreator/factory/status
-- GET /api/sitecreator/agent/tools\n- GET /api/sitecreator/agent/executors
+- GET /api/sitecreator/agent/tools
+- GET /api/sitecreator/agent/executors
 - GET /api/sitecreator/experience/kinds
 
 The current branch establishes the project foundation and technology-neutral experience model. It does not yet claim to implement the full Agent runtime, source scanner, CMS, visual editor, website runtime, or release system.
@@ -46,8 +47,10 @@ The current branch establishes the project foundation and technology-neutral exp
 
 ~~~bash
 make submodules
-make check
+make ci
 ~~~
+
+The same `make ci` command is used by GitHub Actions. It validates recursive submodule pins, formatting, Go module metadata and checksums, tests, race detector, vet, build, and patch whitespace. The independent lint job runs golangci-lint across every first-party Go module.
 
 No frontend toolchain is required. Reusable Go services under lib/ are nested Go modules and are tested independently as part of the parent repository workflow.
 
@@ -61,6 +64,7 @@ No frontend toolchain is required. Reusable Go services under lib/ are nested Go
 - [Standards baseline](docs/STANDARDS.md)
 - [Quality model](docs/QUALITY_MODEL.md)
 - [Roadmap](docs/ROADMAP.md)
+- [CI/CD engineering contract](docs/CI_CD.md)
 - [Jianye reference audit](docs/case-studies/jianye-textiles/REFERENCE_AUDIT.md)
 - [Engineering rules for Agents](AGENTS.md)
 - [Phase plans and execution status](docs/plan/README.md)
