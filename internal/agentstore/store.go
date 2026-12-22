@@ -207,12 +207,12 @@ func (s *Store) CreateSession(ctx context.Context, session agent.AgentSession, s
 		return agent.AgentEvent{}, err
 	}
 	startedPayload, err := json.Marshal(map[string]any{
-		"profile_id":     session.ProfileID,
-		"executor_key":   session.ExecutorKey,
-		"status":         session.Status,
+		"profile_id":      session.ProfileID,
+		"executor_key":    session.ExecutorKey,
+		"status":          session.Status,
 		"context_version": session.ContextVersion,
-		"summary":        session.Summary,
-		"data":           json.RawMessage(startedEvent.Payload),
+		"summary":         session.Summary,
+		"data":            json.RawMessage(startedEvent.Payload),
 	})
 	if err != nil {
 		return agent.AgentEvent{}, fmt.Errorf("agentstore: encode session.started payload: %w", err)
