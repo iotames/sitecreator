@@ -474,3 +474,36 @@ func TestToolExecutionApprovalCanResumeExactlyOnce(t *testing.T) {
 		t.Fatalf("resumed reservation = (%+v, %v, %v)", existing, reserved, err)
 	}
 }
+
+func TestToolExecutionAndPolicyAuditCannotCrossProjectScope(t *testing.T) {
+	_, store, _ := openTestStore(t)
+	createProfileAndSession(t, store, "provider.local")
+
+	wrongProject := toolExecutionRecord("tool-wrong-project", "idem-key-wrong-project", "input-hash")
+	wrongProject.ProjectID = "another-project"
+	if _, _, err := store.ReserveToolExecution(context.Background(), wrongProject); !errors.Is(err, agent.ErrNotFound) {
+		t.Fatalf("cross-project reservation error = %v, want ErrNotFound", err)
+	}
+
+	record, reserved, err := store.ReserveToolExecution(context.Background(), toolExecutionRecord("tool-scope", "idem-key-scope", "input-hash"))
+	if err != nil || !reserved {
+		t.Fatalf("ReserveToolExecution = (%+v, %v, %v)", record, reserved, err)
+	}
+	decision := agent.ToolPolicyDecisionRecord{
+		ID: "policy-scope-mismatch", ExecutionID: record.ID, ProjectID: record.ProjectID,
+		SessionID: "another-session", ActorKind: record.ActorKind, ActorID: record.ActorID,
+		ToolName: record.ToolName, ToolVersion: record.ToolVersion,
+		InputHash: record.InputHash, ActionDigest: "action-digest", Allowed: true,
+	}
+	if err := store.RecordToolPolicyDecision(context.Background(), decision); !errors.Is(err, agent.ErrConflict) {
+		t.Fatalf("mismatched policy audit error = %v, want ErrConflict", err)
+	}
+	var count int
+	if err := store.db.QueryRowContext(context.Background(),
+		"SELECT COUNT(*) FROM sc_tool_policy_decision WHERE id = ?", decision.ID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("mismatched policy decision inserted %d rows", count)
+	}
+}
