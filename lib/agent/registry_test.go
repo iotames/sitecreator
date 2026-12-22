@@ -16,16 +16,16 @@ func (t testTool) Execute(context.Context, ToolCall) (ToolResult, error) {
 
 func validSpec(name string) ToolSpec {
 	return ToolSpec{
-		Name:              name,
-		Version:           "1",
-		Description:       "Test capability",
+		Name:               name,
+		Version:            "1",
+		Description:        "Test capability",
 		RequiredPermission: "sitecreator.test.read",
-		InputSchema:       json.RawMessage(`{"type":"object","properties":{}}`),
-		Effect:            EffectRead,
-		Scope:             ToolScopeProject,
-		AuditCategory:     "test",
-		InputSensitivity:  SensitivityInternal,
-		OutputSensitivity: SensitivityInternal,
+		InputSchema:        json.RawMessage(`{"type":"object","properties":{}}`),
+		Effect:             EffectRead,
+		Scope:              ToolScopeProject,
+		AuditCategory:      "test",
+		InputSensitivity:   SensitivityInternal,
+		OutputSensitivity:  SensitivityInternal,
 	}
 }
 
