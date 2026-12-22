@@ -48,18 +48,18 @@ func (c HandoffContext) Validate() error {
 }
 
 type AgentHandoff struct {
-	ID             string         `json:"id"`
-	ProjectID      string         `json:"project_id"`
-	SessionID      string         `json:"session_id"`
-	FromExecutor   string         `json:"from_executor"`
-	ToExecutor     string         `json:"to_executor"`
-	Reason         string         `json:"reason"`
-	ActorKind      EventActorKind `json:"actor_kind"`
-	ActorID        string         `json:"actor_id"`
-	Status         HandoffStatus  `json:"status"`
-	Context        HandoffContext `json:"context"`
-	CreatedAt      time.Time      `json:"created_at"`
-	CompletedAt    *time.Time     `json:"completed_at,omitempty"`
+	ID           string         `json:"id"`
+	ProjectID    string         `json:"project_id"`
+	SessionID    string         `json:"session_id"`
+	FromExecutor string         `json:"from_executor"`
+	ToExecutor   string         `json:"to_executor"`
+	Reason       string         `json:"reason"`
+	ActorKind    EventActorKind `json:"actor_kind"`
+	ActorID      string         `json:"actor_id"`
+	Status       HandoffStatus  `json:"status"`
+	Context      HandoffContext `json:"context"`
+	CreatedAt    time.Time      `json:"created_at"`
+	CompletedAt  *time.Time     `json:"completed_at,omitempty"`
 }
 
 func (h AgentHandoff) Validate() error {
