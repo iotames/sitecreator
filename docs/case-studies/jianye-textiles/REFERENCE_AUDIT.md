@@ -1,7 +1,7 @@
 # Jianye Textiles — Public Reference Audit
 
-Audit date: 2026-12-22  
-Reference: https://jianyetextiles.com/  
+Audit date: 2026-12-22
+Reference: https://jianyetextiles.com/
 Status: initial public-page audit; not a complete crawl and not an ownership/license assessment.
 
 ## 1. Audit method and limits
