@@ -1,39 +1,62 @@
-# Branch and Pull Request Ledger
+# 分支与 Pull Request 台账
 
-**Status date:** 2026-12-22 (UTC)
+状态日期：2026-12-22（UTC）
 
-## SiteCreator
+## 一、当前远端分支
 
-| Branch | PR / purpose | Merge state | Required action |
+### SiteCreator — `iotames/sitecreator`
+
+| 分支 | 当前 Commit | 用途/状态 | 处理 |
 |---|---|---|---|
-| `main` | Default integration branch | Active | Keep |
-| `architecture/bootstrap` | [PR #1](https://github.com/iotames/sitecreator/pull/1), platform foundation and Agent runtime | Open; not merged | Keep until PR #1 is merged |
-| `ci/bootstrap-default-branch-workflow` | [PR #2](https://github.com/iotames/sitecreator/pull/2), default-branch CI bootstrap | Merged | Delete |
-| `ci/fix-push-trigger-map` | [PR #3](https://github.com/iotames/sitecreator/pull/3), push event trigger correction | Merged | Delete |
-| `ci/fix-golangci-action-reference` | [PR #4](https://github.com/iotames/sitecreator/pull/4), valid immutable lint Action reference | Merged | Delete |
-| `ci/probe-runner` | Temporary runner/actionlint diagnostic workflow | Diagnostic completed; no product PR | Delete |
+| `main` | `7dec43080a3566d3cfb8fe5438a01dd1af44eaac` | 默认集成分支；P0 已合并，P1 进行中 | 保留 |
+| `dependabot/go_modules/modernc.org/sqlite-1.64.0` | `b92c50d30978ed43ee6b1d0f928677c7e0bda1a7` | 开放的 Dependabot 依赖更新 PR | 保留，由 Bot 管理 |
 
-## EasyAdmin branches changed for this project
+### EasyAdmin — `iotames/easyadmin`
 
-| Branch | PR / purpose | Merge state | Required action |
+| 分支 | 当前 Commit | 用途/状态 | 处理 |
 |---|---|---|---|
-| `main` | Default integration branch | Active | Keep |
-| `fix/context-aware-module-sql` | [PR #4](https://github.com/iotames/easyadmin/pull/4) | Merged | Delete |
-| `fix/task-center-mutex-key` | [PR #5](https://github.com/iotames/easyadmin/pull/5) | Merged | Delete |
+| `main` | `0ffec8981a948e04581c9543d1af146e61644e08` | 默认集成分支 | 保留 |
 
-EasyAdmin's `docs/plan/README.md` was verified present on all three inspected EasyAdmin branches. SiteCreator's plan constitution has now been added to every currently listed SiteCreator branch.
+当前两个仓库均没有智能体创建的未合并实现分支。
 
-## Branch lifecycle
+## 二、已合并并确认删除的分支
 
-1. Before a branch is considered ready, ensure it contains `docs/plan/README.md` and a current execution handoff.
-2. Keep one active implementation branch for the current integration unit; do not create parallel branches for successive fixes.
-3. Verify PR merge status and merge commit reachability on the destination branch.
-4. Delete the merged feature branch immediately after verification. Never delete main or an unmerged active branch.
-5. Re-list remote branches and verify the ref is absent.
-6. Update this ledger and the work log in main after every merge/deletion.
+### SiteCreator
 
-## Cleanup outstanding
+- `architecture/bootstrap`：PR #1，合并提交 `4526848ccaa90e56c763be1cb44233df67db7ccd`。
+- `ci/bootstrap-default-branch-workflow`：PR #2。
+- `ci/fix-push-trigger-map`：PR #3。
+- `ci/fix-golangci-action-reference`：PR #4。
+- `ci/probe-runner`：临时 Runner/Actionlint 诊断分支，无产品 PR；已按精确 SHA 白名单删除。
 
-The merged CI feature branches and the temporary probe branch remain remote refs and still need deletion. The two merged EasyAdmin feature refs also remain. The GitHub operation set available in this session exposes branch listing and ref updates but no branch-delete action; no deletion is claimed here. Use GitHub's branch delete UI or `git push origin --delete <branch>` after the normal merge/ownership checks.
+清理工作流 [#51015853093](https://github.com/iotames/sitecreator/actions/runs/51015853093) 通过。随后重新读取远端分支列表，确认只剩 `main` 和开放的 Dependabot 分支。
 
-Do not delete `architecture/bootstrap` until PR #1 is merged and the resulting main branch passes its post-merge CI.
+### EasyAdmin
+
+- `fix/context-aware-module-sql`：PR #4，合并提交 `17744e75bb63af0292fd1a322dd48d7dd5e29fe2`。
+- `fix/task-center-mutex-key`：PR #5，合并提交 `ee04335fd9ad7673bcc237fb42617c9942071501`。
+
+清理工作流 [#51015861007](https://github.com/iotames/easyadmin/actions/runs/51015861007) 通过。随后重新读取远端分支列表，确认只剩 `main`。
+
+## 三、自动分支生命周期
+
+两个仓库均有 `.github/workflows/branch-cleanup.yml`。每次 main 更新后：
+
+1. 获取合并到默认分支的 PR。
+2. 确认 PR Merge Commit 已包含在默认分支历史中。
+3. 若仍有开放 PR 引用源分支，则跳过。
+4. 确认分支引用仍存在且当前 SHA 合法、未发生变化。
+5. 使用认证 Git Transport 删除源分支。
+6. 对历史上已经不存在的分支只记录并跳过，不中断后续清理。
+
+SiteCreator 还使用 `.github/stale-branch-refs.tsv` 按精确 SHA 清理没有 PR 的临时诊断分支。该机制是一次性精确白名单，不是按分支名前缀批量删除。
+
+## 四、后续智能体分支规则
+
+- 从 main 开始，不从聊天记录里记住的分支名恢复工作。
+- 每个活动实施切片只建立一个聚焦功能分支；避免连续修复散落在多个并行分支。
+- 每个智能体创建的分支必须包含 `docs/plan/README.md` 和最新的 `docs/plan/TODO.md` 交接状态。
+- 合并前要求当前精确 PR HEAD 的 Go 与全部 lint 检查通过，并完成源码/计划审查。
+- 合并后验证 main CI，更新 STATUS、TODO、WORK_LOG、BRANCHES，再确认清理工作流删除源分支。
+- 不得删除 main、开放 PR 分支或 SHA 与预期 Merge/Allowlist SHA 不一致的分支。
+- Dependabot 分支由依赖 Bot 管理，不得手动改写。

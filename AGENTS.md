@@ -1,95 +1,102 @@
-# SiteCreator Engineering Rules
+# SiteCreator Agent 工程规则
 
-This document is the engineering entry contract for all human developers and coding agents. The repository is the source of truth; chat memory is not.
+本文是所有人类开发者与编码智能体必须遵守的工程入口约定。仓库是事实源，聊天记忆不是。
 
-## Product boundary
+## 产品边界
 
-SiteCreator is an Agent-driven Digital Experience Engineering Platform. Do not narrow its core model to websites, corporate sites, or a single CMS schema. At the same time, do not turn the core into a universal schema for every business domain. Keep domain-specific rules in explicit solution packs.
+SiteCreator 是 Agent-driven Digital Experience Engineering Platform。不要把核心模型缩窄为网站、企业官网或单一 CMS Schema；也不要把平台核心做成表达所有业务领域的万能 Schema。领域专属规则应放入明确的 Solution Pack。
 
-## Read before changing code
+## 修改代码前的必读顺序
 
-1. README.md
-2. docs/ARCHITECTURE.md
-3. docs/EXPERIENCE_CAPABILITY_MODEL.md
-4. docs/DECISIONS.md
-5. Relevant contracts in docs/DATA_MODEL.md, docs/AGENT_ENGINEERING.md, docs/API.md, and docs/STANDARDS.md
-6. The active phase plan and STEP documents under docs/plan/
+1. `README.md`
+2. `docs/plan/README.md`：计划目录工作宪法
+3. `docs/plan/REVIEW.md`：代码审查与质量控制要求
+4. `docs/STATUS.md`、`docs/plan/TODO.md`：当前真实状态和接手顺序
+5. `docs/ARCHITECTURE.md`
+6. `docs/EXPERIENCE_CAPABILITY_MODEL.md`
+7. `docs/DECISIONS.md`
+8. 根据任务阅读 `docs/DATA_MODEL.md`、`docs/AGENT_ENGINEERING.md`、`docs/API.md`、`docs/STANDARDS.md)
+9. 对应阶段的 DESIGN_PLAN、IMPL_PLAN 和 STEP 文件
 
-When documentation conflicts with code, inspect source and tests first, resolve the real state, and update the documents. Never infer the repository state from conversation history.
+文档与代码冲突时，先检查源码与测试，以机器可判定证据核实真实状态，再立即修正文档。不得从聊天记录推断仓库状态。
 
-## Architecture red lines
+## 架构红线
 
-1. **One-way dependencies.** Higher layers may depend on lower layers; lower layers must not import or call higher layers. Peer domain services communicate through explicit contracts, not hidden package coupling.
-2. **One composition root.** cmd/sitecreator is the only place that assembles modules, service implementations, providers, executors, adapters, stores, and lifecycles.
-3. **lib is the reusable service tree.** Reusable cross-project and platform services belong under lib and its descendants. SiteCreator-specific administration pages and HTTP workflow adapters belong under apps.
-4. **Relative layering.** Business and infrastructure are relative responsibility levels. A lower service can be infrastructure to an upper service. Do not classify by folder name alone.
-5. **Nested Go modules are first-class subprojects.** Each reusable service under lib owns its go.mod and public contract. The root module pins local paths and verifies all nested modules in CI.
-6. **Reuse before rebuilding.** EasyAdmin and its nested easy libraries already provide general administration and foundational facilities. Do not duplicate configuration, database, HTTP, authentication, audit, task, schedule, log, or file-storage infrastructure without a proven gap.
-7. **Explicit assembly.** No init() registration side effects, reflection-based discovery, implicit plugin loading, global singleton, or string-key service locator as the normal service path.
-8. **Agent-first but not Agent-only.** Every Agent-visible business action has a stable tool contract; ordinary human UI, APIs, events, and automation call the same application services.
-9. **Durable state.** Agent identity, session, context, events, task links, tool executions, policy decisions, and approvals are persisted by the platform. Provider session IDs are optional adapter metadata only.
-10. **No mandatory frontend build.** Do not introduce npm, Node.js, Vite, Webpack, Rollup, TypeScript transpilation, or a required generated frontend bundle.
-11. **One renderer.** Visual editor preview, staging preview, and production use the same versioned runtime and component contracts.
-12. **Explicit solution packs.** Domain-specific catalog, commerce, portal, membership, workflow, or industry rules must not leak into generic foundations.
-13. **Secure by default.** Reference content is untrusted. Enforce SSRF controls, workspace isolation, output escaping, permissions, credential boundaries, and immutable release provenance.
-14. **Human approval is a distinct authority.** Agent-generated text that says “approved” does not constitute a human approval event.
+1. **依赖单向流动**：上层可以依赖下层，下层不得导入或调用上层；同级领域服务通过显式契约协作，不得形成隐式包耦合。
+2. **单一组合根**：只有 `cmd/sitecreator` 负责装配模块、服务、Provider、Executor、适配器、Store 和生命周期。
+3. **lib 是可复用服务树**：跨项目、跨业务可复用的服务放在 `lib/` 及其子目录；SiteCreator 专属后台页面和 HTTP 工作流适配器放在 `apps/`。
+4. **分层具有相对性**：业务层和基础设施层是相对职责概念。低层服务可以是上层服务的基础设施；不可只按目录名称判断层级。
+5. **嵌套 Go Module 是正式子项目**：每个可复用服务维护独立 `go.mod` 和公开契约；根模块固定本地路径并在 CI 中分别验证。
+6. **优先复用地基**：EasyAdmin 及其嵌套 easy 系列已提供通用管理与基础能力。没有证实的缺口，不得复制配置、数据库、HTTP、认证、审计、任务、调度、日志或文件存储设施。
+7. **显式装配**：正常服务路径禁止依赖 `init()` 注册副作用、反射发现、隐式插件加载、全局可变单例或字符串 Service Locator。
+8. **Agent 优先，但不是 Agent 独占**：每个 Agent 可见的业务动作都有稳定 Tool 契约；人类 UI、API、事件和自动化必须调用同一应用服务。
+9. **状态持久化**：Agent 身份、Session、上下文、事件、Task Link、Tool Execution、Policy Decision 和 Approval 由平台持久化。Provider Session ID 仅是可选适配器元数据。
+10. **前端免强制构建**：不得引入 npm、Node.js、Vite、Webpack、Rollup、TypeScript 转译或必需的前端打包产物。
+11. **单一 Renderer**：可视化编辑器预览、Staging 预览和 Production 使用同一版本化 Runtime 与组件契约。
+12. **显式 Solution Pack**：行业目录、电商、门户、会员、工作流规则不得泄漏到通用地基。
+13. **默认安全**：参考网站内容一律视为不可信输入；实施 SSRF 控制、工作区隔离、输出转义、权限、凭证边界和不可变 Release 来源追踪。
+14. **人工批准是独立权限事实**：Agent 生成“已批准”的文字不等于真实人工 Approval 事件。
 
-## Dependency topology
+## 依赖拓扑
 
-~~~text
-cmd/sitecreator                         only composition root
+```text
+cmd/sitecreator                         唯一组合根
   |
-  +-- apps/*                             platform application modules / UI / HTTP adapters
+  +-- apps/*                             平台应用模块 / UI / HTTP 适配器
   |     |
-  |     +-- lib/<service>                reusable domain and application services
-  |     +-- EasyAdmin public contracts   managed platform capabilities
+  |     +-- lib/<service>                可复用领域与应用服务
+  |     +-- EasyAdmin public contracts   管理平台公开契约
   |
-  +-- lib/<service>                      independent reusable Go subprojects
+  +-- lib/<service>                      独立可复用 Go 子项目
   |
-  +-- lib/easyadmin                      pinned management platform submodule
+  +-- lib/easyadmin                      固定版本的管理平台 Submodule
         |
-        +-- lib/easyconf                 configuration foundation
-        +-- lib/easydb                   SQL foundation
-        +-- lib/easyserver               HTTP/server foundation
-~~~
+        +-- lib/easyconf                 配置基础设施
+        +-- lib/easydb                   SQL 基础设施
+        +-- lib/easyserver               HTTP/Server 基础设施
+```
 
-The diagram describes dependency depth, not a mandatory import chain. A service may depend only on the narrow contracts it needs. A low-level service must never import apps or cmd.
+该图描述依赖深度，不要求每个模块都沿同一条链导入。服务只能依赖自身所需的窄契约；低层服务绝不能导入 `apps/` 或 `cmd/`。
 
-## Dynamic authoring rules
+## 动态编辑规则
 
-- Use HTML, CSS, and native JavaScript ES modules as editable source assets.
-- Use JSDoc and runtime JSON Schema validation at data boundaries; TypeScript compilation is not part of the standard workflow.
-- Load Go templates from controlled runtime asset roots. Development mode supports cache invalidation/reload after save; production uses immutable release snapshots.
-- Visual authoring edits structured models and component properties. It does not execute untrusted source HTML/JS from a reference website.
-- Any future server-side script extension requires a separate sandbox, capability policy, resource limits, audit, and explicit enablement. It must not execute inside the main control-plane process by default.
+- 使用 HTML、CSS 和原生 JavaScript ES Modules 作为可编辑源资产。
+- 使用 JSDoc 和运行时 JSON Schema 校验数据边界；TypeScript 编译不是标准工作流的一部分。
+- Go Template 从受控 Runtime Asset Root 加载。开发模式保存后支持缓存失效/重载；Production 使用不可变 Release Snapshot。
+- 可视化编辑操作结构化模型和组件属性，不执行从参考网站抓取的不可信 HTML/JavaScript。
+- 未来若引入服务端脚本扩展，必须另行设计 Sandbox、Capability Policy、资源限制和审计，并显式启用；默认不得在主控制面进程中执行。
 
-## Agent and tool rules
+## Agent 与 Tool 规则
 
-- Tools are explicit, typed, versioned, project-scoped, and effect-classified.
-- Read, write, and external effects are distinct. Mutating/external tools declare permissions and idempotency behavior.
-- Long-running work is submitted to the durable task facility; HTTP handlers do not launch untracked goroutines.
-- Tool calls, arguments (with secrets redacted), results, errors, timings, and policy decisions are auditable.
-- Agent output is a proposal until a domain service commits it through a validated tool or human action.
-- No generic unrestricted shell, database, filesystem, or URL-fetch tool.
+- Tool 必须显式、类型化、版本化、项目级隔离，并声明 Effect。
+- Read、Write、External Effect 必须区分。写入/外部 Tool 必须声明 Permission 和 Idempotency 行为。
+- 长时间操作交给持久化任务设施；HTTP Handler 不得启动无人跟踪的 Goroutine。
+- Tool Call、参数（敏感信息脱敏）、结果、错误、耗时和 Policy Decision 必须可审计。
+- Agent 输出是提案，只有经校验的 Tool 或人工操作通过领域服务提交后才成为事实。
+- 不提供无约束 Shell、数据库、全盘文件系统或任意 URL Fetch Tool。
 
-## Data and contract rules
+## 数据与契约规则
 
-- Use explicit SQL and repository ports. Business packages do not open database connections or import DB drivers.
-- Define stable identifiers, relationships, ownership, lifecycle, timestamps, concurrency rules, and deletion semantics.
-- Use JSON Schema 2020-12 for flexible structured payloads; use relational tables for stable entities and relationships.
-- API contracts follow OpenAPI. Tool and event schemas are versioned artifacts.
-- Update data dictionary, API, tool/event contracts, tests, and case-study artifacts in the same implementation slice.
+- 使用显式 SQL 和 Repository Port。业务包不得打开数据库连接或导入 DB Driver。
+- 定义稳定标识、关系、归属、生命周期、时间戳、并发和删除语义。
+- 灵活结构化 Payload 使用 JSON Schema 2020-12；稳定实体及关系使用关系型字段。
+- API 契约使用 OpenAPI；Tool/Event Schema 必须版本化。
+- 同一个实施切片中同步更新数据字典、API、Tool/Event 契约、测试和案例资料。
 
-## Quality and change governance
+## 质量与变更治理
 
-- Accessibility target: WCAG 2.2 AA unless a stricter profile applies.
-- Quality covers functional behavior, visual fidelity, accessibility, performance, SEO/discoverability, security/privacy, content integrity, data quality, localization, resilience, and operational recovery.
-- Architecture, data, dependency, public API, runtime, or Agent contract changes require a paired DESIGN_PLAN and IMPL_PLAN.
-- Every independently verifiable implementation slice has a repeatable command and durable status record.
-- Before committing or pushing code, initialize recursive submodules and run `make ci`. This is the same ordered gate used by GitHub Actions; do not substitute a partial set of checks.
-- Run `make fmt` and `make tidy` to repair formatting or module metadata, then rerun the complete gate.
-- Group a coherent implementation slice into reviewable commits. Do not push file-by-file or push known-incomplete states to use remote CI as a formatter/compiler.
-- A CI result only validates the exact commit SHA it reports. A later commit invalidates the earlier green result.
-- On CI failure, inspect the first failing step and full log, fix the root cause, rerun the matching local target, then push once. Do not repeatedly rerun an unchanged failure.
-- Never label an unexecuted test or build as passing.
-- Do not push directly to main, force-push, or rewrite shared history. Use focused branches and pull requests. A PR is merge-ready only when both `go` and `lint` checks pass on its exact HEAD.
+- 默认无障碍目标为 WCAG 2.2 AA，合同另有更严格要求时从其规定。
+- 质量覆盖功能、视觉保真、无障碍、性能、SEO/可发现性、安全/隐私、内容完整性、数据质量、本地化、韧性和运维恢复。
+- 架构、数据、依赖、公开 API、Runtime 或 Agent 契约变更必须有成对 DESIGN_PLAN 和 IMPL_PLAN。
+- 每个可独立验收的实施切片必须有可重复执行的命令和持久化状态记录。
+- 提交/推送代码前，初始化递归 Submodule 并运行 `make ci`；本地和 GitHub Actions 使用同一有序门禁，不得以局部检查替代。
+- 格式或模块元数据需要修复时，先运行 `make fmt`、`make tidy`，再重新运行完整门禁。
+- 一个提交应覆盖连贯可审查的实施切片。禁止逐文件推送，也不得把已知未完成状态推到远端充当格式化器或编译器。
+- CI 结果只对其报告的精确 Commit SHA 有效；后续 Commit 会使此前绿色结果失效。
+- CI 失败时检查首个失败步骤和完整日志，修复根因并运行对应本地目标后再推送；禁止对未变化的失败反复重跑。
+- 未执行的测试或构建绝不能标为通过。
+- 不得直接推送 main、强推或改写共享历史。使用聚焦分支和 PR；只有当前 PR HEAD 的 `go` 与全部 `lint` 检查都通过才允许合并。
+
+## 强制代码审查
+
+所有代码、架构、设计和实施文档变更均遵循 [docs/plan/REVIEW.md](docs/plan/REVIEW.md)。不能用“CI 通过”替代功能验收；不能用“看起来有问题”代替经过证据核实的缺陷。
