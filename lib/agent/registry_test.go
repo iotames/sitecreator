@@ -19,6 +19,7 @@ func validSpec(name string) ToolSpec {
 		Name:              name,
 		Version:           "1",
 		Description:       "Test capability",
+		RequiredPermission: "sitecreator.test.read",
 		InputSchema:       json.RawMessage(`{"type":"object","properties":{}}`),
 		Effect:            EffectRead,
 		Scope:             ToolScopeProject,
@@ -54,6 +55,7 @@ func TestRegistryRejectsUnsafeToolDefinitions(t *testing.T) {
 		{name: "write without permission", spec: func() ToolSpec {
 			s := validSpec("site.project.create")
 			s.Effect = EffectWrite
+			s.RequiredPermission = ""
 			return s
 		}()},
 		{name: "non-object input", spec: func() ToolSpec {
