@@ -1,20 +1,20 @@
 # P1 — Agent Runtime and Governance Implementation Plan
 
-Status: planned. Steps are executed in dependency order.
+Status: 实施中
 
 ## Scope
 
-Implement the Agent execution substrate on top of P0 contracts and EasyAdmin public infrastructure. Keep the code in reusable lib/agent where provider-neutral; persistence, adapters, HTTP and MCP wiring remain in apps/factory or later platform modules.
+Implement the Agent execution substrate on top of P0 contracts and EasyAdmin public infrastructure. Keep provider-neutral contracts in `lib/agent`; persistence, SQL adapters, HTTP and MCP wiring remain in `apps/factory` or later platform modules.
 
 ## Ordered slices
 
-| Step | Deliverable | Depends on | Verification |
-|---|---|---|---|
-| 1 | Executor adapters, cancellation and lifecycle | P0 | fake executor contract and cancellation tests |
-| 2 | Durable sessions, normalized events and handoff | Step 1 | migration, ordering, restart recovery tests |
-| 3 | Tool dispatcher, JSON Schema, scope, policy and idempotency | Steps 1-2 | dispatcher matrix, fuzzing and conflict tests |
-| 4 | EasyAdmin Task Center link, progress and recovery | Steps 2-3 | task integration and crash-recovery tests |
-| 5 | MCP adapter and unified end-to-end path | Steps 3-4 | protocol tests and HTTP/MCP policy parity |
+| Step | Deliverable | Depends on | Status | Verification |
+|---|---|---|---|---|
+| 1 | Executor adapters, cancellation, timeout and lifecycle | P0 | Implemented; CI previously green on exact commit | fake executor, lifecycle rollback and timeout tests |
+| 2 | Durable sessions, normalized events, checkpoints and handoff | Step 1 | Implemented; current HEAD verification pending | concurrency, transactional rollback, restart and replay tests |
+| 3 | Tool dispatcher, JSON Schema, project/resource scope, policy and idempotency | Steps 1-2 | Planned | dispatcher matrix, fuzzing and conflict tests |
+| 4 | EasyAdmin Task Center link, progress and recovery | Steps 2-3 | Planned | task integration and crash-recovery tests |
+| 5 | MCP adapter and unified end-to-end path | Steps 3-4 | Planned | protocol tests and HTTP/MCP policy parity |
 
 ## Implementation constraints
 
@@ -22,17 +22,19 @@ Implement the Agent execution substrate on top of P0 contracts and EasyAdmin pub
 - Do not persist raw secrets or unrestricted provider transcripts.
 - Keep provider-specific event payloads in adapters; application behavior uses normalized events.
 - Run one executor per execution run; handoff is a persisted transition.
-- Long-running calls use durable tasks, cancellation and bounded retries.
+- Long-running calls use EasyAdmin's persisted Task Center, cancellation and bounded retries.
 - A model response is a proposal until an authorized service commits its effect.
+- Session state and corresponding lifecycle event must commit or roll back together.
+- Event sequence allocation belongs to the persistent repository transaction.
 
 ## Risks and rollback
 
-- Event ordering races: enforce unique(session_id, sequence_no) and allocate sequence transactionally.
+- Event ordering races: allocate sequence transactionally and enforce unique(session_id, sequence_no).
 - Duplicate side effects: reserve idempotency before external execution and require adapters to honor downstream idempotency where possible.
-- Provider failure: record a terminal or waiting state, retain the input context and allow explicit retry/handoff.
+- Provider failure: record a terminal or waiting state, retain input context and allow explicit retry/handoff.
 - Permission bypass: all transport adapters call one dispatcher; add parity tests.
-- Data migration rollback: retain prior schema and checkpoint, avoid destructive cleanup in this phase.
+- Data migration rollback: keep additive DDL and non-destructive schema evolution.
 
 ## Completion evidence
 
-Update each STEP with actual tests and migration results. P1 is complete only when a restart test proves that session/task/event state is reconstructable and all tool effects are governed by the dispatcher.
+Update each STEP with actual CI/test evidence. P1 is complete only when restart/replay is proven, tool effects are governed by one dispatcher, and task/event state is durably recoverable.
