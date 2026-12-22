@@ -111,10 +111,13 @@ func (e *persistedIntegrationEnvironment) createSession(t *testing.T, sessionID 
 		Key: "project_lead", Role: "Project lead", ExecutorKey: "provider.integration",
 		Status: agent.ProfileActive, ConfigVersion: 1, Config: json.RawMessage("{}"),
 	}
-	if err := e.store.CreateProfile(ctx, profile); err != nil && !errors.Is(err, agent.ErrConflict) {
-		// A session pair shares the same profile; duplicate insertion is expected only
-		// after the first session has already created it.
-		t.Fatalf("create Agent profile: %v", err)
+	_, profileErr := e.store.GetProfile(ctx, profile.ProjectID, profile.ID)
+	if errors.Is(profileErr, agent.ErrNotFound) {
+		if err := e.store.CreateProfile(ctx, profile); err != nil {
+			t.Fatalf("create Agent profile: %v", err)
+		}
+	} else if profileErr != nil {
+		t.Fatalf("load Agent profile: %v", profileErr)
 	}
 	session := agent.AgentSession{
 		ID: sessionID, ProjectID: "project-integration", ProfileID: profile.ID,
