@@ -76,8 +76,8 @@ diff-check:
 	@set -eu; \
 	git show --check --oneline HEAD; \
 	if git show-ref --verify --quiet refs/remotes/origin/main; then \
-		base="$(git merge-base origin/main HEAD)"; \
-		git diff --check "${base}...HEAD"; \
+		base="$$(git merge-base origin/main HEAD)"; \
+		git diff --check "$${base}...HEAD"; \
 	fi
 
 # The local command and CI invoke exactly the same ordered quality gates.
