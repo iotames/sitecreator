@@ -39,12 +39,12 @@ type Audience struct {
 
 // Journey describes a user or machine journey across the experience.
 type Journey struct {
-	Key           string   `json:"key"`
-	Name          string   `json:"name"`
-	Actor         string   `json:"actor"`
-	Trigger       string   `json:"trigger"`
-	Steps         []string `json:"steps"`
-	SuccessOutcome string  `json:"success_outcome"`
+	Key            string   `json:"key"`
+	Name           string   `json:"name"`
+	Actor          string   `json:"actor"`
+	Trigger        string   `json:"trigger"`
+	Steps          []string `json:"steps"`
+	SuccessOutcome string   `json:"success_outcome"`
 }
 
 // Capability is a versioned reference to an independently governed capability pack.
