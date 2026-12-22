@@ -86,16 +86,16 @@ type ToolInvocation struct {
 // ToolScope is trusted application context bound to one Agent execution run.
 // It must be created from authenticated platform state, not decoded from tool arguments.
 type ToolScope struct {
-	ProjectID     string
-	WorkspaceID   string
-	ExperienceID  string
-	ResourceType  string
-	ResourceID    string
-	Environment   string
-	SessionID     string
-	RunID         string
-	ActorKind     EventActorKind
-	ActorID       string
+	ProjectID    string
+	WorkspaceID  string
+	ExperienceID string
+	ResourceType string
+	ResourceID   string
+	Environment  string
+	SessionID    string
+	RunID        string
+	ActorKind    EventActorKind
+	ActorID      string
 }
 
 // ToolResult is the structured result of a tool invocation.
