@@ -547,7 +547,7 @@ func (s *Store) ListEventsByCorrelationID(ctx context.Context, projectID, sessio
 		event, err := scanEvent(rows)
 		if err != nil {
 			return nil, err
-	}
+		}
 		out = append(out, event)
 	}
 	return out, rows.Err()
@@ -761,7 +761,7 @@ func (s *Store) GetHandoff(ctx context.Context, projectID, handoffID string) (ag
 	return handoff, nil
 }
 
-func (s *Store) ListHandoffs(ctx context.Context, projectID, sessionID string) ([]agent.AgentHandoff, error) {
+func (s *Store) ListHandoffs(ctx context.Context, projectID, sessionID string) (handoffs []agent.AgentHandoff, retErr error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("agentstore: ListHandoffs requires context")
 	}
@@ -772,7 +772,15 @@ func (s *Store) ListHandoffs(ctx context.Context, projectID, sessionID string) (
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if closeErr := rows.Close(); closeErr != nil {
+			if retErr != nil {
+				retErr = fmt.Errorf("%w (close rows: %v)", retErr, closeErr)
+			} else {
+				retErr = fmt.Errorf("agentstore: close rows: %w", closeErr)
+			}
+		}
+	}()
 	out := make([]agent.AgentHandoff, 0)
 	for rows.Next() {
 		handoff, err := scanHandoff(rows)
@@ -1247,7 +1255,7 @@ func (s *Store) GetTaskLinkByTaskNo(ctx context.Context, taskNo string) (agent.A
 	return link, nil
 }
 
-func (s *Store) ListTaskLinks(ctx context.Context, projectID, sessionID string, limit int) ([]agent.AgentTaskLink, error) {
+func (s *Store) ListTaskLinks(ctx context.Context, projectID, sessionID string, limit int) (links []agent.AgentTaskLink, retErr error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("agentstore: ListTaskLinks requires context")
 	}
@@ -1264,7 +1272,15 @@ func (s *Store) ListTaskLinks(ctx context.Context, projectID, sessionID string, 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if closeErr := rows.Close(); closeErr != nil {
+			if retErr != nil {
+				retErr = fmt.Errorf("%w (close rows: %v)", retErr, closeErr)
+			} else {
+				retErr = fmt.Errorf("agentstore: close rows: %w", closeErr)
+			}
+		}
+	}()
 	out := make([]agent.AgentTaskLink, 0)
 	for rows.Next() {
 		link, err := scanTaskLink(rows)
