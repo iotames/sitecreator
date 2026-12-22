@@ -19,10 +19,10 @@ type ProfileRepository interface {
 
 // SessionRepository persists platform-owned session identity and lifecycle.
 type SessionRepository interface {
-	CreateSession(context.Context, AgentSession) error
+	CreateSession(context.Context, AgentSession, AgentEventDraft) (AgentEvent, error)
 	GetSession(context.Context, projectID, sessionID string) (AgentSession, error)
 	ListSessions(context.Context, projectID string) ([]AgentSession, error)
-	TransitionSession(context.Context, projectID, sessionID string, expected, next SessionStatus, summary string) error
+	TransitionSession(context.Context, projectID, sessionID string, expected, next SessionStatus, summary string, event AgentEventDraft) (AgentEvent, error)
 }
 
 // EventRepository appends immutable events. Sequence allocation is owned by the store.
