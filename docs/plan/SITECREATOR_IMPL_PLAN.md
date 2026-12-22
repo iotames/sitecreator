@@ -21,7 +21,7 @@ This slice does not implement reference scanning, model-provider calls, persiste
 | Step | Change | Dependencies | Verification |
 |---|---|---|---|
 | 1 | Repository metadata, Go module, nested submodule lock, unique command entry | None | git submodule status --recursive; go list ./... |
-| 2 | Agent tool/executor contracts and explicit registry | Step 1 | go test ./lib/agent/... |
+| 2 | Agent tool/executor contracts and explicit registry | Step 1 | cd lib/agent && go test ./... |
 | 3 | Factory module and read-only API routes | Steps 1-2 | go test ./apps/factory/... |
 | 4 | Architecture, decision, data, Agent, API, and roadmap documents | Steps 1-3 | Link/path review; compare claims with source |
 | 5 | CI workflow for recursive submodules, tests, vet, and build | Steps 1-4 | GitHub Actions result on PR head |
