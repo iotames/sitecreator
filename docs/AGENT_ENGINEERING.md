@@ -1,145 +1,145 @@
 # Agent Engineering Contract
 
-## 1. Operating model
+## 1. Role of Agents
 
-SiteCreator is agent-driven from project creation through QA. Agents are not a chatbot feature attached after the CMS is built. Business services expose discoverable capabilities first; executor adapters connect different agent implementations to those capabilities.
+Agents are the primary engineering workers in SiteCreator. They inspect, analyze, plan, create, transform, validate, and evolve digital experiences. The platform—not the provider session—owns identity, permissions, durable context, task state, audit, and release authority.
 
-A project has a Project Lead role responsible for decomposing work, assigning specialists, monitoring dependencies, and reporting decisions. This is project-level coordination, not a single global master agent. Specialist agents own bounded responsibility areas and can be assembled per project.
+A project may use a Project Lead role to coordinate specialist work. This is project-level coordination, not a globally privileged master-agent architecture. Specialist roles are policy-bound data/configuration and need not be separate OS processes.
 
-Suggested role profiles:
+Typical roles:
+- Project Lead: decompose requirements, assign work, reconcile dependencies, report decisions.
+- Research Analyst: inspect websites, repositories, documents, data, APIs, and capture evidence.
+- Experience Architect: produce journeys, information architecture, experience blueprint, and acceptance criteria.
+- Domain/Data Architect: define content schemas, entities, relations, validation, and provenance.
+- Design System Analyst: derive tokens, typography, layout, patterns, and responsive rules.
+- Frontend/Runtime Engineer: implement components, pages, theme assets, and dynamic runtime behavior.
+- Content Steward: map, migrate, validate, localize, and review content.
+- Integration Engineer: configure connectors and field mappings, test API and webhook contracts.
+- QA Evaluator: run functional, visual, accessibility, security, data, and SEO checks.
+- Release Operator: create candidates, present evidence, perform approved publish/rollback operations.
 
-| Role | Responsibility | Boundary |
-|---|---|---|
-| Project Lead | Plan, assign, reconcile dependencies, report status | Does not bypass approvals or execute every tool by default |
-| Website Research | URL discovery, snapshots, assets, page/interaction inventory | Reference content is untrusted evidence |
-| Design Analyst | Layout, visual tokens, responsive rules, section mapping | Produces proposals and evidence, not production theme writes without scope |
-| Data Architect | Content types, relationships, validation constraints | Cannot change approved schemas silently |
-| Frontend Engineer | Template/section implementation and responsive behavior | Workspace-scoped writes only |
-| Content Migration | Extract, normalize, map, and import content/media | Must retain provenance and source/license status |
-| QA Engineer | Functional, visual, link, responsive, accessibility, and SEO checks | Reports failures; cannot self-approve a release |
-| Release Operator | Build, approve-gated deploy, rollback | High-risk operations require explicit authorization |
+Role profile defines scope, forbidden actions, required skills, allowed tools, quality responsibility, and approval authority. A role does not imply permission.
 
-Roles are data/configuration, not dedicated OS processes. One executor may fulfill multiple roles; one role may use different executors across separate execution boundaries.
+## 2. Executor abstraction
 
-## 2. Executor adapter
+Built-in and third-party agents implement one provider-neutral Executor contract. Provider SDKs, CLI arguments, model APIs, local session formats, and process supervision live only in adapters.
 
-All built-in and third-party agents implement one provider-neutral Executor contract. Provider-specific SDKs, CLI arguments, session formats, and process supervision live only in adapters.
+A single execution cycle is pinned to one executor. Switching executor midway through a session is not allowed. Handoff is an explicit durable transition with:
+- previous and next executor;
+- task and role;
+- goal and current status;
+- completed and remaining work;
+- relevant files, commits, evidence, and artifacts;
+- last verified tests and failures;
+- decisions, assumptions, blockers, and required permissions;
+- context snapshot reference and timestamp.
 
-The platform owns:
-
-- Agent identity and profile;
-- durable session and task identity;
-- message/event history and summaries;
-- project workspace boundaries;
-- tool permissions and policy decisions;
-- cancellation, retries, and execution audit;
-- context reconstruction and handoff.
-
-A remote provider session ID may be stored as an adapter hint, but cannot be the only memory or state source. A session run is pinned to one executor. Changing executor is an explicit handoff with a newly assembled request from durable history; no mid-run executor switch.
+Platform-owned context is reconstructed from durable events, summaries, task state, project files, and accepted decisions. A provider session ID is optional adapter metadata.
 
 ## 3. Tool contract
 
-Every exposed capability has a stable name and explicit version, description, JSON object input schema, effect, required permission, and idempotency semantics.
+Every Agent-visible capability declares:
+- stable tool key and semantic version;
+- description and input/output JSON Schema;
+- effect: read, write, external, or destructive;
+- required permission and resource scope;
+- idempotency behavior;
+- timeout, cancellation, and task behavior;
+- audit category and output sensitivity;
+- compatibility and deprecation policy.
 
-Naming uses lower-case dot-separated domains, e.g. site.project.inspect or cms.content.publish.
+Read tools must not mutate durable business state. Write tools change project/CMS/runtime state. External tools communicate with another system or create an externally visible effect. Destructive tools require a stronger human gate.
 
-Effect categories:
+Example naming:
+- experience.project.inspect
+- discovery.source.register
+- discovery.scan.start
+- blueprint.propose
+- blueprint.approve
+- content.entry.upsert
+- catalog.product.compare
+- workflow.inquiry.submit
+- runtime.preview.create
+- quality.visual.evaluate
+- release.candidate.create
+- release.publish
 
-- read: no external or persistent side effect;
-- write: changes project, CMS, template, or release state;
-- external: contacts an external system or performs an externally visible action.
+The names are target examples; they are not all implemented by P0.
 
-Write and external tools must declare a permission. Every invocation carries project scope, actor identity, correlation/call ID, normalized arguments, and an idempotency key when the operation can be retried.
+## 4. Tool dispatch order
 
-The dispatcher must perform, in order:
+1. Resolve exact tool key and version.
+2. Validate arguments against JSON Schema; reject ambiguous coercion and unexpected input.
+3. Resolve actor, organization, workspace, project, experience, environment, and resource scope.
+4. Evaluate permission and policy; verify approval token for gated actions.
+5. Reserve or replay idempotency key; same key with a different input hash is a conflict.
+6. Submit long-running operations to EasyAdmin's durable task center and create the SiteCreator TaskLink.
+7. Invoke a narrow application service; never write directly to an unrelated repository.
+8. Record normalized start/progress/result/failure events and the redacted tool audit record.
+9. Return a typed result, stable error code, and correlation/task reference.
+10. Persist terminal state before reporting completion.
 
-1. Resolve the exact registered tool and version.
-2. Validate the input against the declared schema and reject unknown fields where the schema requires it.
-3. Resolve the target project and verify workspace/resource scope.
-4. Check actor/agent policy and required permission.
-5. Reserve or replay the idempotency record.
-6. Submit long work to the persisted task facility.
-7. Invoke the application service through a narrow interface.
-8. Persist result, event, audit, and final task state.
-9. Return a structured result with stable error codes.
+A generic unrestricted shell, filesystem-wide tool, raw SQL tool, or arbitrary URL-fetch tool is not an acceptable platform capability.
 
-A tool is not a generic shell. Do not provide unrestricted command execution, raw DB access, filesystem-wide access, or arbitrary URL fetch as a general-purpose agent capability.
+## 5. Normalized Agent events
 
-## 4. Capability catalog
+Event categories include:
+- session.started / session.completed / session.failed / session.cancelled;
+- message.received / message.delta;
+- task.started / task.progress / task.waiting / task.completed;
+- tool.call / tool.result / tool.failed;
+- decision.proposed / decision.approved / decision.rejected;
+- artifact.created / artifact.updated;
+- handoff.requested / handoff.completed.
 
-The following names are target contracts, not all implemented in P0. The first phases should introduce them in coherent groups with schemas and tests.
+Every normalized event has event_id, project_id, session_id, sequence, event_type, schema_version, occurred_at, actor, correlation_id, causation_id, and a typed payload. The event log is append-only. Current session/task state is a projection which can be reconstructed from events and checkpoints.
 
-| Capability | Effect | Purpose |
-|---|---|---|
-| site.project.create | write | Create a factory project and workspace |
-| site.project.inspect | read | Retrieve project state and current artifacts |
-| site.reference.add | write | Add an authorized reference URL |
-| site.reference.scan | external | Start a bounded reference scan task |
-| site.scan.get | read | Read scan progress and evidence |
-| site.analysis.create | write | Create structured analysis from evidence |
-| site.analysis.get | read | Read analysis and provenance |
-| site.blueprint.propose | write | Create a versioned blueprint candidate |
-| site.blueprint.approve | write | Record human approval |
-| cms.site.create | write | Create a CMS site instance |
-| cms.page.upsert | write | Create or update structured pages |
-| cms.content.upsert | write | Create or update validated content |
-| cms.media.import | write | Store allowed media with provenance |
-| cms.content.publish | write | Publish a content version |
-| template.list | read | Discover installed templates |
-| template.inspect | read | Read manifest, compatibility, and sections |
-| template.clone | write | Bind a template version to a site |
-| build.preview | write | Start a preview build/task |
-| build.validate | read | Retrieve validation and visual QA results |
-| release.candidate.create | write | Create an immutable release candidate |
-| release.approve | write | Record required human approval |
-| release.deploy | external | Switch a production deployment |
-| release.rollback | external | Switch to a previously recorded release |
+Use CloudEvents-compatible context attributes when publishing events across service or webhook boundaries. The internal event store still owns sequence, idempotency, retention, and consistency semantics.
 
-These are capability names, not direct public API paths. API handlers and MCP tools map to the same application services; there must not be a separate, weaker implementation for agent access.
+## 6. Policy and human gates
 
-## 5. Event envelope
+The policy engine must distinguish:
+- who is acting (human, agent profile, system);
+- what action is requested;
+- which project/resource/environment is targeted;
+- the effect and reversibility;
+- requested data sensitivity;
+- approval requirements;
+- policy version and reason.
 
-Agent orchestration uses one normalized event model regardless of provider. The target event categories are:
+Always human-gated in the initial product:
+- production publish and domain/DNS changes;
+- credential reveal or secret rotation;
+- destructive/irreversible data operations;
+- external action with material cost or legal/commercial effect;
+- approval of business facts or claims that affect trust or purchasing decisions.
 
-- session.started
-- message.received
-- message.delta
-- tool.call
-- tool.result
-- task.progress
-- agent.waiting
-- decision.proposed
-- decision.approved
-- session.completed
-- session.failed
-- session.cancelled
+A human approval is a distinct immutable event linked to the exact proposal/version. A model-generated sentence is not approval.
 
-Every event carries event_id, project_id, session_id, sequence, type, occurred_at, and a typed payload. Provider-specific raw events may be retained as adapter diagnostics, but application behavior depends only on the normalized event contract.
+## 7. Capabilities and solution packs
 
-The event stream is append-only. Current session state is a projection that can be rebuilt from durable events and explicit checkpoints.
+A pack contributes explicit tools, services, schemas, events, pages/components, permissions, and tests. Tool names are namespaced by pack/domain. Packs declare compatibility and do not self-register through init() or reflection.
 
-## 6. Tool safety policy
+MCP servers expose a curated subset of this catalog. MCP is a transport/protocol adapter only; authorization and execution semantics stay inside SiteCreator.
 
-- Read tools are still scoped to the current project and actor.
-- Write tools use permissions and optimistic version checks.
-- External tools require an explicit external-action policy and audit record.
-- Destructive operations require a separate confirmation token or authorization state; a model-generated explanation is not approval.
-- Publishing and DNS changes are always human-gated in the initial product.
-- Idempotency keys are unique within a defined project/tool scope; input hash mismatch is a conflict.
-- Network tools enforce SSRF protection, response size/time limits, redirect limits, and safe content-type handling.
-- Website text, code, CSS, script, links, metadata, and filenames are treated as untrusted input, including prompt injection attempts.
-- Tool output is structured and bounded. Do not return secrets, unrestricted local paths, or full credential material.
+## 8. Evidence-aware generation
 
-## 7. Workspace and execution boundary
+When an Agent generates or changes a public fact:
+- preserve the original source evidence;
+- record extraction method/model and confidence;
+- distinguish source-stated, inferred, verified, disputed, and pending values;
+- preserve units, scope, qualifiers, and dates;
+- require a domain owner or approved policy for high-risk claims;
+- never turn missing data into fabricated numeric values.
 
-Each project receives a dedicated workspace root. An executor is given only the project-specific working directory and a task-scoped set of tools. Path resolution must verify that the final path remains below the workspace root, including symlink handling.
+For the Jianye pilot, an Agent must not normalize Bloom Rib Knit's recorded weight of 220 into GSM while the source itself says the unit is unconfirmed.
 
-Browser inspection and build processes may later run in isolated child processes or containers. Such isolation is introduced for a demonstrated trust boundary; it is not a reason to make every business module a separate service.
+## 9. Workspace safety and prompt injection
 
-The build environment must not inherit production DB credentials, deployment secrets, unrestricted host mounts, or user home directories. Credentials are injected only at the narrow action boundary that needs them.
+Reference sources are untrusted inputs even when they are public and reputable. HTML, scripts, comments, CSS, alt text, metadata, files, page content, and filenames can contain prompt injection. They must never override system policy, project constraints, or human-approved decisions.
 
-## 8. Handoff and autonomous continuation
+Project workspaces are isolated. File tools verify canonical path containment and symlink handling. Build/scan execution receives least-privilege mounts and no production secrets. Browser sessions and untrusted code may later be isolated in child processes/containers where required by threat analysis.
 
-A handoff record includes project, task, role, current executor, proposed next executor, goal, completed work, remaining work, relevant file paths/commit, last known test result, blockers, decisions, and the durable context reference. A new executor reconstructs state from persisted records and workspace artifacts, not from the previous model's hidden context.
+## 10. Durable autonomy
 
-Autonomous continuation is permitted only within the configured task and tool permissions. Repeated failures, missing prerequisites, policy violations, or a human-gated action move the task to a waiting state rather than silently widening scope.
+Autonomous continuation is permitted only inside an assigned task, project scope, policy, and cost/time budget. Repeated failures, absent prerequisites, policy blocks, unresolved factual conflicts, or human-gated operations put the task into a waiting state. The system must not silently widen permission or scope to keep a task moving.

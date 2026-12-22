@@ -1,29 +1,21 @@
 # Architecture Decisions
 
-Current decisions only. If a decision changes, update or remove the old current entry and record the replacement with its reason. Implementation details belong in code and phase plans, not in this register.
+Current accepted decisions only. A superseded decision is removed from this current register and replaced with a new entry. Alternatives and reasoning remain in the corresponding design plan.
 
-| ID | Decision | Reason / boundary | Status |
+| ID | Decision | Reason and boundary | Status |
 |---|---|---|---|
-| D1 | The root application is a Go modular monolith. | One process and one composition root keep lifecycle and debugging transparent. Do not split into services before measured isolation or scale requirements. | Current |
-| D2 | cmd/sitecreator is the only composition root. | It explicitly assembles EasyAdmin and SiteCreator modules. No implicit package registration or second startup path. | Current |
-| D3 | EasyAdmin is a Git submodule at lib/easyadmin, pinned to b78ce3788de195d3c013018ab7ee496049ba867c. | Reuse the actual public facade and module contract; keep EasyAdmin's own release and history independent. Nested submodules are initialized recursively. | Current |
-| D4 | Go owns the statically compiled control plane. | Application lifecycle, API, tasks, agent orchestration, data access, audit, security, and release control remain in Go. | Current |
-| D5 | CMS and website presentation use HTML/CSS/native JavaScript ES modules with runtime-loaded templates. | Source files are directly executable/editable; no npm, Node, TypeScript transpilation, or bundler is required. Go html/template provides safe server rendering where SEO requires it. | Current |
-| D6 | The editor and public site share one page/section renderer. | Preview fidelity must not depend on a separate renderer or a build-only frontend representation. | Current |
-| D7 | SiteCreator capabilities are exposed through versioned Agent tool contracts. | Agents may only use declared capabilities; authorization, idempotency, task state, and audit are enforced centrally. | Current |
-| D8 | Agent identity, session state, context, events, and decisions are platform-owned durable data. | A provider session identifier is not a durable source of truth and must not prevent executor replacement. | Current |
-| D9 | Initial deployment is single-instance with EasyAdmin's SQLite baseline. | It matches the current verified admin baseline and minimizes setup cost. PostgreSQL support requires a complete integration and concurrency test matrix before being declared production-ready. | Current |
-| D10 | Project workspaces, templates, CMS data, and release artifacts have separate authorities. | Git owns source and schemas; CMS storage owns content state; task/audit storage owns execution history; object storage owns binary evidence and immutable artifacts. | Current |
-| D11 | Publishing and other high-risk operations have explicit human authorization. | Autonomous implementation must not imply authority to change domains, disclose credentials, or publish externally. | Current |\n| D12 | Reusable services under lib are nested Go subprojects. | Each reusable service owns its module boundary and contract; the root module pins it through a local replace and verifies it as part of the parent repository workflow. This keeps cross-project code reusable while allowing coordinated co-development. | Current |
-
-## Considered but not selected
-
-### Frontend language and build system
-
-- Native JavaScript ES modules: selected because browsers execute them directly and EasyAdmin already follows a zero-build ESM approach.
-- PHP as a separate server runtime: not selected for the initial architecture because it introduces a second server lifecycle and duplicates the rendering/application boundary without being necessary to meet the no-build requirement.
-- Vue/React with npm and a bundler: not selected because a compile/bundle toolchain would become a required part of editing and delivery.
-
-### Process topology
-
-A microservice topology is deferred. The current system is a modular monolith; process isolation may later be applied specifically to untrusted browser automation or builds, where a security boundary is valuable. It is not a reason to split ordinary domain modules into network services.
+| D1 | SiteCreator is a general Agent-driven Digital Experience Engineering Platform. | Experience kinds include websites, catalogs, portals, knowledge, workflow, data, embedded and API experiences. Website generation is one solution profile. | Current |
+| D2 | The platform core is domain-neutral; industry/business behavior lives in solution packs. | Avoid a closed corporate-site CMS and avoid a universal meta-model for all domain logic. | Current |
+| D3 | The root application is a Go modular monolith with one composition root. | One process keeps lifecycle, failures, testing and debugging transparent until a measured isolation/scale need appears. | Current |
+| D4 | cmd/sitecreator is the only composition root. | All modules, adapters, providers, executors, services and stores are assembled explicitly here. | Current |
+| D5 | EasyAdmin is a Git submodule at lib/easyadmin pinned to b78ce3788de195d3c013018ab7ee496049ba867c. | Reuse public facade and module contracts; initialize nested easyconf/easydb/easyserver submodules recursively. | Current |
+| D6 | Reusable services under lib are nested Go modules. | Each service owns a public contract and can be reused independently; the root module pins and tests local subprojects together. | Current |
+| D7 | Go owns the static control plane; browser presentation uses native HTML/CSS/ESM and runtime Go templates. | CMS and visual edits take effect without npm, Node, bundling, transpilation, binary rebuild, or normal process restart. | Current |
+| D8 | Editor preview and production share one versioned renderer. | Avoid divergent render implementations and preview/publish inconsistency. | Current |
+| D9 | Agent tools, HTTP APIs, MCP, and event integrations call the same application services. | Prevent a weaker Agent-only path from bypassing business validation and policy. | Current |
+| D10 | Agent identity, context, task state, events, decisions and audit are platform-owned durable data. | Provider sessions are replaceable execution details, not the project source of truth. | Current |
+| D11 | Experience kinds and channels are separate concepts. | A product catalog may serve web and API; a portal may serve web and mobile. Avoid kind/channel coupling. | Current |
+| D12 | CMS is structured content infrastructure, not the owner of every business transaction. | Commerce orders, payments, customer cases, inventory, and other domains remain separate bounded contexts or connected systems. | Current |
+| D13 | Initial persistence follows the verified EasyAdmin SQLite baseline; PostgreSQL is a production target after verification. | No untested multi-instance or database guarantees. | Current |
+| D14 | Public claims and source data retain provenance, scope, units, review state, and approval. | An Agent must not silently turn inferred/unconfirmed content into published truth. | Current |
+| D15 | High-risk actions require explicit policy and human authorization. | Autonomous task continuation does not imply authority to publish, change domains, disclose credentials, or destroy data. | Current |

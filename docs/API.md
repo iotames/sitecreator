@@ -1,42 +1,60 @@
 # API Contract
 
-SiteCreator extends the EasyAdmin same-origin API. The platform's response envelope, request ID, authentication, CSRF, permission, and error semantics remain authoritative. The API prefix is /api/; do not add /v1 or /v2 path prefixes.
+The SiteCreator API is the machine-facing boundary shared by human UI, Agent tools, MCP adapters, automation, and external clients. A second API implementation for Agents is prohibited.
 
-## 1. Implemented in P0
+## 1. Base rules
+
+- Use EasyAdmin's same-origin /api/ routing, authentication, CSRF, request ID, permission, and response semantics.
+- OpenAPI 3.2.1 is the source-controlled HTTP description. JSON Schema 2020-12 is used for nested contracts and validation.
+- API evolution is additive by default. Breaking changes require an explicit contract migration and deprecation period.
+- Every read/write is project/organization/environment scoped. UI visibility is not authorization.
+- Long-running work returns a durable task reference; it does not hold an HTTP request open for minutes.
+- Use stable resource keys in public contracts. Do not expose internal DB IDs as authorization tokens.
+
+## 2. Implemented P0 endpoints
 
 | Method | Path | Purpose | State |
 |---|---|---|---|
-| GET | /api/sitecreator/factory/status | Factory module readiness and registered tool count | Implemented |
-| GET | /api/sitecreator/agent/tools | Stable, sorted snapshot of registered Agent tool specs | Implemented; registry is initially empty |
+| GET | /api/sitecreator/factory/status | Platform module readiness and catalog count | Implemented |
+| GET | /api/sitecreator/agent/tools | Sorted registered Agent tool definitions | Implemented; registry starts empty |
+| GET | /api/sitecreator/experience/kinds | Technology-neutral experience-kind catalog | Implemented |
 
-These endpoints are exposed by the factory module and registered through EasyAdmin's Module Registrar. The tool catalog endpoint is not an execution endpoint.
-
-## 2. Response conventions
-
-Follow EasyAdmin's formal response envelope:
-
-- Success: ok=true, data, meta.
-- Error: ok=false, error, meta.
-- Request ID is returned only at meta.request_id.
-- The same API service is consumed by the browser UI and Agent/MCP adapters. Do not create a special agent-only business implementation.
-
-Use stable error codes. Authentication and authorization failures are not returned as successful data. Request handlers validate transport shape; application services validate business state and invariants.
+These are read-only foundation endpoints, not proof that the corresponding runtime, tools, or experience types are fully implemented.
 
 ## 3. Planned API groups
 
-The following route groups are design targets and are not implemented by P0:
-
-| Group | Representative path | Scope |
+| Domain | Representative group | Scope |
 |---|---|---|
-| Projects | /api/sitecreator/projects | Project lifecycle and workspace metadata |
-| References | /api/sitecreator/projects/{id}/references | Authorized reference registration |
-| Scans | /api/sitecreator/scans | Scan task creation and status |
-| Analysis | /api/sitecreator/projects/{id}/analysis | Structured analysis and evidence |
-| Blueprints | /api/sitecreator/projects/{id}/blueprints | Versioned blueprint proposal and approval |
-| CMS | /api/sitecreator/sites/{id}/pages and /content | Structured pages, content, navigation, media |
-| Templates | /api/sitecreator/templates | Template registry and compatibility |
-| Preview | /api/sitecreator/sites/{id}/preview | Editor preview and runtime refresh |
-| Builds | /api/sitecreator/sites/{id}/builds | Build and QA task lifecycle |
-| Releases | /api/sitecreator/sites/{id}/releases | Candidate, approval, deploy, rollback |
+| Project | /api/sitecreator/projects | Organizations/workspaces/projects, state, workspaces |
+| Sources | /api/sitecreator/projects/{project}/sources | Reference URLs, repositories, documents, API descriptions, uploaded source |
+| Discovery | /api/sitecreator/projects/{project}/inspections | Scan tasks, snapshots, graph, findings, evidence |
+| Blueprint | /api/sitecreator/experiences/{experience}/blueprints | Candidate/version/diff/review/approval |
+| Packs | /api/sitecreator/packs | Pack discovery, compatibility, project binding, migrations |
+| Content | /api/sitecreator/experiences/{experience}/content | Content types, entries, revisions, taxonomy, localization |
+| Assets | /api/sitecreator/projects/{project}/assets | Upload, metadata, renditions, rights, provenance |
+| Runtime | /api/sitecreator/experiences/{experience}/preview | Preview sessions, route/component validation, render diagnostics |
+| Integration | /api/sitecreator/projects/{project}/connections | Connectors, mapping, test, sync, webhooks |
+| Quality | /api/sitecreator/experiences/{experience}/quality | Test profiles, execution, reports, evidence |
+| Delivery | /api/sitecreator/experiences/{experience}/releases | Build, candidate, approval, deploy, rollback |
+| Agent | /api/sitecreator/agent/* | Profiles, sessions, tasks, events, handoff, policy outcomes |
 
-Routes are illustrative contract grouping. Exact request/response schemas are frozen when each implementing phase is designed. Path examples do not authorize arbitrary resource IDs; each request must enforce project/site ownership and permission checks.
+Exact route/request/response schemas are frozen with their implementing phase. The table is capability grouping, not an assertion that all routes exist.
+
+## 4. Response and error rules
+
+Follow EasyAdmin's formal response envelope:
+- success: ok=true, data, meta;
+- error: ok=false, error, meta;
+- request ID is exposed through meta.request_id.
+
+Use stable error codes for invalid schema, missing resource, conflict, version mismatch, permission denied, policy denied, approval required, idempotency conflict, unsupported contract, and external dependency failure.
+
+Do not return secrets, unrestricted filesystem paths, provider credentials, or unredacted sensitive task output in API responses.
+
+## 5. Tool/API convergence
+
+Human handlers, Agent tools, MCP tools, and event handlers call the same application service. They differ only in transport/identity context. Permission evaluation, validation, domain state transitions, idempotency, task lifecycle, and audit are enforced below the transport layer.
+
+## 6. Events and webhooks
+
+External event delivery uses versioned, CloudEvents-compatible envelopes where appropriate. Webhook delivery is durable, retried, signed, idempotent, and observable. The internal event log remains the authoritative history.

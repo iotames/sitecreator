@@ -1,36 +1,41 @@
 # Plan Governance
 
-This directory is the durable source of truth for multi-step SiteCreator work. A new agent must read the current plan files and verify the repository state; chat history is not an implementation state store.
+This directory is the durable source of truth for multi-step SiteCreator work. A new Agent must inspect the repository, current branch, code, tests and plan files; chat history is not an implementation state store.
 
-## 1. Document pair
+## Governing documents
 
-Each substantial phase has exactly one pair:
+- SITECREATOR_DESIGN_PLAN.md: platform-level product and architecture authority.
+- SITECREATOR_IMPL_PLAN.md: overall phase sequence and implementation red lines.
+- TODO.md: current phase and Jianye pilot status, updated only from verified evidence.
+- Pn_*_DESIGN_PLAN.md: one design authority per phase.
+- Pn_*_IMPL_PLAN.md: implementation slices governed by that phase's design.
+- STEPn_*.md: independently verifiable work under docs/plan/<PHASE>/.
 
-- PHASE_DESIGN_PLAN.md: purpose, current-state evidence, decisions, design contracts, data model, and acceptance criteria.
-- PHASE_IMPL_PLAN.md: scope, dependency order, implementation slices, impacted paths, verification commands, risks, and rollback.
+The design plan defines purpose, boundaries, data/contracts, current decisions and acceptance. The implementation plan defines scope, ordering, risks and verification. Each STEP defines exact work surface, actions, commands and completion criteria.
 
-The design plan is authoritative. The implementation plan translates it into execution order and must not expand the design scope.
+## Phase index
 
-For a phase with multiple independently verifiable slices, create STEPn_*.md files in a matching docs/plan/<phase>/ directory. Each STEP states its goal, exact change surface, verification command, completion criteria, and implementation notes. Do not create empty step files for hypothetical work.
+| Phase | Design | Implementation |
+|---|---|---|
+| P1 Agent runtime | P1_AGENT_RUNTIME_DESIGN_PLAN.md | P1_AGENT_RUNTIME_IMPL_PLAN.md |
+| P2 Discovery and evidence | P2_DISCOVERY_DESIGN_PLAN.md | P2_DISCOVERY_IMPL_PLAN.md |
+| P3 Blueprint and design system | P3_BLUEPRINT_DESIGN_PLAN.md | P3_BLUEPRINT_IMPL_PLAN.md |
+| P4 Content, assets and workflow | P4_CONTENT_DESIGN_PLAN.md | P4_CONTENT_IMPL_PLAN.md |
+| P5 Dynamic runtime and authoring | P5_RUNTIME_DESIGN_PLAN.md | P5_RUNTIME_IMPL_PLAN.md |
+| P6 Quality, release and operations | P6_QUALITY_RELEASE_DESIGN_PLAN.md | P6_QUALITY_RELEASE_IMPL_PLAN.md |
+| P7 Solution packs and generalization | P7_SOLUTION_PACKS_DESIGN_PLAN.md | P7_SOLUTION_PACKS_IMPL_PLAN.md |
 
-## 2. Lifecycle
+## Lifecycle and execution rules
 
-1. Inspect the repository and relevant dependency source before designing.
-2. Write the design plan with alternatives and explicit decisions.
-3. Complete a quality pass across engineering practice, user experience, complexity, and architectural consistency.
-4. Obtain explicit design approval for future major changes.
-5. Obtain an explicit implementation instruction before starting work.
-6. Execute in dependency order, updating the relevant step and verification evidence.
-7. Report actual verification and known limitations; do not convert an unrun command into a passing check.
+1. Inspect repository and dependency source before designing.
+2. Write/review design with evidence, alternatives, decisions, data model and acceptance.
+3. Complete a quality pass across engineering practice, usability, complexity and architectural consistency.
+4. Obtain design approval for a new major scope and explicit implementation authorization before starting that planned phase.
+5. Execute STEP files in dependency order; update TODO.md after verified state changes.
+6. A checkbox is not proof of a passing command. Do not mark a step implemented unless the specified verification actually ran and passed.
+7. Keep source evidence, inference, verified facts, human decisions and approvals distinct.
+8. Use EasyAdmin's durable task facility for long-running work; do not create a parallel scheduler.
+9. Do not create empty speculative modules or expose unrestricted shell/DB/filesystem tools.
+10. Never force-push or rewrite shared history. Use focused branches and pull requests.
 
-The initial P0 foundation in this repository was created under the user's explicit instruction to design, implement, and push the initial architecture. This does not automatically authorize future architectural expansions.
-
-## 3. Execution rules
-
-- One composition root and one current phase plan.
-- A step is complete only after its verification command has actually passed.
-- Long-running work uses the persisted task facility; no unowned goroutines.
-- If a design assumption is contradicted by source or tests, stop expanding that path, record the evidence, and update the design before continuing.
-- Keep changes small enough to verify. No speculative abstractions or empty packages.
-- Never force-push or rewrite shared history. Use a focused branch and PR.
-- Merge and feature-branch deletion are separate lifecycle actions; do not delete an unmerged branch.
+The initial P0 repository foundation was created under the user's explicit instruction to design, implement and push the base platform. Subsequent phases are now planned here and require implementation in dependency order. Production publish, domain/DNS changes, credential reveal and destructive operations require separate explicit authorization.

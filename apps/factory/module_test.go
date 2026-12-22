@@ -22,28 +22,32 @@ func (r *testRegistrar) Handle(pattern string, handler http.Handler) error {
 	r.routes[pattern] = handler
 	return nil
 }
+
 func (r *testRegistrar) RegisterPage(module.PageMeta) error { return nil }
+
 func (r *testRegistrar) RegisterPermission(module.PermissionMeta) error { return nil }
 
-func TestFactoryModuleRegistersRoutesAndPermissionManifest(t *testing.T) {
+func TestFactoryModuleRegistersPlatformRoutes(t *testing.T) {
 	m := New(agent.NewRegistry())
 	registrar := newTestRegistrar()
 	if err := m.Register(registrar); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := registrar.routes["GET /api/sitecreator/factory/status"]; !ok {
-		t.Fatal("factory status route was not registered")
+	for _, path := range []string{
+		"GET /api/sitecreator/factory/status",
+		"GET /api/sitecreator/agent/tools",
+		"GET /api/sitecreator/experience/kinds",
+	} {
+		if _, ok := registrar.routes[path]; !ok {
+			t.Errorf("route %q was not registered", path)
+		}
 	}
-	if _, ok := registrar.routes["GET /api/sitecreator/agent/tools"]; !ok {
-		t.Fatal("agent tools route was not registered")
-	}
-	manifest := m.Manifest()
-	if len(manifest.Permissions) != 1 || manifest.Permissions[0].Code != "sitecreator.factory.read" {
-		t.Fatalf("unexpected permission manifest: %#v", manifest.Permissions)
+	if m.Manifest().ID != "sitecreator.factory" {
+		t.Fatalf("unexpected module manifest: %#v", m.Manifest())
 	}
 }
 
-func TestFactoryStatusHandler(t *testing.T) {
+func TestFactoryStatusHandlerIdentifiesGeneralPlatform(t *testing.T) {
 	m := New(agent.NewRegistry())
 	req := httptest.NewRequest(http.MethodGet, "/api/sitecreator/factory/status", nil)
 	response := httptest.NewRecorder()
@@ -51,7 +55,26 @@ func TestFactoryStatusHandler(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 	}
-	if !strings.Contains(response.Body.String(), `"service":"sitecreator"`) {
-		t.Fatalf("unexpected response body: %s", response.Body.String())
+	if !strings.Contains(response.Body.String(), `"digital-experience-engineering-platform"`) {
+		t.Fatalf("response does not identify the general platform: %s", response.Body.String())
+	}
+}
+
+func TestExperienceKindCatalogIncludesNonWebsiteExperiences(t *testing.T) {
+	m := New(agent.NewRegistry())
+	req := httptest.NewRequest(http.MethodGet, "/api/sitecreator/experience/kinds", nil)
+	response := httptest.NewRecorder()
+	m.listExperienceKinds(response, req)
+	body := response.Body.String()
+	for _, kind := range []string{
+		"product_catalog",
+		"customer_portal",
+		"knowledge_base",
+		"workflow_experience",
+		"commerce_storefront",
+	} {
+		if !strings.Contains(body, kind) {
+			t.Errorf("experience kind %q missing from response: %s", kind, body)
+		}
 	}
 }

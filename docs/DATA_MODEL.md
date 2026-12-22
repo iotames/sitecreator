@@ -1,102 +1,186 @@
 # SiteCreator Data Model
 
-Status: logical model for phase planning. Tables are introduced with their implementing phase; this document does not claim the database schema is already installed.
+Status: platform-wide logical model. Exact SQL schemas are introduced with their implementing phase and must be reflected in the data dictionary and tests.
 
-## 1. Storage rules
+## 1. Storage and modeling rules
 
-- EasyAdmin owns platform tables for users, roles, permissions, sessions, audit, and durable generic tasks.
-- SiteCreator owns website-factory business data and business invariants.
-- Use SQL-first repositories and explicit SQL scripts. Do not introduce an ORM or allow business packages to open their own database connections.
-- The initial database is the EasyAdmin SQLite baseline. PostgreSQL becomes a supported production target only after migrations, transactions, task concurrency, query behavior, and integration tests pass.
-- Numeric database identifiers use signed 64-bit integers. Public identifiers and external correlation identifiers are separate strings; do not expose sequential internal IDs as authorization tokens.
-- Mutable business rows use created_at, created_by, updated_at, updated_by, and nullable deleted_at where soft deletion is meaningful. Append-only events and audit records use created_at and actor attribution, but are not soft-deleted.
-- Persist timestamps in UTC. API timestamps use RFC3339. JSON columns are reserved for variable schema/configuration payloads, not as a substitute for normal relational entities.
-- Foreign keys are explicit. Hard cascading deletion is not the default for projects, sites, content, agent sessions, or releases.
+- EasyAdmin owns generic identity, permissions, audit, configuration, task, SQL access, log, and file-storage foundations under its public contract.
+- SiteCreator owns business entities for experience engineering and delivery.
+- Use SQL-first repositories and explicit DDL. Business/domain libraries do not open database connections or import DB drivers.
+- Initial local development uses SQLite because it is the verified EasyAdmin baseline. PostgreSQL is the production direction after a complete integration and concurrency test matrix.
+- Internal numeric IDs may be used for joins. Public resource keys are stable and non-sequential; a public key is not an authorization secret.
+- Mutable entities use a consistent created_at/created_by/updated_at/updated_by set; soft deletion only where it is meaningful. Append-only events, audit, approvals, and release history are not soft-deleted.
+- Persist timestamps in UTC and transmit RFC3339.
+- Use relational columns for stable searchable identities and relationships. JSON is used for versioned schemas, flexible payloads, blueprint documents, and snapshots; it must not conceal stable relational data.
+- Every project-owned query validates project/experience scope. Tenant/workspace isolation is tested at repository and service boundaries.
 
-## 2. Main entities and relationships
+## 2. Aggregate boundaries
 
-| Entity | Key fields | Relationships / purpose |
+### Platform and project
+
+| Entity | Main fields | Relationships |
 |---|---|---|
-| Project | id, project_key, name, status, workspace_key | The durable work unit. A project has many references, scans, analyses, blueprints, agent tasks, and site instances. |
-| ReferenceSite | id, project_id, original_url, normalized_url, authorization_state | A project may register multiple authorized references. The original URL is retained for provenance; normalized URL is used for deduplication and policy checks. |
-| Scan | id, project_id, reference_site_id, status, started_at, finished_at | One scan run. A reference may be scanned repeatedly; scan history is append-oriented. |
-| PageSnapshot | id, scan_id, url, captured_at, html_object_key, screenshot_object_key, content_hash | Evidence captured from a page. Large binary content lives in file/object storage, not in DB blobs. |
-| Analysis | id, project_id, scan_id, version, result_json, confidence | Structured extraction of sitemap, page kinds, sections, design tokens, assets, interactions, and SEO observations. |
-| Blueprint | id, project_id, version, status, sitemap_json, tokens_json, component_map_json, content_model_json | The reviewable design/data plan. Approval identity and time are recorded. |
-| Site | id, project_id, site_key, name, status, template_version_id, runtime_version, config_json | A deployable website instance. A project may own one or more sites. |
-| Template | id, template_key, name, status | A named template family. |
-| TemplateVersion | id, template_id, version, manifest_json, source_commit, runtime_compatibility | Immutable release of template source, section registry, theme tokens, schemas, and fixtures. |
-| Page | id, site_id, page_key, path, title, status, seo_title, seo_description | A site has many pages. Page paths are unique within a site. |
-| Section | id, page_id, position, section_key, type, variant, schema_version, props_json, content_ref | Ordered page composition. Content references point to reusable content entries where appropriate. |
-| ContentType | id, site_id, type_key, schema_json, version | Defines validated fields for a kind of reusable content, e.g. product, article, team member, case study. |
-| ContentEntry | id, site_id, content_type_id, slug, status, data_json, published_version | A content type has many entries; entries can be referenced by multiple pages/sections. |
-| Navigation | id, site_id, menu_key, items_json, version | Site-scoped navigation structure. |
-| MediaAsset | id, site_id, object_key, mime_type, size_bytes, checksum, metadata_json | Relational metadata points to binary content in the storage facility. |
-| AgentProfile | id, agent_key, role, executor_key, policy_json, status | A role/profile defines responsibilities and boundaries, not a hard-coded process. |
-| AgentSession | id, project_id, agent_profile_id, executor_key, status, context_version, summary | A durable session owned by SiteCreator. Provider session IDs are optional metadata. |
-| AgentEvent | id, session_id, sequence_no, event_type, payload_json, created_at | Ordered append-only event history for messages, tool calls, progress, waits, and completion. |
-| AgentTaskLink | id, project_id, session_id, easyadmin_task_id, task_kind, status | Connects a SiteCreator domain operation to EasyAdmin's persisted task facility; it does not replace the generic task center. |
-| ToolExecution | id, project_id, session_id, task_link_id, tool_name, tool_version, input_hash, idempotency_key, status | Durable audit and idempotency record for each capability invocation. |
-| Release | id, site_id, release_no, template_version_id, content_snapshot, source_commit, artifact_key, status | Immutable release candidate and production release record. |
- 
-## 3. Relationship outline
+| Organization | id, org_key, name, status | Owns workspaces, users/memberships, policy |
+| Workspace | id, org_id, workspace_key, name, status | Contains projects, repositories, environment policies |
+| Project | id, workspace_id, project_key, name, status, owner, workspace_root | Owns references, scans, blueprints, Agents, experiences, tasks |
+| Environment | id, project_id, env_key, kind, config_ref, policy_ref | Dev/preview/staging/prod settings for project experiences |
+| Experience | id, project_id, experience_key, name, primary_kind, status | Has channels, blueprint versions, instances, content and releases |
+| ExperienceChannel | id, experience_id, channel, locale_scope, route_domain | One experience can expose multiple channels |
+| ExperienceInstance | id, experience_id, environment_id, pack_set_digest, runtime_version, state | Immutable config/content/runtime binding for one environment |
+
+### Discovery and evidence
+
+| Entity | Main fields | Relationships |
+|---|---|---|
+| ReferenceSource | id, project_id, source_key, source_type, uri, authorization_state | Web URL, repository, document store, API schema, uploaded package, or manual source |
+| InspectionRun | id, project_id, source_id, status, started_at, completed_at, policy_version | Repeated inspections preserve history |
+| SourceCapture | id, run_id, locator, captured_at, content_type, object_key, checksum | Captured HTML, screenshot, PDF, API response, image, or text |
+| EvidenceFinding | id, run_id, finding_type, subject_key, evidence_refs, confidence, status | Observations, inferred structures, conflicts, gaps |
+| SourceAsset | id, source_id, asset_key, media_type, object_key, checksum, rights_status | Binary evidence and source media metadata |
+| CrawlEdge | id, run_id, from_locator, to_locator, relation_type, status | Navigation/link graph |
+
+Evidence artifacts are immutable once captured. Analysis findings may be revised but must retain their source evidence and analyst/model provenance.
+
+### Experience design
+
+| Entity | Main fields | Relationships |
+|---|---|---|
+| Blueprint | id, experience_id, version, schema_version, status, document_json | Candidate/approved versions |
+| Audience | id, blueprint_id, audience_key, name, needs_json | Blueprint audiences |
+| Journey | id, blueprint_id, journey_key, actor, trigger, outcome, steps_json | User/machine journeys |
+| InformationNode | id, blueprint_id, node_key, parent_id, node_type, route_pattern | Route/resource/navigation structure |
+| DesignSystemRef | id, blueprint_id, pack_key, version, token_digest | References a versioned design system |
+| IntegrationRequirement | id, blueprint_id, key, direction, contract_ref, trust_level | Source/target integration needs |
+| AcceptanceCase | id, blueprint_id, case_key, profile, steps_json, expected_json | Executable or human-reviewed acceptance |
+| BlueprintApproval | id, blueprint_id, version, actor_id, decision, comment, created_at | Append-only design approval |
+
+The Blueprint document is versioned and diffable; normalized relational tables are used for major searchable/reusable entities. Do not write an opaque JSON document and claim it is a complete data model.
+
+### Capability and solution packs
+
+| Entity | Main fields | Relationships |
+|---|---|---|
+| Pack | id, pack_key, pack_kind, owner, license, status | Capability or solution pack |
+| PackVersion | id, pack_id, version, manifest_json, source_commit, compatibility | Immutable version |
+| PackDependency | id, pack_version_id, dependency_key, version_range, dependency_kind | Required/optional/conflicting pack refs |
+| ProjectPackBinding | id, project_id, pack_version_id, config_json, status | Selected project pack set |
+| PackMigration | id, pack_version_id, from_version, to_version, migration_ref | Upgrade compatibility |
+
+Pack activation is explicit. A project release records an immutable pack-set digest.
+
+### Content and assets
+
+| Entity | Main fields | Relationships |
+|---|---|---|
+| ContentType | id, project_id, pack_version_id, type_key, schema_version, schema_json | Defines a structured content kind |
+| ContentEntry | id, project_id, content_type_id, entry_key, slug, status, current_revision | Reusable content entity |
+| ContentRevision | id, entry_id, revision_no, data_json, provenance_json, author, created_at | Immutable entry history |
+| ContentRelation | id, from_entry_id, relation_type, to_entry_id | Typed content relations |
+| Taxonomy | id, project_id, taxonomy_key, name | Project taxonomy |
+| TaxonomyTerm | id, taxonomy_id, term_key, parent_id, name | Hierarchical terms |
+| Asset | id, project_id, object_key, media_type, checksum, rights_status, provenance_json | Asset metadata for stored binaries |
+| AssetRendition | id, asset_id, rendition_key, object_key, width, height, format | Derived renditions |
+| LocaleVariant | id, owner_type, owner_id, locale, revision_id, translation_state | Localized content/experience binding |
+| EditorialTransition | id, subject_type, subject_id, from_state, to_state, actor, reason, created_at | Review/publish transitions |
+
+Page composition and reusable content are separate. A Page references ordered Sections; Sections reference component manifests and optionally ContentEntry records. Do not copy a product's full detail into every page that mentions it.
+
+### Agent and execution
+
+| Entity | Main fields | Relationships |
+|---|---|---|
+| AgentProfile | id, agent_key, role, executor_key, policy_ref, status | Reusable role/executor configuration |
+| AgentSession | id, project_id, profile_id, executor_key, status, context_version, summary | Platform-owned conversation/execution session |
+| AgentEvent | id, session_id, sequence_no, event_type, schema_version, payload_json, created_at | Append-only normalized events |
+| AgentHandoff | id, session_id, from_executor, to_executor, context_ref, reason, status | Explicit executor transition |
+| ToolExecution | id, project_id, session_id, task_id, tool_key, version, input_hash, idempotency_key, status | Durable tool invocation audit |
+| PolicyDecision | id, actor, project_id, resource, action, decision, policy_version, reason | Authorization decision log |
+| TaskLink | id, project_id, aggregate_type, aggregate_id, easyadmin_task_id, task_kind, state | Connects business operation to EasyAdmin task lifecycle |
+
+EasyAdmin remains the generic task engine. SiteCreator adds business task identity and links; it must not fork a second generic task scheduler.
+
+### Runtime, quality, and release
+
+| Entity | Main fields | Relationships |
+|---|---|---|
+| RuntimeManifest | id, runtime_version, compatibility, manifest_json | Runtime capabilities |
+| ComponentManifest | id, pack_version_id, component_key, version, schema_json, template_ref | Component contract |
+| RouteDefinition | id, experience_id, route_key, pattern, content_ref, access_policy | Runtime route |
+| PageComposition | id, page_id, revision, sections_json, version | Page structure |
+| PreviewSession | id, instance_id, workspace_revision, expires_at, status | Controlled mutable preview |
+| Build | id, instance_id, source_commit, content_snapshot, pack_digest, status, artifact_key | Reproducible build |
+| QualityRun | id, build_id, profile, status, report_key, summary_json | QA evidence |
+| Release | id, experience_id, release_no, build_id, status, approved_by, approved_at | Immutable release |
+| Deployment | id, release_id, environment_id, status, target_ref, result_json | Environment switch |
+| RollbackEvent | id, deployment_id, target_release_id, actor, reason, created_at | Auditable rollback |
+
+### Integration
+
+| Entity | Main fields | Relationships |
+|---|---|---|
+| ConnectorDefinition | id, connector_key, version, capabilities_json, auth_schema | Versioned connector type |
+| Connection | id, project_id, connector_key, credential_ref, config_json, status | Secret-free configuration plus credential reference |
+| ExternalMapping | id, connection_id, local_type, external_type, mapping_json | Field/key mapping |
+| SyncRun | id, connection_id, direction, status, cursor, report_ref | Import/export/sync history |
+| WebhookEndpoint | id, project_id, event_filter, secret_ref, status | Outbound event delivery |
+| WebhookDelivery | id, endpoint_id, event_id, status, attempts, next_retry_at | Durable delivery state |
+
+## 3. Relationship overview
 
 ~~~text
-Project 1---N ReferenceSite 1---N Scan 1---N PageSnapshot
-   |
-   +---N Analysis
-   |
-   +---N Blueprint
-   |
-   +---N Site 1---N Page 1---N Section
-   |          |                 |
-   |          |                 +--- references ContentEntry
-   |          +---N Navigation
-   |          +---N ContentType 1---N ContentEntry
-   |          +---N MediaAsset
-   |          +---N Release
-   |
-   +---N AgentSession 1---N AgentEvent
-   |          |
-   |          +---N ToolExecution
-   |
-   +---N AgentTaskLink ---> EasyAdmin Task Center
+Organization
+  +-- Workspace
+        +-- Project
+              +-- ReferenceSource -> InspectionRun -> SourceCapture / EvidenceFinding
+              +-- Experience -> Blueprint(version) -> Audience / Journey / IA / Acceptance
+              |     +-- ProjectPackBinding -> PackVersion -> Components / Schemas / Tools
+              |     +-- ContentType -> ContentEntry -> ContentRevision / Relations
+              |     +-- RouteDefinition -> PageComposition -> Sections -> ComponentManifest
+              |     +-- ExperienceInstance -> Build -> QualityRun -> Release -> Deployment
+              +-- AgentProfile -> AgentSession -> AgentEvent / ToolExecution / Handoff
+              +-- Connection -> ExternalMapping / SyncRun / WebhookDelivery
+              +-- TaskLink -> EasyAdmin Task Center
 ~~~
 
-## 4. Key constraints
+## 4. Key invariants
 
-- project_key, site_key, template_key, page_key, content type key, and content slug are unique in their declared scope.
-- A Page path is unique per Site. A published path cannot be changed without a content/release audit event.
-- A Section type and schema_version must exist in the pinned TemplateVersion's section registry. Unknown section types fail validation; they do not silently render arbitrary markup.
-- Section props_json validates against the schema declared for its section version.
-- ContentEntry.data_json validates against its ContentType schema version. Content type changes require explicit migration/compatibility rules.
-- TemplateVersion is immutable after publication. A changed template creates a new version.
-- A Release references immutable template, source, content, and artifact snapshots. The release record must not point to a moving "latest" reference.
-- ToolExecution records the normalized input hash and idempotency key. Reusing a key with a different input is a conflict, not a second execution.
-- AgentEvent sequence_no is unique within a session. Events are append-only.
-- Project and Site identifiers are checked on every cross-entity operation to prevent cross-project access.
+- project_key, experience_key, pack_key, content type keys, entry keys, and route keys are unique in their declared scope.
+- A route is unique within an experience/channel/locale scope.
+- Every content revision identifies its schema version and provenance.
+- A component reference must resolve to a component manifest compatible with the selected pack/runtime versions.
+- PackVersion and RuntimeManifest are immutable after release.
+- An approved Blueprint version is immutable; changes create a new candidate.
+- ToolExecution idempotency key is scoped to project/tool. Reusing a key with a different input hash is a conflict.
+- AgentEvent sequence is monotonic and unique within a session.
+- External calls never execute inside a long database transaction.
+- Release binds source commit, pack-set digest, runtime version, content snapshot, configuration digest, quality evidence, and approval.
+- Cross-project and cross-organization access is checked in services and repositories, not inferred from UI visibility.
+- Unknown units, uncertain source values, and unverified claims remain explicitly unresolved; normalization cannot invent certainty.
 
-## 5. Data flow and ownership
+## 5. Data flow and source of truth
 
-1. Project service creates Project and ReferenceSite records.
-2. Scanner task writes Scan and PageSnapshot metadata; page source, screenshots, and downloaded assets go to storage, with checksums and provenance in the database.
-3. Analysis service consumes snapshots and writes versioned Analysis; it does not mutate source evidence.
-4. Blueprint service creates a candidate Blueprint. Human review updates approval fields and the blueprint state.
-5. Factory service creates Site and pins a TemplateVersion. CMS services write Page, Section, ContentType, ContentEntry, Navigation, and MediaAsset records.
-6. Agent execution writes AgentSession, AgentEvent, AgentTaskLink, and ToolExecution records. Long-running work is tracked by EasyAdmin's durable task center; SiteCreator links the generic task to its business aggregate.
-7. Build/QA produces immutable reports and artifacts. Release records bind the resulting checksums, content snapshot, template version, and source commit.
-8. Deploy changes the active release pointer only after the required approval. Rollback selects a previously recorded immutable release.
+1. Project service creates project/workspace and registers sources.
+2. Discovery workers capture evidence to immutable object storage and write metadata/provenance.
+3. Analysis creates findings and confidence assessments from evidence; it never edits the source capture.
+4. Blueprint service creates a candidate and records review/approval separately.
+5. Pack composition resolves compatible versions and records the exact pack set.
+6. Content service creates schema-bound entries/revisions. Editors and Agents use the same validators.
+7. Runtime resolves a preview or immutable release snapshot and renders from versioned components.
+8. Quality workers create reproducible functional/visual/accessibility/data/security reports.
+9. Delivery service creates a release candidate, obtains approval, switches environment, and records result.
+10. Integration service records inbound/outbound sync and webhook delivery state independently.
 
-## 6. Transaction boundaries
+## 6. Transaction and consistency rules
 
-- Creating a project and its first reference is one transaction.
-- Recording scan metadata and the scan task transition is one transaction; binary storage writes are staged and then finalized with checksums.
-- Blueprint approval is an atomic state transition with actor and timestamp.
-- CMS draft updates use optimistic version checks to prevent lost updates.
-- Tool invocation reservation, idempotency decision, and durable task creation are committed before external execution begins.
-- Release approval and production pointer switch are separate auditable operations.
-- External network calls and model execution do not run inside a database transaction.
+- Project + initial workspace registration: one transaction plus idempotent filesystem initialization.
+- Blueprint approval: atomic state change with actor/time and immutable version.
+- Content draft update: optimistic version check; publication is a separate transition.
+- Tool reservation: commit idempotency record and task before starting external model/browser execution.
+- Source capture: staged object write, checksum verification, then metadata finalization.
+- Release: artifact creation and quality completion precede approval and environment switch.
+- Webhook delivery: persist pending delivery before network dispatch; retry using idempotency.
+- Do not hold DB transactions across model calls, browser sessions, HTTP requests, file uploads, or long-running builds.
 
 ## 7. Phase implementation constraints
 
-P0 defines the model. P1/P2 freeze exact table DDL for the corresponding aggregates and synchronize the SQL files, data dictionary, repositories, API contracts, and tests in the same change. Do not create all future tables upfront or seed empty abstractions for features that do not yet exist.
+The data model is intentionally broader than P0. Implement only the aggregates required by the current phase, with exact SQL DDL, indexes, constraints, migration/ensure behavior, repositories, API/tool schemas, and tests in the same slice. Do not create all future tables upfront.

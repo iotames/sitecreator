@@ -1,0 +1,71 @@
+{
+  "schema_version": "1",
+  "project_key": "jianye-textiles",
+  "experience_key": "b2b-fabric-discovery",
+  "name": "Jianye B2B Fabric Discovery and Inquiry",
+  "kind": "product_catalog",
+  "channels": ["web"],
+  "goals": [
+    {
+      "key": "qualified-inquiry",
+      "description": "Help apparel buyers identify suitable fabric references and submit a complete swatch or sourcing inquiry.",
+      "measure": "Qualified inquiry submissions; baseline and target to be agreed with the business owner."
+    },
+    {
+      "key": "specification-confidence",
+      "description": "Present product specifications with explicit units, measurement basis, provenance, and unresolved values.",
+      "measure": "Share of published product records with approved specification fields."
+    },
+    {
+      "key": "supplier-confidence",
+      "description": "Make company, supply-chain, sustainability, and contact information discoverable with supporting evidence.",
+      "measure": "Primary supplier-information journey completion; baseline and target to be agreed."
+    }
+  ],
+  "audiences": [
+    {
+      "key": "apparel-buyer",
+      "name": "Apparel sourcing buyer",
+      "needs": ["Find fabric by style or surface", "Compare specifications", "Request swatches", "Confirm availability and shipping"]
+    },
+    {
+      "key": "fashion-designer",
+      "name": "Fashion or product designer",
+      "needs": ["Find fabric directions by garment application", "Review texture and color references", "Understand what must be sampled or tested"]
+    }
+  ],
+  "journeys": [
+    {
+      "key": "discover-compare-request",
+      "name": "Discover a fabric, compare, and request a swatch",
+      "actor": "Apparel sourcing buyer",
+      "trigger": "A buyer has a garment or collection brief.",
+      "steps": ["Choose a collection or garment application", "Compare fabric records and SKUs", "Shortlist selected references", "Provide color, quantity, destination, and required date", "Submit inquiry for human confirmation"],
+      "success_outcome": "A sales-ready inquiry with unambiguous product references and sourcing requirements."
+    },
+    {
+      "key": "evaluate-supplier",
+      "name": "Evaluate supplier and contact the team",
+      "actor": "Apparel sourcing buyer",
+      "trigger": "A buyer needs evidence of supplier capability.",
+      "steps": ["Review company profile", "Review manufacturing and supply-chain information", "Inspect supported certifications and claims", "Contact the responsible sales person"],
+      "success_outcome": "The buyer can identify the right contact and the evidence or clarification required."
+    }
+  ],
+  "capabilities": [
+    {"key": "structured-content", "version": "target"},
+    {"key": "product-catalog", "version": "target"},
+    {"key": "taxonomy-and-search", "version": "target"},
+    {"key": "media-library", "version": "target"},
+    {"key": "lead-capture-and-inquiry", "version": "target"},
+    {"key": "localization-ready", "version": "target"},
+    {"key": "editorial-workflow", "version": "target"}
+  ],
+  "constraints": [
+    "This is a public-reference-derived candidate blueprint, not an approved client specification.",
+    "No cart, checkout, payment, order, inventory reservation, or ERP integration is in scope until separately confirmed.",
+    "Product claims and measurements retain source, unit status, measurement basis, scope, and approval status.",
+    "Original media, logo, article copy, and certificates require confirmed usage rights before reuse.",
+    "No real inquiry or contact submission is permitted during automated browser reconnaissance."
+  ]
+}

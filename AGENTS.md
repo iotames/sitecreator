@@ -1,74 +1,90 @@
 # SiteCreator Engineering Rules
 
-This file is the entry contract for every human developer and coding agent working in this repository.
+This document is the engineering entry contract for all human developers and coding agents. The repository is the source of truth; chat memory is not.
+
+## Product boundary
+
+SiteCreator is an Agent-driven Digital Experience Engineering Platform. Do not narrow its core model to websites, corporate sites, or a single CMS schema. At the same time, do not turn the core into a universal schema for every business domain. Keep domain-specific rules in explicit solution packs.
 
 ## Read before changing code
 
 1. README.md
 2. docs/ARCHITECTURE.md
-3. docs/DECISIONS.md
-4. The relevant contracts in docs/DATA_MODEL.md, docs/AGENT_ENGINEERING.md, and docs/API.md
-5. The current phase documents under docs/plan/
+3. docs/EXPERIENCE_CAPABILITY_MODEL.md
+4. docs/DECISIONS.md
+5. Relevant contracts in docs/DATA_MODEL.md, docs/AGENT_ENGINEERING.md, docs/API.md, and docs/STANDARDS.md
+6. The active phase plan and STEP documents under docs/plan/
 
-When a document conflicts with code, inspect the implementation and tests first, correct the inconsistency, and record the resulting decision. Do not infer repository state from a previous conversation.
+When documentation conflicts with code, inspect source and tests first, resolve the real state, and update the documents. Never infer the repository state from conversation history.
 
-## Non-negotiable architecture rules
+## Architecture red lines
 
-1. **Dependencies point downward only.** The composition root may know all modules. An application module may depend on reusable services and public platform contracts. A reusable service must not import an application module or the composition root.
-2. **One composition root.** cmd/sitecreator is the only place that assembles modules, providers, executors, stores, and lifecycle. Do not add secondary global registries or hidden package-level initialization.
-3. **Keep lib reusable.** Cross-project capabilities and reusable services belong under lib and its subdirectories. SiteCreator-specific HTTP/UI workflows belong under apps. Do not put business-specific rules in generic foundations.
-4. **Reuse before rebuilding.** EasyAdmin and its nested easy libraries already provide configuration, SQL access, HTTP lifecycle, authentication, audit, tasks, scheduling, and storage foundations. Do not create parallel infrastructure without a documented gap and a design decision.
-5. **Explicit registration.** No init() side effects, reflection-based directory scanning, implicit plugin discovery, or string-key service locator as the normal call path.
-6. **Agent-first contracts.** Agent capabilities must be discoverable from typed, versioned tool contracts. Read and write operations are distinguished; write/external tools declare permissions, idempotency semantics, and audit behavior.
-7. **Durable state.** Agent identity, task state, events, tool execution, decisions, and release history are stored by SiteCreator. A remote provider session identifier is never the only source of truth.
-8. **Long work is task work.** HTTP handlers do not start untracked goroutines. Website scans, generation, QA, and deployment run through the persisted task facility.
-9. **No build-based frontend.** HTML, CSS, and native JavaScript modules are served as source assets. Do not introduce npm, Node.js, Vite, Webpack, TypeScript compilation, or a required frontend build.
-10. **One rendering model.** Editor preview and public-site rendering use the same page/section renderer and the same template assets. A saved development edit must be visible without rebuilding or recompiling.
-11. **Explicit human gates.** Agents may analyze, propose, build, and test within their granted scope. Publish, domain changes, credential access, destructive operations, and other declared high-risk actions require the appropriate authorization.
-12. **Security is part of the contract.** Reference websites are untrusted input. Protect against SSRF, prompt injection, path traversal, unsafe HTML, credential leakage, and cross-project workspace access.
+1. **One-way dependencies.** Higher layers may depend on lower layers; lower layers must not import or call higher layers. Peer domain services communicate through explicit contracts, not hidden package coupling.
+2. **One composition root.** cmd/sitecreator is the only place that assembles modules, service implementations, providers, executors, adapters, stores, and lifecycles.
+3. **lib is the reusable service tree.** Reusable cross-project and platform services belong under lib and its descendants. SiteCreator-specific administration pages and HTTP workflow adapters belong under apps.
+4. **Relative layering.** Business and infrastructure are relative responsibility levels. A lower service can be infrastructure to an upper service. Do not classify by folder name alone.
+5. **Nested Go modules are first-class subprojects.** Each reusable service under lib owns its go.mod and public contract. The root module pins local paths and verifies all nested modules in CI.
+6. **Reuse before rebuilding.** EasyAdmin and its nested easy libraries already provide general administration and foundational facilities. Do not duplicate configuration, database, HTTP, authentication, audit, task, schedule, log, or file-storage infrastructure without a proven gap.
+7. **Explicit assembly.** No init() registration side effects, reflection-based discovery, implicit plugin loading, global singleton, or string-key service locator as the normal service path.
+8. **Agent-first but not Agent-only.** Every Agent-visible business action has a stable tool contract; ordinary human UI, APIs, events, and automation call the same application services.
+9. **Durable state.** Agent identity, session, context, events, task links, tool executions, policy decisions, and approvals are persisted by the platform. Provider session IDs are optional adapter metadata only.
+10. **No mandatory frontend build.** Do not introduce npm, Node.js, Vite, Webpack, Rollup, TypeScript transpilation, or a required generated frontend bundle.
+11. **One renderer.** Visual editor preview, staging preview, and production use the same versioned runtime and component contracts.
+12. **Explicit solution packs.** Domain-specific catalog, commerce, portal, membership, workflow, or industry rules must not leak into generic foundations.
+13. **Secure by default.** Reference content is untrusted. Enforce SSRF controls, workspace isolation, output escaping, permissions, credential boundaries, and immutable release provenance.
+14. **Human approval is a distinct authority.** Agent-generated text that says “approved” does not constitute a human approval event.
 
-## Layering model
+## Dependency topology
 
 ~~~text
-cmd/sitecreator                Composition root; the only place that wires the system
+cmd/sitecreator                         only composition root
   |
-  +--> apps/*                  SiteCreator application modules and HTTP/UI workflows
-  |      |
-  |      +--> lib/services/*   Reusable agent, factory, website, CMS-domain services
-  |      |
-  |      +--> EasyAdmin public module/platform contracts
+  +-- apps/*                             platform application modules / UI / HTTP adapters
+  |     |
+  |     +-- lib/<service>                reusable domain and application services
+  |     +-- EasyAdmin public contracts   managed platform capabilities
   |
-  +--> lib/easyadmin           Pinned EasyAdmin submodule
-           |
-           +--> lib/easyconf, lib/easydb, lib/easyserver
-                              Nested, more fundamental infrastructure libraries
+  +-- lib/<service>                      independent reusable Go subprojects
+  |
+  +-- lib/easyadmin                      pinned management platform submodule
+        |
+        +-- lib/easyconf                 configuration foundation
+        +-- lib/easydb                   SQL foundation
+        +-- lib/easyserver               HTTP/server foundation
 ~~~
 
-The relationship is conceptual as well as physical: a service may be infrastructure to a higher service and a business capability to a lower one. Judge a package by the responsibilities it serves, not by its name.
+The diagram describes dependency depth, not a mandatory import chain. A service may depend only on the narrow contracts it needs. A low-level service must never import apps or cmd.
 
-## Go package conventions
+## Dynamic authoring rules
 
-- Packages expose narrow constructors and interfaces; callers inject the dependencies they actually use.
-- Keep provider SDKs, browser automation libraries, database drivers, and external service clients behind adapters.
-- Do not expose a lower-level DB handle to domain packages. Application services define repositories or narrow persistence ports.
-- Keep SQL visible and parameterized. Avoid ORM magic and implicit schema mutation.
-- All I/O accepts context and has explicit timeout/cancellation semantics.
-- API, tool, event, and persisted-data changes must update their contracts, tests, and documentation together.
+- Use HTML, CSS, and native JavaScript ES modules as editable source assets.
+- Use JSDoc and runtime JSON Schema validation at data boundaries; TypeScript compilation is not part of the standard workflow.
+- Load Go templates from controlled runtime asset roots. Development mode supports cache invalidation/reload after save; production uses immutable release snapshots.
+- Visual authoring edits structured models and component properties. It does not execute untrusted source HTML/JS from a reference website.
+- Any future server-side script extension requires a separate sandbox, capability policy, resource limits, audit, and explicit enablement. It must not execute inside the main control-plane process by default.
 
-## Frontend conventions
+## Agent and tool rules
 
-- Use browser-native ES modules with explicit imports and exports.
-- Keep markup, styling, behavior, and content data separately editable.
-- Use JSDoc types and runtime schema validation at API/data boundaries; do not use TypeScript as a required compile step.
-- Avoid unsafe innerHTML. Prefer DOM APIs and explicit escaping.
-- The page editor manipulates structured page/section data; it does not execute arbitrary source code supplied by reference websites.
-- Keep one shared page renderer for editor preview and production delivery.
+- Tools are explicit, typed, versioned, project-scoped, and effect-classified.
+- Read, write, and external effects are distinct. Mutating/external tools declare permissions and idempotency behavior.
+- Long-running work is submitted to the durable task facility; HTTP handlers do not launch untracked goroutines.
+- Tool calls, arguments (with secrets redacted), results, errors, timings, and policy decisions are auditable.
+- Agent output is a proposal until a domain service commits it through a validated tool or human action.
+- No generic unrestricted shell, database, filesystem, or URL-fetch tool.
 
-## Change governance
+## Data and contract rules
 
-- Architecture, dependency-direction, data-model, public API, or tool-contract changes require paired DESIGN_PLAN and IMPL_PLAN documents in docs/plan/.
-- The DESIGN_PLAN is the design authority; the IMPL_PLAN translates it into ordered, verifiable work slices.
-- A design approval and an implementation authorization are separate gates for future work. Do not infer implementation permission from a design discussion.
-- Every implementation slice needs a repeatable verification command and a truthful status. A checkbox is not proof of a passing test.
-- Do not push directly to main, force-push, or rewrite published history. Use a focused branch and pull request.
-- Do not claim a build, browser test, integration test, or deployment passed unless it was actually run and its result is recorded.
+- Use explicit SQL and repository ports. Business packages do not open database connections or import DB drivers.
+- Define stable identifiers, relationships, ownership, lifecycle, timestamps, concurrency rules, and deletion semantics.
+- Use JSON Schema 2020-12 for flexible structured payloads; use relational tables for stable entities and relationships.
+- API contracts follow OpenAPI. Tool and event schemas are versioned artifacts.
+- Update data dictionary, API, tool/event contracts, tests, and case-study artifacts in the same implementation slice.
+
+## Quality and change governance
+
+- Accessibility target: WCAG 2.2 AA unless a stricter profile applies.
+- Quality covers functional behavior, visual fidelity, accessibility, performance, SEO/discoverability, security/privacy, content integrity, data quality, localization, resilience, and operational recovery.
+- Architecture, data, dependency, public API, runtime, or Agent contract changes require a paired DESIGN_PLAN and IMPL_PLAN.
+- Every independently verifiable implementation slice has a repeatable command and durable status record.
+- Never label an unexecuted test or build as passing.
+- Do not push directly to main, force-push, or rewrite shared history. Use focused branches and pull requests.

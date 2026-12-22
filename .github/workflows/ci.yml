@@ -19,18 +19,29 @@ jobs:
           cache: true
       - name: Verify application module metadata
         run: go mod tidy && git diff --exit-code -- go.mod go.sum
-      - name: Verify reusable agent module metadata
+      - name: Verify Agent module metadata
         working-directory: lib/agent
+        run: go mod tidy && git diff --exit-code -- go.mod go.sum
+      - name: Verify Experience module metadata
+        working-directory: lib/experience
         run: go mod tidy && git diff --exit-code -- go.mod go.sum
       - name: Test application module
         run: go test ./...
-      - name: Test reusable agent module
+      - name: Test Agent module
         working-directory: lib/agent
+        run: go test ./...
+      - name: Test Experience module
+        working-directory: lib/experience
         run: go test ./...
       - name: Vet application module
         run: go vet ./...
-      - name: Vet reusable agent module
+      - name: Vet Agent module
         working-directory: lib/agent
         run: go vet ./...
+      - name: Vet Experience module
+        working-directory: lib/experience
+        run: go vet ./...
+      - name: Verify Go formatting
+        run: test -z "$(gofmt -l cmd apps internal lib/agent lib/experience)"
       - name: Build
         run: go build -o bin/sitecreator ./cmd/sitecreator
