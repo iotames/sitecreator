@@ -1,6 +1,6 @@
 # P1 — Agent Runtime and Governance Design Plan
 
-Status: planned. This document is the design authority for P1.
+Status: 实施中；STEP1 executor lifecycle 已进入验证基线，STEP2 持久化已实现待 CI 复验。
 
 ## Objective
 
@@ -25,77 +25,39 @@ P1 does not own:
 - multi-agent distributed scheduling or microservice deployment;
 - a new generic task scheduler parallel to EasyAdmin.
 
-## Current state and design decisions
+## Current implementation
 
-P0 currently defines ToolSpec, ToolCall, ToolResult, Tool and Executor interfaces plus an in-memory explicit registry. The registry validates names, version, JSON object schema, effect and required permission for writes. It is not yet a dispatcher and does not persist state.
+The provider-neutral contracts and in-memory executor/tool registries are in `lib/agent`. Executor adapters are registered explicitly, frozen before lifecycle startup, concurrency-bounded by leases, and run with default/max timeout controls. Optional stateful adapters are started in key order, readiness-checked, rolled back on startup failure, and stopped in reverse order.
 
-Decisions:
+Durable domain records and repository ports now cover AgentProfile, AgentSession, append-only AgentEvent, AgentCheckpoint and AgentHandoff. SQL, SQLite driver and EasyAdmin imports remain outside `lib/agent`. The SiteCreator application adapter registers namespaced DDL through the framework-managed EasyAdmin DB and uses Context-aware SQL/transactions; it does not open a second DB connection pool.
+
+Session creation/start event, lifecycle transition/event, handoff request/session waiting event, and handoff completion/executor switch event are committed transactionally. Event sequence is assigned inside the repository transaction. A session projection can be rebuilt from a contiguous event stream or a checkpoint plus its event tail.
+
+## Design decisions
+
 1. SiteCreator owns Agent identity, profile, session, normalized events, task linkage, handoff, permission decisions and tool execution records.
 2. Provider session IDs are optional adapter metadata. They are never the only source of memory or state.
 3. An execution run is pinned to one executor. Changing executor requires a persisted handoff and a new run.
 4. Roles are policy/configuration records, not separate processes.
 5. Read, write, external and destructive effects are distinguished. The last two categories have stronger policy requirements.
-6. Long-running work is submitted to EasyAdmin's persisted Task Center. SiteCreator stores domain-level task links and Agent event projections.
-7. Tool invocation is idempotent where declared. A reused key with a different canonical input hash is a conflict.
+6. Long-running work is submitted to EasyAdmin's persisted Task Center. SiteCreator stores business task identity and links; it must not fork a second generic scheduler.
+7. Tool invocation is idempotent where declared. A reused key with a different input hash is a conflict.
 8. HTTP, human UI, MCP and future event adapters call the same application service/dispatcher.
 9. Human approval is a separate immutable event bound to the exact action or candidate digest.
+10. Session state and lifecycle event writes are transactionally atomic; replay requires contiguous store-assigned sequence.
+11. Persistence starts with the verified SQLite deployment baseline; PostgreSQL requires its own integration/concurrency validation before support is declared.
 
 ## Data model
 
-P1 introduces or completes these aggregates:
-
-- AgentProfile: key, role, executor_key, policy_ref, status, config_version.
-- AgentSession: project_id, profile_id, executor_key, status, context_version, summary, last_sequence.
-- AgentEvent: session_id, sequence_no, event_type, schema_version, actor, correlation_id, causation_id, payload_json, created_at.
-- AgentHandoff: session_id, source_executor, target_executor, context_ref, reason, status, created_at, completed_at.
-- ToolExecution: project_id, session_id, task_link_id, tool_key, tool_version, input_hash, idempotency_key, effect, status, result_ref, duration.
-- PolicyDecision: actor, project/resource/environment, action/effect, policy_version, decision, reason.
-- TaskLink: SiteCreator aggregate identity mapped to an EasyAdmin task identifier and task kind.
+P1 aggregates include AgentProfile, AgentSession, AgentEvent, AgentCheckpoint, AgentHandoff, ToolExecution, PolicyDecision and TaskLink.
 
 Constraints:
 - event sequence is unique and monotonic within a session;
 - event history is append-only;
+- checkpoint sequence is bounded by the committed session sequence and increases monotonically;
 - idempotency key uniqueness is scoped by project and tool;
-- a different input hash under the same idempotency key is a conflict;
 - approval is bound to action digest and expiry;
 - credentials and sensitive tool arguments are never stored in plaintext audit payloads.
-
-## Execution contract
-
-Tool metadata must include:
-- key and semantic version;
-- description;
-- JSON Schema input and output;
-- effect category;
-- required permission;
-- resource scope;
-- idempotency semantics;
-- timeout/cancellation behavior;
-- audit category and output sensitivity.
-
-Dispatcher order:
-1. Resolve exact tool and version.
-2. Validate input schema and canonicalize arguments.
-3. Resolve actor, project, resource and environment scope.
-4. Evaluate policy and required approval.
-5. Reserve or replay idempotency record.
-6. Create/link durable task if operation is long-running.
-7. Call a narrow application service.
-8. Persist normalized events, result, failure and audit.
-9. Finalize task state before returning terminal response.
-
-## Normalized events
-
-Minimum event types:
-session.started, session.completed, session.failed, session.cancelled;
-message.received, message.delta;
-task.started, task.progress, task.waiting, task.completed;
-tool.call, tool.result, tool.failed;
-decision.proposed, decision.approved, decision.rejected;
-artifact.created, artifact.updated;
-handoff.requested, handoff.completed.
-
-Each event contains event_id, project_id, session_id, sequence, event_type, schema_version, occurred_at, actor, correlation_id, causation_id and typed payload. External event delivery may use CloudEvents-compatible context attributes. The internal event store retains its own ordering and idempotency semantics.
 
 ## Security and governance
 
