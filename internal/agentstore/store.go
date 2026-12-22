@@ -874,6 +874,25 @@ func (s *Store) ReserveToolExecution(ctx context.Context, record agent.ToolExecu
 	return saved, reserved, nil
 }
 
+
+func (s *Store) ResumeToolExecution(ctx context.Context, projectID, executionID string) (bool, error) {
+	if ctx == nil {
+		return false, fmt.Errorf("agentstore: ResumeToolExecution requires context")
+	}
+	res, err := s.db.ExecContext(ctx,
+		"UPDATE sc_tool_execution SET status = ?, error_code = '', error_summary = '', completed_at = NULL "+
+			"WHERE project_id = ? AND id = ? AND status = ?",
+		agent.ToolExecutionPending, projectID, executionID, agent.ToolExecutionApprovalRequired)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return n == 1, nil
+}
+
 func (s *Store) CompleteToolExecution(ctx context.Context, projectID, executionID string, resultJSON []byte, resultDigest string, completedAt time.Time) error {
 	if ctx == nil { return fmt.Errorf("agentstore: CompleteToolExecution requires context") }
 	if completedAt.IsZero() { completedAt = time.Now().UTC() }
