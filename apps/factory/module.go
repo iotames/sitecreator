@@ -4,8 +4,10 @@ package factory
 import (
 	"net/http"
 
+	"github.com/iotames/easyadmin/infra/db"
 	"github.com/iotames/easyadmin/infra/httpapi"
 	"github.com/iotames/easyadmin/kernel/module"
+	"github.com/iotames/sitecreator/apps/factory/agentstore"
 	"github.com/iotames/sitecreator/lib/agent"
 	"github.com/iotames/sitecreator/lib/experience"
 )
@@ -14,6 +16,7 @@ type Module struct {
 	tools     *agent.Registry
 	executors *agent.ExecutorRegistry
 	kinds     *experience.Catalog
+	agentRepo agent.AgentRepository
 }
 
 func New(tools *agent.Registry, executors *agent.ExecutorRegistry) *Module {
@@ -28,6 +31,28 @@ func New(tools *agent.Registry, executors *agent.ExecutorRegistry) *Module {
 		executors: executors,
 		kinds:     experience.BuiltinCatalog(),
 	}
+}
+
+
+// NewWithDB constructs the application module using EasyAdmin's managed database.
+// The Agent repository registers its own namespaced schema through that DB; it does
+// not create or own another connection pool.
+func NewWithDB(tools *agent.Registry, executors *agent.ExecutorRegistry, database *db.DB) (*Module, error) {
+	repository, err := agentstore.New(database)
+	if err != nil {
+		return nil, err
+	}
+	m := New(tools, executors)
+	m.agentRepo = repository
+	return m, nil
+}
+
+// AgentRepository exposes the persistence port to SiteCreator application services.
+func (m *Module) AgentRepository() agent.AgentRepository {
+	if m == nil {
+		return nil
+	}
+	return m.agentRepo
 }
 
 func (m *Module) Manifest() module.Manifest {
