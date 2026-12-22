@@ -102,6 +102,7 @@ type ToolPolicyDecisionRecord struct {
 // reserved=false returns the existing record for the same project/actor/tool/key.
 type ToolExecutionRepository interface {
 	ReserveToolExecution(context.Context, ToolExecutionRecord) (existing ToolExecutionRecord, reserved bool, err error)
+	ResumeToolExecution(context.Context, projectID, executionID string) (resumed bool, err error)
 	CompleteToolExecution(context.Context, projectID, executionID string, resultJSON []byte, resultDigest string, completedAt time.Time) error
 	FinishToolExecution(context.Context, projectID, executionID string, status ToolExecutionStatus, errorCode, errorSummary string, completedAt time.Time) error
 }
