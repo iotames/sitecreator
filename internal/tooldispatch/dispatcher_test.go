@@ -253,15 +253,24 @@ func TestDispatcherRejectsMissingIdempotencyAndInvalidSchema(t *testing.T) {
 	if tool.count() != 0 || len(executions.snapshot()) != 0 { t.Fatal("invalid invocation reached execution reservation or tool") }
 }
 
-func TestDispatcherDoesNotReplaySensitiveOutput(t *testing.T) {
+func TestDispatcherRedactsSensitiveOutputAndReplaysRedaction(t *testing.T) {
 	spec := baseToolSpec()
 	spec.OutputSensitivity = agent.SensitivitySecret
 	tool := &countingTool{spec: spec, result: agent.ToolResult{Data: json.RawMessage(`{"ok":true}`)}}
 	policy := &fixedPolicy{decision: agent.ToolPolicyDecision{Allowed:true}}
 	dispatcher, _, _ := newDispatcherForTest(t, tool, policy, nil)
-	if _, err := dispatcher.Dispatch(context.Background(), baseScope(), baseInvocation()); err != nil { t.Fatal(err) }
-	_, err := dispatcher.Dispatch(context.Background(), baseScope(), baseInvocation())
-	if !errors.Is(err, agent.ErrToolReplayUnavailable) { t.Fatalf("replay error = %v, want unavailable", err) }
+	first, err := dispatcher.Dispatch(context.Background(), baseScope(), baseInvocation())
+	if err != nil { t.Fatal(err) }
+	second, err := dispatcher.Dispatch(context.Background(), baseScope(), baseInvocation())
+	if err != nil { t.Fatal(err) }
+	for _, result := range [][]byte{first.Data, second.Data} {
+		var payload map[string]any
+		if err := json.Unmarshal(result, &payload); err != nil { t.Fatal(err) }
+		if payload["redacted"] != true || payload["result_digest"] == "" {
+			t.Fatalf("sensitive output was not safely redacted: %s", result)
+		}
+		if payload["ok"] != nil { t.Fatalf("sensitive output leaked raw fields: %s", result) }
+	}
 	if tool.count() != 1 { t.Fatalf("sensitive result caused %d executions, want one", tool.count()) }
 }
 
