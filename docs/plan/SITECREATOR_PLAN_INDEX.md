@@ -6,7 +6,7 @@
 
 - `SITECREATOR_DESIGN_PLAN.md`：平台产品与架构总体设计依据。
 - `SITECREATOR_IMPL_PLAN.md`：全局阶段顺序和实施红线。
-- `TODO.md`：当前执行状态、依赖、阻塞和进度记录。
+- `TODO.md`：当前执行状态、依赖、阻塞和下一步。
 - `Pn_*_DESIGN_PLAN.md`：各阶段设计依据。
 - `Pn_*_IMPL_PLAN.md`：受该阶段设计约束的实施切片。
 - `STEPn_*.md`：位于 `docs/plan/<PHASE>/` 的可独立验收工作单元。
@@ -36,4 +36,4 @@ DESIGN_PLAN 定义目标、边界、数据/接口契约、决策和验收；IMPL
 7. 参考数据、推断、已验证事实、素材权利和人工审批必须分开记录。
 8. Production Publish、DNS/域名变更、凭证披露和破坏性操作必须明确授权。
 
-P0 平台基础已进入 main。P1 尚未端到端验收；P2–P7 按依赖顺序推进。
+P0 平台基础、P1 Agent Runtime 初版和 P2 采集/分析/站点实例初版已进入 main；当前 `main` 已打通 Jianye 本地 CMS、版本恢复和公开仿站同步。P1 生产治理与 P4–P7 仍按依赖顺序推进。

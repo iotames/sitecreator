@@ -11,15 +11,31 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 - 长时间任务返回持久化 Task Reference；不得让 HTTP Request 持续等待数分钟。
 - 公开契约使用稳定资源 Key，不得将内部数据库 ID 暴露为授权凭证。
 
-## 二、P0 已实现接口
+## 二、当前已实现接口
 
 | Method | Path | 用途 | 状态 |
 |---|---|---|---|
 | GET | /api/sitecreator/factory/status | 平台模块就绪状态和目录数量 | 已实现 |
 | GET | /api/sitecreator/agent/tools | 已注册 Agent Tool 定义（排序后） | 已实现；当前 Registry 默认为空 |
+| GET | /api/sitecreator/agent/executors | 已注册 Executor 能力目录 | 已实现；当前未注册真实 Provider |
 | GET | /api/sitecreator/experience/kinds | 技术中立的 Experience Kind 目录 | 已实现 |
+| GET | /api/sitecreator/cms/sites | 列出 CMS 管理的站点摘要 | 已实现 |
+| GET | /api/sitecreator/cms/site | 读取站点设置与当前版本 | 已实现 |
+| PUT | /api/sitecreator/cms/site | 更新站点名称、语言、导航等设置 | 已实现 |
+| GET | /api/sitecreator/cms/pages | 列出站点页面摘要 | 已实现 |
+| GET | /api/sitecreator/cms/page | 按 `route` 读取页面文档 | 已实现 |
+| PUT | /api/sitecreator/cms/page | 保存页面文档并生成新版本 | 已实现 |
+| GET | /api/sitecreator/cms/page/revisions | 查询页面历史版本（最多 50 条） | 已实现 |
+| POST | /api/sitecreator/cms/page/restore | 将页面恢复到指定历史版本并生成新版本 | 已实现 |
 
-这些是基础设施只读接口，不代表对应 Runtime、Tool 或 Experience Type 已全部实现。
+### CMS 接口规则
+
+- 所有 CMS 接口复用 EasyAdmin 会话：只读接口需要 `sitecreator.cms.read`，更新与恢复需要 `sitecreator.cms.write`；未认证返回 401，无权限返回 403。
+- `project` 查询参数缺省为 `SITECREATOR_SITE_KEY`（默认 `jianyetextiles`）。页面接口必须提供 `route`，路由按渲染层规则规范化。
+- 更新请求体为 `{ base_version: <当前版本>, document: <完整文档> }`。版本不匹配返回 409 和 `error.details.current_version`；客户端必须刷新后再合并修改。
+- `PUT`/`POST` 写请求必须携带 `X-Requested-With: fetch`，并提供与服务同源的 `Origin` 或 `Referer`，否则返回 403。
+- 页面更新和恢复在事务内递增版本并追加不可变历史；响应中的 `preview_updated` 表示内容文件与 `dist/` 静态预览是否同步成功。同步失败不撤销已提交的数据库版本，公开站点仍直接读取数据库内容。
+- 页面摘要字段包括 `route`、`title`、`template`、`version`、`updated_at`、`updated_by`；完整页面文档包含标题、摘要、模板与有序 `sections`。
 
 ## 三、规划中的 API 分组
 

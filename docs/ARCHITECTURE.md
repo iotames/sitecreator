@@ -1,6 +1,6 @@
 # SiteCreator 产品与系统架构
 
-**状态**：平台架构基线，2026-12-22。
+**状态**：平台架构基线，2026-12-24。
 
 ## 一、产品定义
 
@@ -51,12 +51,17 @@ SiteCreator 不是网站专用生成器、加 AI Chat 的普通 CMS、万能低�
 ~~~text
 cmd/sitecreator                         唯一组合根
   +-- apps/                             平台应用、HTTP Adapter、人工 UI
+        +-- cms/                        站点 CMS API 与公开仿站运行时
+        +-- webui/                      EasyAdmin CMS 原生 ESM 页面
+  +-- internal/
+        +-- cmsstore/                   CMS SQLite Repository
   +-- lib/
         +-- agent/                      Agent 契约和通用执行服务
         +-- experience/                 Experience Kind 和 Blueprint
         +-- discovery/                  后续多源发现和证据
-        +-- content/                    后续结构化内容
-        +-- rendering/                  后续 Runtime/Component
+        +-- capture/                    参考站点采集
+        +-- analysis/                   结构分析与 Blueprint 初版
+        +-- rendering/                  站点实例、Go 模板渲染与静态导出
         +-- integration/                后续 Connector/Webhook
         +-- solutionpacks/              后续领域方案包
         +-- easyadmin/                  独立克隆的管理平台仓库（父仓库忽略，make lib 保持最新）
@@ -105,6 +110,8 @@ Blueprint 描述目标、Audience、Journey、IA、领域数据、Design System�
 
 开发环境保存后按版本使缓存失效，Preview 无需前端 Build、Go 重编译或通常意义上的进程重启即可看到变化。Production 只读取不可变 Release Snapshot。Visual Editor 修改结构化模型，不执行从参考网站抓取的不可信代码。
 
+当前已落地站点与页面内容的结构化编辑、SQLite 版本历史/恢复、EasyAdmin CMS 页面、CMS API 与公开仿站运行时。保存页面后数据库版本变化会触发渲染器刷新，并将内容写回站点实例和 `dist/`。独立 Component Registry、完整主题/组件编辑、不可变 Release 与发布回滚仍未实现。
+
 ## 十、数据归属
 
 EasyAdmin 管理通用身份、权限、审计、配置、Task、SQL、日志和文件存储；SiteCreator 管理 Project、Discovery、Blueprint、Pack、Content、Asset Metadata、Integration、Runtime、Quality 和 Release 业务数据。
@@ -121,4 +128,4 @@ Git 保存源码、Template、Component、Manifest、Schema 和 Migration；Data
 
 ## 十二、当前实现状态
 
-P0 平台基础已经合并。P1 Agent Runtime 基础代码及真实 PersistedCenter/SQLite 集成测试已提交；生产 Policy/Approval、真实 Provider Executor、认证任务入口、MCP 和更完整故障恢复仍需完成。P2–P7 有设计/实施计划，但不代表功能已实现。
+P0 平台基础、P1 Agent Runtime 初始实现和 P2 采集/分析/站点实例初版已进入 `main`。当前 `main` 已补齐 Jianye 本地 CMS 闭环：SQLite 内容与版本、EasyAdmin 管理页面、公开仿站动态渲染及 `dist/` 同步。P1 生产 Policy/Approval、真实 Provider Executor、认证任务入口、MCP 与更完整故障恢复仍需完成；P4–P7 的完整内容治理、组件体系、质量发布与 Solution Pack 仍按计划推进。

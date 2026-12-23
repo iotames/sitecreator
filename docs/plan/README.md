@@ -204,10 +204,8 @@ done; exit ${rc:-0}
 
 SiteCreator 新会话从仓库根目录 `README.md` 开始，再按需读取：
 - `docs/STATUS.md`：当前项目状态；
-- `docs/plan/TODO.md`：待办、依赖顺序和断点续传；
-- `docs/BRANCHES.md`：当前分支、PR 和清理结果；
-- `docs/WORK_LOG.md`：已执行工作和验证证据；
-- `docs/plan/FEATURE_ACCEPTANCE.md`：已合并功能测试与验收台账；
+- `docs/plan/TODO.md`：待办和依赖顺序；
+- `docs/plan/FEATURE_ACCEPTANCE.md`：当前功能测试与验收事实索引；
 - `docs/plan/REVIEW.md`：代码/架构/设计审查及质量控制要求。
 
 `REVIEW.md` 是审查规范，`FEATURE_ACCEPTANCE.md` 是验收事实索引；两者不能相互替代。

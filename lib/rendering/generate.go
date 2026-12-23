@@ -80,11 +80,17 @@ func Generate(ctx context.Context, opts Options) (Manifest, error) {
 		})
 	}
 
+	defaultLocale := NormalizeLocaleCode(siteLanguage(report))
+	if !SupportedLocale(defaultLocale) {
+		defaultLocale = LocaleEnglish
+	}
 	site := SiteContent{
 		SchemaVersion: SchemaVersion,
 		ProjectKey:    projectKey,
 		Name:          name,
-		Language:      siteLanguage(report),
+		Language:      defaultLocale,
+		DefaultLocale: defaultLocale,
+		Locales:       DefaultLocaleConfigs(),
 		SourceURL:     blueprint.SourceURL,
 		GeneratedAt:   time.Now().UTC(),
 		Navigation:    localizeNavigation(blueprint.Navigation, sourceHost),
@@ -436,6 +442,9 @@ func normalizeRoute(raw string) string {
 	return route
 }
 
+// NormalizeRoute 将站点路由规范为以 / 开头、无尾斜杠的形式。
+func NormalizeRoute(raw string) string { return normalizeRoute(raw) }
+
 func deriveCollections(pages []PageContent) []CollectionRecord {
 	var collections []CollectionRecord
 	for _, page := range pages {
@@ -570,7 +579,24 @@ func writeJSON(path string, value any) error {
 	if err := encoder.Encode(value); err != nil {
 		return fmt.Errorf("rendering: encode %s: %w", path, err)
 	}
-	if err := os.WriteFile(path, buffer.Bytes(), 0o644); err != nil {
+	temp, err := os.CreateTemp(filepath.Dir(path), ".content-*.tmp")
+	if err != nil {
+		return fmt.Errorf("rendering: create temporary %s: %w", path, err)
+	}
+	tempPath := temp.Name()
+	defer func() { _ = os.Remove(tempPath) }()
+	if _, err := temp.Write(buffer.Bytes()); err != nil {
+		_ = temp.Close()
+		return fmt.Errorf("rendering: write %s: %w", path, err)
+	}
+	if err := temp.Chmod(0o644); err != nil {
+		_ = temp.Close()
+		return fmt.Errorf("rendering: chmod %s: %w", path, err)
+	}
+	if err := temp.Close(); err != nil {
+		return fmt.Errorf("rendering: close %s: %w", path, err)
+	}
+	if err := os.Rename(tempPath, path); err != nil {
 		return fmt.Errorf("rendering: write %s: %w", path, err)
 	}
 	return nil

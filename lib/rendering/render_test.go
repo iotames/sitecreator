@@ -76,7 +76,7 @@ func TestGenerateAndRenderStaticSite(t *testing.T) {
 		t.Fatalf("RenderRoute: %v", err)
 	}
 	html := home.String()
-	for _, expected := range []string{"Example Studio", `href="/product/alpha"`, `src="/static/media/images/cover.jpg"`, "Reference reconstruction preview"} {
+	for _, expected := range []string{"Example Studio", `href="/product/alpha"`, `src="/static/media/images/cover.jpg"`, `class="site-header"`} {
 		if !strings.Contains(html, expected) {
 			t.Fatalf("rendered home missing %q", expected)
 		}
@@ -95,6 +95,55 @@ func TestGenerateAndRenderStaticSite(t *testing.T) {
 	}
 	if !strings.Contains(string(assets), `"rights_state": "unknown"`) {
 		t.Fatalf("asset rights state missing: %s", assets)
+	}
+
+	site, pages, err := LoadContent(siteDir)
+	if err != nil {
+		t.Fatalf("LoadContent: %v", err)
+	}
+	var edited bool
+	for index := range pages {
+		if pages[index].Route != "/" {
+			continue
+		}
+		pages[index].Title = "Edited Home"
+		pages[index].Sections[0].Heading = "CMS Edited Heading"
+		edited = true
+	}
+	if !edited {
+		t.Fatal("home page was not generated")
+	}
+	dynamic, err := LoadWithContent(siteDir, site, pages)
+	if err != nil {
+		t.Fatalf("LoadWithContent: %v", err)
+	}
+	home.Reset()
+	if err := dynamic.RenderRoute(&home, "/"); err != nil {
+		t.Fatalf("RenderRoute with CMS content: %v", err)
+	}
+	if !strings.Contains(home.String(), "CMS Edited Heading") {
+		t.Fatalf("dynamic renderer did not use provided content: %s", home.String())
+	}
+	if err := ExportContent(siteDir, site, pages); err != nil {
+		t.Fatalf("ExportContent: %v", err)
+	}
+	reloaded, err := Load(siteDir)
+	if err != nil {
+		t.Fatalf("Load exported content: %v", err)
+	}
+	home.Reset()
+	if err := reloaded.RenderRoute(&home, "/"); err != nil {
+		t.Fatalf("RenderRoute exported home: %v", err)
+	}
+	if !strings.Contains(home.String(), "CMS Edited Heading") {
+		t.Fatalf("exported content was not reloaded: %s", home.String())
+	}
+	runtimeManifest, err := LoadManifest(siteDir)
+	if err != nil {
+		t.Fatalf("LoadManifest after export: %v", err)
+	}
+	if len(runtimeManifest.Routes) == 0 || runtimeManifest.Routes[0].Title != "Edited Home" {
+		t.Fatalf("runtime manifest was not synchronized: %#v", runtimeManifest.Routes)
 	}
 }
 

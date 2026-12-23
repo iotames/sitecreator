@@ -84,6 +84,25 @@ Pack 激活显式执行；Release 记录不可变 Pack Set Digest。
 
 Page Composition 与复用内容分离：Page 有序引用 Section，Section 引用 Component Manifest 和 ContentEntry，不能在多个页面重复复制同一产品事实。
 
+### 当前已落地的 Jianye CMS 表
+
+当前 CMS 闭环使用 SQLite 的四个显式表，DDL 位于 `internal/cmsstore/sqlite/sitecreator/`：
+
+| 表 | 字段与约束 | 说明 |
+|---|---|---|
+| `sc_cms_site` | `project_key TEXT PRIMARY KEY`、`name TEXT NOT NULL`、`version INTEGER NOT NULL CHECK (version >= 1)`、`document_json TEXT NOT NULL`、`updated_at TEXT NOT NULL`、`updated_by TEXT NOT NULL DEFAULT ''` | 每个项目一行当前站点设置；`document_json` 存版本化 `SiteContent`，名称同时提升为可查询列。 |
+| `sc_cms_page` | `project_key`、`route` 联合主键；`title`、`template`、`version`、`document_json`、`updated_at`、`updated_by` 均非空（`updated_by` 默认空串）；`FOREIGN KEY (project_key)` 关联 `sc_cms_site` 并级联删除；索引 `(project_key, title)` | 每个项目每个规范化路由一行当前页面文档；`document_json` 存版本化 `PageContent`。 |
+| `sc_cms_site_revision` | `id INTEGER PRIMARY KEY AUTOINCREMENT`、`project_key`、`version`、`document_json`、`created_at`、`created_by`；唯一键 `(project_key, version)` | 站点设置的追加式历史快照。 |
+| `sc_cms_page_revision` | `id INTEGER PRIMARY KEY AUTOINCREMENT`、`project_key`、`route`、`version`、`document_json`、`created_at`、`created_by`；唯一键 `(project_key, route, version)`；索引 `(project_key, route, version DESC)` | 页面的追加式历史快照；查询历史按版本倒序，最多返回 50 条。 |
+
+CMS 版本与流转规则：
+
+- 首次启动会为不存在的站点写入 `site.json`、为不存在的页面写入 `pages.json` 并记录 v1 历史；已有站点与页面不会被覆盖，缺失页面会补齐。之后数据库是当前内容事实源，重启不会覆盖已有修改。
+- 更新时在单个事务内校验 `base_version`、递增当前版本、写回 `document_json` 并追加同版本历史；并发更新返回 409。
+- 历史恢复读取指定历史版本，将其文档作为新版本写回当前表并追加新历史，不删除或改写旧版本。
+- 数据库提交后再执行 `rendering.ExportContent` 与 `RenderStatic`：原子写回 `site.json`、`pages.json`、`runtime-manifest.json`、派生集合和 `dist/`。导出失败不回滚已提交内容，API 返回 `preview_updated=false`，公开站点继续从数据库动态读取。
+- 页面文档至少校验路由一致、标题/模板非空、标题不超过 300 字符、摘要不超过 1000 字符、区块不超过 500 个；站点名称不超过 200 字符、语言代码不超过 32 字符。
+
 ### Agent 与执行
 
 | 实体 | 主要字段 | 关系 |

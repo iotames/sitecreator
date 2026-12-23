@@ -6,22 +6,22 @@ SiteCreator 不是只能生成企业官网的工具，也不是试图用一个�
 
 ## 当前项目状态
 
-P0 平台基础已合并到 `main`。首个 P1 Agent Runtime 基础实现也已随 [PR #1](https://github.com/iotames/sitecreator/pull/1) 合入主分支，合并提交为 `4526848ccaa90e56c763be1cb44233df67db7ccd`。
+P0 平台基础、P1 Agent Runtime 初始实现和 P2 的采集/分析/站点实例链路已进入 `main`。现已补齐 Jianye 试点的本地 CMS 闭环（当前运行实例 60 条路由，仅启用 `en-US` / `zh-CN` 双语）：
 
-P2 首条可验证链路的初版已直接合入 `main`，合并提交为 `d3437836efa0a422f570425d2bdad873f6a81701`：参考站点采集（`lib/capture`）、结构分析与 Blueprint 初版（`lib/analysis`）、独立免编译站点实例与静态预览（`lib/rendering`）。Jianye 案例已跑通 20 页采集、72 个区块分析和 20 条路由预览；EasyAdmin CMS 接入、内容 Revision、模板热重载、可视化编辑器、质量发布与回滚尚未实现。
+- `lib/rendering` 支持从站点实例加载内容、按 CMS 内容渲染并原子导出 `site.json`、`pages.json`、`runtime-manifest.json`、派生集合与 `dist/` 静态预览；
+- `apps/cms` 与 `internal/cmsstore` 提供 SQLite 内容存储、页面/站点版本历史与恢复、乐观并发控制、受权限保护的 HTTP API，以及 `127.0.0.1:19528` 公开仿站运行时；
+- `apps/webui` 在 EasyAdmin 中提供“SiteCreator / 站点内容管理”页面，支持页面列表、区块与卡片/按钮编辑、完整 JSON 编辑、版本恢复，以及站点名称、默认语言、启用语言与导航设置；
+- 保存内容后写入数据库，并同步更新站点内容文件、静态预览与公开仿站，无需重启进程。
 
-P1 仍在进行中：真实模型执行器、生产权限与审批适配器、真实 EasyAdmin PersistedCenter/SQLite 故障恢复验收、受保护的项目级任务提交入口及 MCP 适配尚未完成。请勿将基础实现或 CI 通过等同于整个 Agent 生命周期已经验收。
+仍未完成：P1 的生产级权限与审批适配器、真实模型执行器、项目级认证入口和 MCP；P4 的完整内容类型、素材权利/来源和本地化工作流；P5 的独立组件注册表与完整可视化编辑能力；P6 的不可变 Release、发布与回滚；P7 的 Solution Pack。请勿将本地 CMS 闭环等同于整个平台生命周期已经验收。
 
 接手工作必须以仓库文档为准，而不是依赖聊天记录：
 
-1. [环境切换交接记录](docs/HANDOFF.md)
-2. [当前状态](docs/STATUS.md)
-3. [功能验收台账](docs/plan/FEATURE_ACCEPTANCE.md)
-4. [分支与 PR 台账](docs/BRANCHES.md)
-5. [工作日志](docs/WORK_LOG.md)
-6. [执行 TODO](docs/plan/TODO.md)
-7. [计划目录工作宪法](docs/plan/README.md)
-8. [代码审查与质量控制规范](docs/plan/REVIEW.md)
+1. [当前状态](docs/STATUS.md)
+2. [功能验收台账](docs/plan/FEATURE_ACCEPTANCE.md)
+3. [执行 TODO](docs/plan/TODO.md)
+4. [计划目录工作宪法](docs/plan/README.md)
+5. [代码审查与质量控制规范](docs/plan/REVIEW.md)
 
 ## 产品模型
 
@@ -50,12 +50,16 @@ P1 仍在进行中：真实模型执行器、生产权限与审批适配器、�
 git clone https://github.com/iotames/sitecreator.git
 cd sitecreator
 make lib
-go run ./cmd/sitecreator
+go run ./cmd/sitecreator --listen 127.0.0.1:19527 --data-dir data
 ```
 
 `make lib` 会将 `lib/easyadmin` 克隆或拉取到远程最新 `main`，同步其嵌套子模块，并刷新 `lib.lock`。
 
-默认管理地址沿用 EasyAdmin：<http://127.0.0.1:19527>。
+CMS 启动时要求站点实例目录存在 `runtime-manifest.json`；首次运行前先执行下面的采集、分析、生成步骤，默认输出到 `data/sites/jianyetextiles`。启动后：
+
+- 管理后台：<http://127.0.0.1:19527>；首次访问按页面引导创建管理员账号，之后从“SiteCreator / 站点内容管理”进入 CMS。
+- 公开仿站：<http://127.0.0.1:19528>。
+- CMS 相关配置项：`SITECREATOR_SITE_DIR`（默认 `data/sites/jianyetextiles`）、`SITECREATOR_SITE_KEY`（默认 `jianyetextiles`）、`SITECREATOR_SITE_LISTEN`（默认 `127.0.0.1:19528`）；修改后需重启。EasyAdmin 会在工作目录生成 `.env` 与 `default.env`，二者是本地运行产物，不提交到仓库。
 
 参考站点采集（浏览器渲染，可选代理）：
 
@@ -87,14 +91,7 @@ go run ./cmd/sitecreator generate data/captures/jianyetextiles \
 
 输出 `runtime-manifest.json`、`templates/`、`content/`、`static/` 与 `dist/`。模板使用 Go `html/template`，样式为普通 CSS，交互为原生 ESM，无需 npm、Node.js 或前端打包。
 
-当前已实现的只读接口：
-
-- `GET /api/sitecreator/factory/status`
-- `GET /api/sitecreator/agent/tools`
-- `GET /api/sitecreator/agent/executors`
-- `GET /api/sitecreator/experience/kinds`
-
-当前二进制包含平台基础、Agent 领域契约、持久化与工具分发基础设施、参考站点采集器（HTTP 与浏览器渲染）、结构分析与 Blueprint 初版、独立站点实例生成与静态预览。尚未接入 EasyAdmin CMS 内容编辑、模板开发热重载、可视化编辑器、生产发布与回滚系统。
+当前二进制包含平台基础、Agent 领域契约、持久化与工具分发基础设施、参考站点采集器、结构分析与 Blueprint 初版、独立站点实例生成、EasyAdmin CMS 内容管理、版本历史/恢复、原生 ESM 编辑页面和公开仿站运行时。CMS API 与权限边界见 [API 契约](docs/API.md)。
 
 ## 验证
 
@@ -107,12 +104,17 @@ make ci
 
 前端不需要构建工具链。`lib/` 下的可复用 Go 服务属于独立嵌套模块，由根仓库 CI 分别验证。
 
+针对 CMS 的聚焦测试：
+
+```bash
+go test ./internal/cmsstore ./apps/cms
+Push-Location lib/rendering; go test ./...; Pop-Location
+```
+
 ## 工程文档
 
 - [项目状态](docs/STATUS.md)
 - [功能验收台账](docs/plan/FEATURE_ACCEPTANCE.md)
-- [分支与 PR 台账](docs/BRANCHES.md)
-- [工作日志](docs/WORK_LOG.md)
 - [产品与架构](docs/ARCHITECTURE.md)
 - [Experience 能力模型](docs/EXPERIENCE_CAPABILITY_MODEL.md)
 - [数据模型](docs/DATA_MODEL.md)

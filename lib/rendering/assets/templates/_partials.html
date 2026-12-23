@@ -3,102 +3,363 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{if .Page.Title}}{{.Page.Title}} | {{end}}{{.Site.Name}}</title>
+  <title>{{if .Page.Title}}{{.Page.Title}}{{else}}{{.Site.Name}}{{end}}</title>
   {{if .Page.Description}}<meta name="description" content="{{.Page.Description}}">{{end}}
+  <link rel="canonical" href="{{localizeURL .Route .Locale .DefaultLocale}}">
+  {{range .LanguageLinks}}<link rel="alternate" hreflang="{{.Code}}" href="{{.URL}}">{{end}}
+  <link rel="icon" href="/static/media/images/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/css/site.css">
 </head>{{end}}
 
 {{define "document-end"}}
+<div class="floating-contact">
+  <a class="floating-contact-label" href="{{localizeURL "/contact-us" .Locale .DefaultLocale}}">{{tr .Locale "contact_us"}}</a>
+  <a class="floating-whatsapp" href="https://wa.me/8613826137976" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">WA</a>
+</div>
 <script type="module" src="/static/js/app.js"></script>
 </body>
 </html>{{end}}
 
 {{define "site-header"}}
-<header class="site-header">
+<header class="site-header" data-site-header>
   <div class="container header-inner">
-    <a class="brand" href="/" aria-label="{{.Site.Name}} home">{{.Site.Name}}</a>
-    <nav class="site-nav" aria-label="Primary navigation">
-      {{range .Site.Navigation}}{{if eq .Region "header"}}<a href="{{.URL}}">{{.Text}}</a>{{end}}{{end}}
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
+    <a class="brand" href="{{localizeURL "/" .Locale .DefaultLocale}}" aria-label="{{.Site.Name}}">
+      <img src="/static/media/images/logo.svg" alt="{{.Site.Name}}" width="138" height="72">
+    </a>
+    <nav class="site-nav" id="primary-navigation" aria-label="{{tr .Locale "primary_nav"}}">
+      {{$root := .}}
+      {{range .Site.Navigation}}{{if eq .Region "header"}}<a href="{{localizeURL .URL $root.Locale $root.DefaultLocale}}"{{if eq (localizeURL .URL $root.Locale $root.DefaultLocale) (localizeURL $root.Route $root.Locale $root.DefaultLocale)}} aria-current="page"{{end}}>{{.Text}}</a>{{end}}{{end}}
     </nav>
+    <details class="lang-switch">
+      <summary aria-label="{{tr .Locale "language"}}"><span class="lang-mark" aria-hidden="true">◎</span>{{if eq .Locale "zh-CN"}}中文{{else}}English{{end}}<span class="chev" aria-hidden="true">▾</span></summary>
+      <div class="lang-menu">
+        {{range .LanguageLinks}}<a href="{{.URL}}" lang="{{.Code}}" hreflang="{{.Code}}"{{if .Current}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+      </div>
+    </details>
   </div>
 </header>{{end}}
 
 {{define "site-footer"}}
 <footer class="site-footer">
-  <div class="container footer-inner">
-    <div>
-      <p class="footer-brand">{{.Site.Name}}</p>
-      <p class="footer-note">Reference reconstruction preview. Verify content, claims and media rights before publishing.</p>
+  <div class="container footer-grid">
+    <div class="footer-brand-wrap">
+      <a class="footer-logo" href="{{localizeURL "/" .Locale .DefaultLocale}}" aria-label="{{.Site.Name}}"><img src="/static/media/images/logo-light.svg" alt="{{.Site.Name}}" width="142" height="112"></a>
+      <p class="footer-note">{{tr .Locale "copyright"}}</p>
     </div>
-    <nav class="footer-nav" aria-label="Footer navigation">
-      {{range .Site.Navigation}}{{if eq .Region "footer"}}<a href="{{.URL}}">{{.Text}}</a>{{end}}{{end}}
-    </nav>
+    {{range .Site.Footer}}
+    <div class="footer-col footer-{{.Kind}}">
+      <h2>{{.Title}}</h2>
+      {{range .Text}}<p>{{.}}</p>{{end}}
+      {{if .Links}}<ul>
+        {{$root := $}}{{range .Links}}<li><a href="{{localizeURL .URL $root.Locale $root.DefaultLocale}}"{{if isExternal .URL}} target="_blank" rel="noopener noreferrer"{{end}}>{{.Text}}</a></li>{{end}}
+      </ul>{{end}}
+    </div>
+    {{end}}
   </div>
 </footer>{{end}}
 
+{{define "site-form"}}
+<form class="site-form" method="{{.Method}}" action="/forms/{{.Key}}" data-site-form="{{.Key}}" data-contact-email="sales117@jianrunda.com">
+  <div class="form-grid">
+    {{range .Fields}}
+    <label class="form-field{{if eq .Type "textarea"}} field-wide{{end}}">
+      <span>{{if .Label}}{{.Label}}{{else}}{{.Name}}{{end}}{{if .Required}} *{{end}}</span>
+      {{if eq .Type "textarea"}}<textarea name="{{.Name}}" placeholder="{{.Placeholder}}" {{if .Required}}required{{end}} rows="5"></textarea>
+      {{else if eq .Type "select"}}<select name="{{.Name}}" {{if .Required}}required{{end}}><option value="">{{tr $.Locale "form_select"}}</option></select>
+      {{else}}<input name="{{.Name}}" type="{{inputType .Type}}" placeholder="{{.Placeholder}}" {{if .Required}}required{{end}}>
+      {{end}}
+    </label>
+    {{end}}
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">{{tr .Locale "form_submit"}}</button>
+    <span class="form-hint">{{tr .Locale "quote_note"}}</span>
+  </div>
+  <p class="form-status" role="status" aria-live="polite"></p>
+</form>{{end}}
+
 {{define "sections"}}
+{{$root := .}}
 {{range $index, $section := .Page.Sections}}
-<section class="site-section section-{{$section.Kind}}" id="{{if $section.Key}}{{$section.Key}}{{else}}section-{{$index}}{{end}}">
+{{if eq $section.Kind "hero"}}
+<section id="{{if $section.Key}}{{$section.Key}}{{else}}hero-{{$index}}{{end}}" class="site-section section-hero{{if $section.Layout}} layout-{{$section.Layout}}{{end}}">
   <div class="container">
-    {{if $section.Heading}}
-    <header class="section-head">
-      {{if eq $section.Kind "hero"}}<h1>{{$section.Heading}}</h1>{{else}}<h2>{{$section.Heading}}</h2>{{end}}
-    </header>
-    {{end}}
-    {{range $section.Text}}<p class="section-copy">{{.}}</p>{{end}}
-    {{if and (eq $section.Kind "rich_text") $section.Subheadings}}
-    <ul class="feature-list">{{range $section.Subheadings}}<li>{{.}}</li>{{end}}</ul>
-    {{end}}
-    {{if and (not $section.Cards) $section.Images}}
-    <div class="media-grid">{{range $section.Images}}{{if .LocalPath}}<figure><img src="{{.LocalPath}}" alt="{{.Alt}}" loading="lazy"></figure>{{end}}{{end}}</div>
-    {{end}}
-    {{if $section.Cards}}
-    <div class="card-grid">
+    {{if ne $root.Route "/"}}<nav class="breadcrumb" aria-label="{{tr $root.Locale "breadcrumb"}}"><a href="{{localizeURL "/" $root.Locale $root.DefaultLocale}}">{{tr $root.Locale "home"}}</a><span aria-hidden="true">/</span><span>{{$root.Page.Title}}</span></nav>{{end}}
+    {{if $section.Eyebrow}}<p class="eyebrow">{{$section.Eyebrow}}</p>{{end}}
+    {{if $section.Heading}}<h1>{{$section.Heading}}</h1>{{end}}
+    {{range $section.Text}}<p class="section-lead">{{.}}</p>{{end}}
+{{if $section.Subheadings}}<ul class="hero-chips">{{range $section.Subheadings}}<li>{{.}}</li>{{end}}</ul>{{end}}
+    {{if $section.CTAs}}<div class="actions">{{range $i, $cta := $section.CTAs}}{{if $cta.URL}}<a class="btn{{if eq $i 0}} btn-primary{{else}} btn-outline{{end}}" href="{{localizeURL $cta.URL $root.Locale $root.DefaultLocale}}"{{if isExternal $cta.URL}} target="_blank" rel="noopener noreferrer"{{end}}>{{$cta.Text}}</a>{{else}}<span class="btn">{{$cta.Text}}</span>{{end}}{{end}}</div>{{end}}
+  </div>
+</section>
+{{else if eq $section.Kind "collection_grid"}}
+<section id="{{$section.Key}}" class="site-section section-collections{{if $section.Layout}} layout-{{$section.Layout}}{{end}}">
+  <div class="container">
+    {{if $section.Eyebrow}}<p class="eyebrow">{{$section.Eyebrow}}</p>{{end}}
+    {{if $section.Heading}}<h2>{{$section.Heading}}</h2>{{end}}
+    {{range $section.Text}}<p class="section-lead">{{.}}</p>{{end}}
+    <div class="card-grid collection-grid">
       {{range $section.Cards}}
-      <article class="card">
-        {{if .ImageLocal}}<div class="card-media"><img src="{{.ImageLocal}}" alt="{{.Title}}" loading="lazy"></div>{{end}}
+      <article class="card fabric-card">
+        {{if .ImageLocal}}<a class="card-media" href="{{localizeURL .Link $root.Locale $root.DefaultLocale}}"><img src="{{.ImageLocal}}" alt="{{if .Title}}{{.Title}}{{else}}{{.Text}}{{end}}" loading="lazy"></a>{{end}}
         <div class="card-body">
-          {{if .Title}}<h3>{{if .Link}}<a href="{{.Link}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h3>{{end}}
+          {{if .Title}}<h3>{{if .Link}}<a href="{{localizeURL .Link $root.Locale $root.DefaultLocale}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h3>{{end}}
           {{if .Text}}<p>{{.Text}}</p>{{end}}
-          {{if .Meta}}<dl class="card-meta">{{range .Meta}}<div><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>{{end}}
-          {{if .Link}}<a class="text-link" href="{{.Link}}">View details</a>{{end}}
+          {{if .Link}}<a class="text-link" href="{{localizeURL .Link $root.Locale $root.DefaultLocale}}">{{if .LinkText}}{{.LinkText}}{{else}}{{tr $root.Locale "view_details"}} →{{end}}</a>{{end}}
         </div>
       </article>
       {{end}}
     </div>
-    {{end}}
-    {{range $section.Tables}}
-    <div class="table-wrap">
-      <table>
-        {{if .Headers}}<thead><tr>{{range .Headers}}<th scope="col">{{.}}</th>{{end}}</tr></thead>{{end}}
-        <tbody>{{range .Rows}}<tr>{{range $i, $cell := .}}{{if eq $i 0}}<th scope="row">{{$cell}}</th>{{else}}<td>{{$cell}}</td>{{end}}{{end}}</tr>{{end}}</tbody>
-      </table>
+  </div>
+</section>
+{{else if eq $section.Kind "card_grid"}}
+<section id="{{if $section.Key}}{{$section.Key}}{{else}}cards-{{$index}}{{end}}" class="site-section section-cards{{if $section.Layout}} layout-{{$section.Layout}}{{end}}">
+  <div class="container">
+    {{if $section.Eyebrow}}<p class="eyebrow">{{$section.Eyebrow}}</p>{{end}}
+    {{if $section.Heading}}<h2>{{$section.Heading}}</h2>{{end}}
+    {{range $section.Text}}<p class="section-lead">{{.}}</p>{{end}}
+    <div class="card-grid{{if eq $section.Layout "news"}} news-grid{{else if eq $section.Layout "applications"}} application-grid{{end}}">
+      {{range $section.Cards}}
+      <article class="card{{if eq $section.Layout "news"}} news-card{{end}}">
+        {{if .ImageLocal}}<div class="card-media">{{if and (eq $section.Layout "blog") .Meta}}<span class="date-badge">{{range .Meta}}{{.Value}}{{end}}</span>{{end}}<img src="{{.ImageLocal}}" alt="{{.Title}}" loading="lazy"></div>{{end}}
+        <div class="card-body">
+          {{if .Title}}<h3>{{if .Link}}<a href="{{localizeURL .Link $root.Locale $root.DefaultLocale}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h3>{{end}}
+          {{if .Text}}<p>{{.Text}}</p>{{end}}
+          {{if .Meta}}<dl class="card-meta">{{range .Meta}}<div><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>{{end}}
+          {{if .Link}}<a class="text-link" href="{{localizeURL .Link $root.Locale $root.DefaultLocale}}">{{if .LinkText}}{{.LinkText}}{{else}}{{tr $root.Locale "view_details"}} →{{end}}</a>{{end}}
+        </div>
+      </article>
+      {{end}}
+    </div>
+  </div>
+</section>
+{{else if eq $section.Kind "split_feature"}}
+{{$stacked := or (eq $section.Layout "stacked") (or (eq $section.Layout "stacked-image-right") (eq $section.Layout "stacked-centered"))}}
+<section id="{{if $section.Key}}{{$section.Key}}{{else}}feature-{{$index}}{{end}}" class="site-section section-split{{if $section.Layout}} layout-{{$section.Layout}}{{end}}">
+  {{if $stacked}}
+  <div class="container">
+    {{if $section.Heading}}<h2 class="split-section-heading">{{$section.Heading}}</h2>{{end}}
+    <div class="split-grid{{if eq $section.Layout "stacked-image-right"}} stack-image-right{{end}}">
+      <div class="split-media">
+        {{range $section.Images}}{{if .LocalPath}}<figure><img src="{{.LocalPath}}" alt="{{.Alt}}" loading="lazy">{{if .Alt}}<figcaption>{{.Alt}}</figcaption>{{end}}</figure>{{end}}{{end}}
+      </div>
+      <div class="split-copy">
+        {{if $section.Eyebrow}}<p class="eyebrow">{{$section.Eyebrow}}</p>{{end}}
+        {{range $section.Text}}<p>{{.}}</p>{{end}}
+        {{if $section.Cards}}
+          {{if eq $section.Layout "steps"}}<ol class="steps">{{range $section.Cards}}<li><h3>{{.Title}}</h3>{{if .Text}}<p>{{.Text}}</p>{{end}}</li>{{end}}</ol>{{else}}<div class="feature-cards">{{range $section.Cards}}<article><h3>{{.Title}}</h3>{{if .Text}}<p>{{.Text}}</p>{{end}}</article>{{end}}</div>{{end}}
+        {{end}}
+        {{if $section.Subheadings}}<ul class="feature-list">{{range $section.Subheadings}}<li>{{.}}</li>{{end}}</ul>{{end}}
+        {{if $section.CTAs}}<div class="actions">{{range $i, $cta := $section.CTAs}}{{if $cta.URL}}<a class="btn{{if eq $i 0}} btn-primary{{else}} btn-outline{{end}}" href="{{localizeURL $cta.URL $root.Locale $root.DefaultLocale}}"{{if isExternal $cta.URL}} target="_blank" rel="noopener noreferrer"{{end}}>{{$cta.Text}}</a>{{else}}<span class="btn btn-muted">{{$cta.Text}}</span>{{end}}{{end}}</div>{{end}}
+      </div>
+    </div>
+  </div>
+  {{else}}
+  <div class="container{{if $section.Images}} split-grid{{else}} split-single{{end}}">
+    <div class="split-media">
+      {{range $section.Images}}{{if .LocalPath}}<figure><img src="{{.LocalPath}}" alt="{{.Alt}}" loading="lazy">{{if .Alt}}<figcaption>{{.Alt}}</figcaption>{{end}}</figure>{{end}}{{end}}
+    </div>
+    <div class="split-copy">
+      {{if $section.Eyebrow}}<p class="eyebrow">{{$section.Eyebrow}}</p>{{end}}
+      {{if $section.Heading}}<h2>{{$section.Heading}}</h2>{{end}}
+      {{range $section.Text}}<p>{{.}}</p>{{end}}
+      {{if $section.Cards}}
+        {{if eq $section.Layout "steps"}}<ol class="steps">{{range $section.Cards}}<li><h3>{{.Title}}</h3>{{if .Text}}<p>{{.Text}}</p>{{end}}</li>{{end}}</ol>{{else}}<div class="feature-cards">{{range $section.Cards}}<article><h3>{{.Title}}</h3>{{if .Text}}<p>{{.Text}}</p>{{end}}</article>{{end}}</div>{{end}}
+      {{end}}
+      {{if $section.Subheadings}}<ul class="feature-list">{{range $section.Subheadings}}<li>{{.}}</li>{{end}}</ul>{{end}}
+      {{if $section.CTAs}}<div class="actions">{{range $i, $cta := $section.CTAs}}{{if $cta.URL}}<a class="btn{{if eq $i 0}} btn-primary{{else}} btn-outline{{end}}" href="{{localizeURL $cta.URL $root.Locale $root.DefaultLocale}}"{{if isExternal $cta.URL}} target="_blank" rel="noopener noreferrer"{{end}}>{{$cta.Text}}</a>{{else}}<span class="btn btn-muted">{{$cta.Text}}</span>{{end}}{{end}}</div>{{end}}
+    </div>
+  </div>
+  {{end}}
+</section>
+{{else if or (eq $section.Kind "stats_grid") (eq $section.Kind "stats_bar")}}
+<section id="{{if $section.Key}}{{$section.Key}}{{else}}stats-{{$index}}{{end}}" class="site-section section-stats{{if eq $section.Kind "stats_bar"}} stats-bar{{end}}{{if $section.Layout}} layout-{{$section.Layout}}{{end}}">
+  <div class="container">
+    {{if $section.Heading}}<h2>{{$section.Heading}}</h2>{{end}}
+    {{range $section.Text}}<p class="section-lead">{{.}}</p>{{end}}
+    <div class="stats-grid">
+      {{range $section.Cards}}
+      <article class="stat-card">
+        <span class="stat-icon" aria-hidden="true">{{if eq .Icon "sample"}}◆{{else if eq .Icon "delivery"}}➜{{else if eq .Icon "support"}}◉{{else if eq .Icon "satisfaction"}}★{{else if eq .Icon "stock"}}▦{{else if eq .Icon "years"}}✦{{else if eq .Icon "designs"}}◇{{else if eq .Icon "countries"}}◎{{else}}●{{end}}</span>
+        <div><strong>{{.Title}}</strong>{{if .Text}}<span>{{.Text}}</span>{{end}}</div>
+      </article>
+      {{end}}
+    </div>
+    {{if $section.CTAs}}<div class="actions">{{range $section.CTAs}}<a class="btn btn-primary" href="{{localizeURL .URL $root.Locale $root.DefaultLocale}}">{{.Text}}</a>{{end}}</div>{{end}}
+  </div>
+</section>
+{{else if eq $section.Kind "faq"}}
+<section id="{{if $section.Key}}{{$section.Key}}{{else}}faq-{{$index}}{{end}}" class="site-section section-faq{{if $section.Layout}} layout-{{$section.Layout}}{{end}}">
+  <div class="container{{if and (eq $section.Layout "split") $section.Images}} split-grid{{end}}">
+    <div>
+      {{if $section.Eyebrow}}<p class="eyebrow">{{$section.Eyebrow}}</p>{{end}}
+      {{if $section.Heading}}<h2>{{$section.Heading}}</h2>{{end}}
+      {{range $section.Text}}<p class="section-lead">{{.}}</p>{{end}}
+      <div class="faq-list">{{range $i, $item := $section.FAQs}}<details class="faq-item"{{if or (eq $i 0) (eq $root.Page.Template "catalog_item")}} open{{end}}><summary>{{$item.Question}}</summary>{{if $item.Answer}}<div class="faq-answer">{{$item.Answer}}</div>{{end}}</details>{{end}}</div>
+    </div>
+    {{if and (eq $section.Layout "split") $section.Images}}<div class="faq-media">{{range $section.Images}}{{if .LocalPath}}<img src="{{.LocalPath}}" alt="{{.Alt}}" loading="lazy">{{end}}{{end}}</div>{{end}}
+  </div>
+</section>
+{{else if eq $section.Kind "certifications"}}
+<section id="{{if $section.Key}}{{$section.Key}}{{else}}certifications-{{$index}}{{end}}" class="site-section section-certifications">
+  <div class="container">
+    {{if $section.Heading}}<h2>{{$section.Heading}}</h2>{{end}}
+    {{range $section.Text}}<p class="section-lead">{{.}}</p>{{end}}
+    <div class="certification-grid">{{range $section.Images}}{{if .LocalPath}}<figure><img src="{{.LocalPath}}" alt="{{.Alt}}" loading="lazy"></figure>{{end}}{{end}}</div>
+  </div>
+</section>
+{{else if eq $section.Kind "category_nav"}}
+<aside id="{{if $section.Key}}{{$section.Key}}{{else}}category-nav-{{$index}}{{end}}" class="category-sidebar" aria-label="{{$section.Heading}}">
+  {{if $section.Heading}}<h2>{{$section.Heading}}</h2>{{end}}
+  <nav>
+    {{range $section.Cards}}{{if .Link}}<a href="{{localizeURL .Link $root.Locale $root.DefaultLocale}}"{{if eq .Link $root.Route}} aria-current="page"{{end}}>{{if .LinkText}}{{.LinkText}}{{else}}{{.Title}}{{end}}</a>{{end}}{{end}}
+  </nav>
+</aside>
+{{else if eq $section.Kind "catalog_browser"}}
+<section id="{{if $section.Key}}{{$section.Key}}{{else}}catalog-{{$index}}{{end}}" class="site-section section-catalog">
+  <div class="container catalog-layout">
+    <aside class="catalog-sidebar">
+      <h2>{{tr $root.Locale "catalogue"}}</h2>
+      <nav aria-label="{{tr $root.Locale "catalogue"}}">
+        <a href="{{localizeURL "/production-center" $root.Locale $root.DefaultLocale}}">{{tr $root.Locale "all_categories"}}</a>
+        {{range $root.Site.Footer}}{{if eq .Kind "catalogue"}}{{range .Links}}<a href="{{localizeURL .URL $root.Locale $root.DefaultLocale}}">{{.Text}}</a>{{end}}{{end}}{{end}}
+      </nav>
+    </aside>
+    <div class="catalog-results">
+      {{if $section.Heading}}<h2>{{$section.Heading}}</h2>{{end}}
+      {{range $section.Text}}<p class="section-lead">{{.}}</p>{{end}}
+      <div class="product-grid">
+        {{range $section.Cards}}
+        <article class="product-card">
+          {{if .ImageLocal}}<a class="product-card-media" href="{{localizeURL .Link $root.Locale $root.DefaultLocale}}"><img src="{{.ImageLocal}}" alt="{{.Title}}" loading="lazy"></a>{{end}}
+          <div class="product-card-body">
+            {{if .Title}}<h3><a href="{{localizeURL .Link $root.Locale $root.DefaultLocale}}">{{.Title}}</a></h3>{{end}}
+            {{if .Text}}<p>{{.Text}}</p>{{end}}
+            {{if .Meta}}<dl class="card-meta">{{range .Meta}}<div><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>{{end}}
+            {{if .Link}}<a class="text-link" href="{{localizeURL .Link $root.Locale $root.DefaultLocale}}">{{if .LinkText}}{{.LinkText}}{{else}}{{tr $root.Locale "view_details"}} →{{end}}</a>{{end}}
+          </div>
+        </article>
+        {{end}}
+      </div>
+    </div>
+  </div>
+</section>
+{{else if eq $section.Kind "product_detail"}}
+<section id="{{if $section.Key}}{{$section.Key}}{{else}}product-detail{{end}}" class="site-section section-product-detail">
+  <div class="container">
+    <nav class="breadcrumb" aria-label="{{tr $root.Locale "breadcrumb"}}"><a href="{{localizeURL "/" $root.Locale $root.DefaultLocale}}">{{tr $root.Locale "home"}}</a><span>/</span><a href="{{localizeURL "/production-center" $root.Locale $root.DefaultLocale}}">{{tr $root.Locale "catalogue"}}</a><span>/</span><span>{{$section.Heading}}</span></nav>
+    <div class="product-hero-grid">
+      <div class="product-gallery">
+        {{range $i, $image := $section.Images}}{{if .LocalPath}}{{if eq $i 0}}<img class="product-main-image" data-gallery-main src="{{.LocalPath}}" alt="{{.Alt}}" width="700" height="1050">{{end}}{{end}}{{end}}
+        <div class="gallery-thumbs">
+          {{range $i, $image := $section.Images}}{{if .LocalPath}}{{if lt $i 5}}<button type="button" class="gallery-thumb{{if eq $i 0}} active{{end}}" data-gallery-thumb="{{.LocalPath}}" aria-label="View image {{add $i 1}}"><img src="{{.LocalPath}}" alt="{{.Alt}}" loading="lazy"></button>{{end}}{{end}}{{end}}
+        </div>
+      </div>
+      <div class="product-summary">
+        <p class="eyebrow">{{tr $root.Locale "product_details"}}</p>
+        <h1>{{$section.Heading}}</h1>
+        {{if $section.Subheadings}}<p class="product-type">{{range $i, $sub := $section.Subheadings}}{{if $i}} · {{end}}{{$sub}}{{end}}</p>{{end}}
+        {{if $section.Label}}<p class="product-sku">{{$section.Label}}</p>{{end}}
+        {{range $section.Text}}<p>{{.}}</p>{{end}}
+        {{range $section.Tables}}
+        <div class="spec-list">
+          {{range .Rows}}<div><span>{{index . 0}}</span><strong>{{if gt (len .) 1}}{{index . 1}}{{end}}</strong></div>{{end}}
+        </div>
+        {{end}}
+        {{if $section.CTAs}}<div class="actions">{{range $i, $cta := $section.CTAs}}{{if $cta.URL}}<a class="btn{{if eq $i 0}} btn-primary{{else}} btn-outline{{end}}" href="{{localizeURL $cta.URL $root.Locale $root.DefaultLocale}}">{{$cta.Text}}</a>{{end}}{{end}}</div>{{end}}
+      </div>
+    </div>
+  </div>
+</section>
+{{else if eq $section.Kind "product_grid"}}
+<section id="{{if $section.Key}}{{$section.Key}}{{else}}products-{{$index}}{{end}}" class="site-section section-product-grid{{if $section.Layout}} layout-{{$section.Layout}}{{end}}">
+  <div class="container">
+    <div class="section-inline-head">
+      <div>
+        {{if $section.Eyebrow}}<p class="eyebrow">{{$section.Eyebrow}}</p>{{end}}
+        {{if $section.Heading}}<h2>{{$section.Heading}}</h2>{{end}}
+      </div>
+      {{if $section.CTAs}}{{range $section.CTAs}}<a class="inline-link" href="{{localizeURL .URL $root.Locale $root.DefaultLocale}}">{{.Text}} →</a>{{end}}{{end}}
+    </div>
+    {{range $section.Text}}<p class="section-lead">{{.}}</p>{{end}}
+    <div class="product-grid">
+      {{range $section.Cards}}
+      <article class="product-card">
+        {{if .ImageLocal}}<a class="product-card-media" href="{{localizeURL .Link $root.Locale $root.DefaultLocale}}"><img src="{{.ImageLocal}}" alt="{{.Title}}" loading="lazy"></a>{{end}}
+        <div class="product-card-body">
+          <h3><a href="{{localizeURL .Link $root.Locale $root.DefaultLocale}}">{{.Title}}</a></h3>
+          {{if .Text}}<p>{{.Text}}</p>{{end}}
+          {{if and .Meta (ne $section.Layout "blog")}}<dl class="card-meta">{{range .Meta}}<div><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>{{end}}
+          <a class="text-link" href="{{localizeURL .Link $root.Locale $root.DefaultLocale}}">{{if .LinkText}}{{.LinkText}}{{else}}{{tr $root.Locale "view_details"}} →{{end}}</a>
+        </div>
+      </article>
+      {{end}}
+    </div>
+  </div>
+</section>
+{{else if eq $section.Kind "cta"}}
+<section id="{{if $section.Key}}{{$section.Key}}{{else}}cta-{{$index}}{{end}}" class="site-section section-cta{{if $section.Layout}} layout-{{$section.Layout}}{{end}}">
+  <div class="container">
+    {{if $section.Heading}}<h2>{{$section.Heading}}</h2>{{end}}
+    {{range $section.Text}}<p>{{.}}</p>{{end}}
+    {{if $section.CTAs}}<div class="actions">{{range $i, $cta := $section.CTAs}}{{if $cta.URL}}<a class="btn{{if eq $i 0}} btn-light{{else}} btn-light-outline{{end}}" href="{{localizeURL $cta.URL $root.Locale $root.DefaultLocale}}">{{$cta.Text}}</a>{{end}}{{end}}</div>{{end}}
+  </div>
+</section>
+{{else if eq $section.Kind "contact_info"}}
+<section id="{{if $section.Key}}{{$section.Key}}{{else}}contact-info-{{$index}}{{end}}" class="site-section section-contact-info">
+  <div class="container">
+    {{if $section.Heading}}<h2>{{$section.Heading}}</h2>{{end}}
+    {{range $section.Text}}<p class="section-lead">{{.}}</p>{{end}}
+    <div class="contact-cards">
+      {{range $section.Cards}}
+      <article class="contact-card">
+        <span class="contact-icon" aria-hidden="true">{{if eq .Icon "phone"}}☎{{else if eq .Icon "chat"}}◉{{else if eq .Icon "mail"}}✉{{else if eq .Icon "pin"}}⌖{{else}}●{{end}}</span>
+        <h3>{{.Title}}</h3>
+        {{if .Text}}<p>{{.Text}}</p>{{end}}
+        {{if .Link}}<a href="{{localizeURL .Link $root.Locale $root.DefaultLocale}}"{{if isExternal .Link}} target="_blank" rel="noopener noreferrer"{{end}}>{{if .LinkText}}{{.LinkText}}{{else}}{{.Link}}{{end}}</a>{{end}}
+      </article>
+      {{end}}
+    </div>
+  </div>
+</section>
+{{else if or (eq $section.Kind "contact_form") (eq $section.Kind "comment_form")}}
+<section id="{{if $section.Key}}{{$section.Key}}{{else}}form-{{$index}}{{end}}" class="site-section section-contact-form">
+  <div class="container{{if eq $section.Layout "split"}} split-grid{{end}}">
+    {{if and (eq $section.Layout "split") $section.Images}}
+    <div class="contact-media">
+      {{range $section.Images}}{{if .LocalPath}}<img src="{{.LocalPath}}" alt="{{.Alt}}" loading="lazy">{{end}}{{end}}
     </div>
     {{end}}
-    {{if $section.FAQs}}
-    <div class="faq-list">{{range $section.FAQs}}<details class="faq-item"><summary>{{.Question}}</summary>{{if .Answer}}<div class="faq-answer">{{.Answer}}</div>{{end}}</details>{{end}}</div>
-    {{end}}
-    {{if $section.Form}}{{template "site-form" (formContext $section)}}
-    {{end}}
-    {{if $section.CTAs}}
-    <div class="actions">{{range $section.CTAs}}{{if .URL}}<a class="btn" href="{{.URL}}"{{if isExternal .URL}} target="_blank" rel="noopener noreferrer"{{end}}>{{.Text}}</a>{{else}}<span class="btn btn-muted">{{.Text}}</span>{{end}}{{end}}</div>
-    {{end}}
+    <div class="contact-content">
+      {{if $section.Eyebrow}}<p class="eyebrow">{{$section.Eyebrow}}</p>{{end}}
+      {{if $section.Heading}}<h2>{{$section.Heading}}</h2>{{end}}
+      {{range $section.Text}}<p>{{.}}</p>{{end}}
+      {{if $section.CTAs}}<div class="actions">{{range $section.CTAs}}<a class="btn btn-primary" href="{{localizeURL .URL $root.Locale $root.DefaultLocale}}">{{.Text}}</a>{{end}}</div>{{end}}
+      {{if and $section.Form (eq $section.Kind "contact_form")}}{{template "site-form" (formContext $section $root.Locale)}}{{end}}
+    </div>
+  </div>
+</section>
+{{else}}
+<section id="{{if $section.Key}}{{$section.Key}}{{else}}section-{{$index}}{{end}}" class="site-section section-{{$section.Kind}}{{if $section.Layout}} layout-{{$section.Layout}}{{end}}">
+  <div class="container{{if and $section.Images (or (eq $section.Layout "image-right") (eq $section.Layout "image-left"))}} split-grid{{end}}">
+    <div class="rich-copy">
+      {{if $section.Eyebrow}}<p class="eyebrow">{{$section.Eyebrow}}</p>{{end}}
+      {{if $section.Heading}}<h2>{{$section.Heading}}</h2>{{end}}
+      {{range $section.Text}}<p>{{.}}</p>{{end}}
+      {{if $section.Cards}}<div class="feature-cards">{{range $section.Cards}}<article><h3>{{.Title}}</h3>{{if .Text}}<p>{{.Text}}</p>{{end}}</article>{{end}}</div>{{end}}
+      {{if $section.Subheadings}}<ul class="feature-list">{{range $section.Subheadings}}<li>{{.}}</li>{{end}}</ul>{{end}}
+      {{if $section.CTAs}}<div class="actions">{{range $i, $cta := $section.CTAs}}{{if $cta.URL}}<a class="btn{{if eq $i 0}} btn-primary{{else}} btn-outline{{end}}" href="{{localizeURL $cta.URL $root.Locale $root.DefaultLocale}}"{{if isExternal $cta.URL}} target="_blank" rel="noopener noreferrer"{{end}}>{{$cta.Text}}</a>{{else}}<span class="btn">{{$cta.Text}}</span>{{end}}{{end}}</div>{{end}}
+      {{if $section.Tables}}{{range $section.Tables}}<div class="table-wrap"><table>{{if .Headers}}<thead><tr>{{range .Headers}}<th scope="col">{{.}}</th>{{end}}</tr></thead>{{end}}<tbody>{{range .Rows}}<tr>{{range $i, $cell := .}}{{if eq $i 0}}<th scope="row">{{$cell}}</th>{{else}}<td>{{$cell}}</td>{{end}}{{end}}</tr>{{end}}</tbody></table></div>{{end}}{{end}}
+    </div>
+    {{if and $section.Images (or (eq $section.Layout "image-right") (eq $section.Layout "image-left"))}}<div class="split-media">{{range $section.Images}}{{if .LocalPath}}<figure><img src="{{.LocalPath}}" alt="{{.Alt}}" loading="lazy"></figure>{{end}}{{end}}</div>{{end}}
+    {{if and $section.Images (not (or (eq $section.Layout "image-right") (eq $section.Layout "image-left")))}}<div class="media-grid">{{range $section.Images}}{{if .LocalPath}}<figure><img src="{{.LocalPath}}" alt="{{.Alt}}" loading="lazy"></figure>{{end}}{{end}}</div>{{end}}
+    {{if $section.FAQs}}<div class="faq-list">{{range $i, $item := $section.FAQs}}<details class="faq-item"{{if eq $i 0}} open{{end}}><summary>{{$item.Question}}</summary><div class="faq-answer">{{$item.Answer}}</div></details>{{end}}</div>{{end}}
+    {{if and $section.Form (ne $section.Kind "contact_form")}}{{template "site-form" (formContext $section $root.Locale)}}{{end}}
   </div>
 </section>
 {{end}}
 {{end}}
-
-{{define "site-form"}}
-<form class="site-form" method="{{.Method}}" action="/forms/{{.Key}}" data-site-form="{{.Key}}">
-  {{range .Fields}}
-  <label class="form-field">
-    <span>{{if .Label}}{{.Label}}{{else}}{{.Name}}{{end}}{{if .Required}} *{{end}}</span>
-    {{if eq .Type "textarea"}}<textarea name="{{.Name}}" placeholder="{{.Placeholder}}" {{if .Required}}required{{end}} rows="4"></textarea>
-    {{else if eq .Type "select"}}<select name="{{.Name}}" {{if .Required}}required{{end}}><option value="">Please select</option></select>
-    {{else}}<input name="{{.Name}}" type="{{inputType .Type}}" placeholder="{{.Placeholder}}" {{if .Required}}required{{end}}>
-    {{end}}
-  </label>
-  {{end}}
-  <button class="btn" type="submit">Submit</button>
-  <p class="form-status" role="status" aria-live="polite"></p>
-</form>{{end}}
+{{end}}

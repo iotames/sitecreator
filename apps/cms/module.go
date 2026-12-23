@@ -1,0 +1,152 @@
+// Package cms 提供站点内容管理 API、EasyAdmin 管理页面接入和公开站点运行时。
+package cms
+
+import (
+	"context"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	"github.com/iotames/easyadmin/apps/system"
+	"github.com/iotames/easyadmin/infra/audit"
+	"github.com/iotames/easyadmin/infra/db"
+	"github.com/iotames/easyadmin/infra/httpapi"
+	"github.com/iotames/easyadmin/infra/logx"
+	"github.com/iotames/easyadmin/kernel/module"
+	"github.com/iotames/sitecreator/internal/cmsstore"
+	"github.com/iotames/sitecreator/lib/rendering"
+)
+
+const (
+	PermissionRead  = "sitecreator.cms.read"
+	PermissionWrite = "sitecreator.cms.write"
+)
+
+// Module 持有 CMS 仓储、授权依赖、渲染缓存和公开站点服务。
+type Module struct {
+	db     *db.DB
+	logger *logx.Logger
+	store  *cmsstore.Store
+	auth   *system.System
+	audit  audit.Recorder
+
+	siteDir    *string
+	siteKey    *string
+	siteListen *string
+
+	renderMu        sync.RWMutex
+	renderer        *rendering.Renderer
+	renderSignature string
+	previewMu       sync.Mutex
+	siteServer      *publicSiteServer
+}
+
+// New 使用 EasyAdmin 托管数据库和日志构造 CMS 模块。
+func New(database *db.DB, logger *logx.Logger) (*Module, error) {
+	store, err := cmsstore.New(database)
+	if err != nil {
+		return nil, err
+	}
+	siteDir := filepath.ToSlash(filepath.Join("data", "sites", "jianyetextiles"))
+	siteKey := "jianyetextiles"
+	siteListen := "127.0.0.1:19528"
+	return &Module{
+		db:         database,
+		logger:     logger,
+		store:      store,
+		auth:       system.NewSystem(database, httpapi.NewCatalog(), nil),
+		audit:      audit.NewSQLRecorder(database),
+		siteDir:    &siteDir,
+		siteKey:    &siteKey,
+		siteListen: &siteListen,
+	}, nil
+}
+
+func (m *Module) Manifest() module.Manifest {
+	return module.Manifest{
+		ID:          "sitecreator.cms",
+		Version:     "0.1.0",
+		Description: "SiteCreator 页面内容管理与动态站点运行时",
+		Pages: []module.PageMeta{
+			{ID: "sitecreator.cms", Title: "站点内容管理", Path: "/sitecreator/cms", Menu: "SiteCreator", Order: 10, Perm: PermissionRead},
+		},
+		Permissions: []module.PermissionMeta{
+			{Code: PermissionRead, Name: "查看 SiteCreator 站点内容"},
+			{Code: PermissionWrite, Name: "编辑 SiteCreator 站点内容"},
+		},
+	}
+}
+
+// Declare 登记站点工作目录、项目标识和公开监听地址；变更后需要重启进程。
+func (m *Module) Declare(reg module.ConfigRegistrar) error {
+	if err := reg.Register(m.siteDir, "SITECREATOR_SITE_DIR", *m.siteDir, "站点实例目录",
+		module.ConfigMeta{Group: "sitecreator", Order: 10, HotReload: module.HotReloadRestart},
+		"由 sitecreator generate 生成的站点目录，包含 templates、static 与 runtime-manifest.json"); err != nil {
+		return err
+	}
+	if err := reg.Register(m.siteKey, "SITECREATOR_SITE_KEY", *m.siteKey, "站点项目标识",
+		module.ConfigMeta{Group: "sitecreator", Order: 11, HotReload: module.HotReloadRestart}); err != nil {
+		return err
+	}
+	return reg.Register(m.siteListen, "SITECREATOR_SITE_LISTEN", *m.siteListen, "公开站点监听地址",
+		module.ConfigMeta{Group: "sitecreator", Order: 12, HotReload: module.HotReloadRestart},
+		"仿站公开访问地址，默认只监听本机 127.0.0.1:19528")
+}
+
+func (m *Module) Register(reg module.Registrar) error {
+	routes := []struct {
+		pattern string
+		perm    string
+		handler http.Handler
+	}{
+		{"GET /api/sitecreator/cms/sites", PermissionRead, http.HandlerFunc(m.handleListSites)},
+		{"GET /api/sitecreator/cms/site", PermissionRead, http.HandlerFunc(m.handleGetSite)},
+		{"PUT /api/sitecreator/cms/site", PermissionWrite, http.HandlerFunc(m.handleUpdateSite)},
+		{"GET /api/sitecreator/cms/pages", PermissionRead, http.HandlerFunc(m.handleListPages)},
+		{"GET /api/sitecreator/cms/page", PermissionRead, http.HandlerFunc(m.handleGetPage)},
+		{"PUT /api/sitecreator/cms/page", PermissionWrite, http.HandlerFunc(m.handleUpdatePage)},
+		{"GET /api/sitecreator/cms/page/revisions", PermissionRead, http.HandlerFunc(m.handleListRevisions)},
+		{"POST /api/sitecreator/cms/page/restore", PermissionWrite, http.HandlerFunc(m.handleRestoreRevision)},
+	}
+	for _, route := range routes {
+		if err := reg.Handle(route.pattern, m.protected(route.perm, route.handler)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Start 在权限同步之后灌入种子内容、启动公开站点，并保持现有 CMS 内容为事实源。
+func (m *Module) Start(ctx context.Context) error {
+	if err := m.prepare(ctx); err != nil {
+		return err
+	}
+	return m.startPublicSite(ctx)
+}
+
+// Stop 优雅关闭公开站点监听。
+func (m *Module) Stop(ctx context.Context) error {
+	return m.stopPublicSite(ctx)
+}
+
+func (m *Module) siteDirValue() string {
+	if m == nil || m.siteDir == nil || strings.TrimSpace(*m.siteDir) == "" {
+		return filepath.ToSlash(filepath.Join("data", "sites", "jianyetextiles"))
+	}
+	return filepath.Clean(strings.TrimSpace(*m.siteDir))
+}
+
+func (m *Module) siteKeyValue() string {
+	if m != nil && m.siteKey != nil && strings.TrimSpace(*m.siteKey) != "" {
+		return strings.TrimSpace(*m.siteKey)
+	}
+	return "jianyetextiles"
+}
+
+func (m *Module) siteListenValue() string {
+	if m == nil || m.siteListen == nil || strings.TrimSpace(*m.siteListen) == "" {
+		return "127.0.0.1:19528"
+	}
+	return strings.TrimSpace(*m.siteListen)
+}

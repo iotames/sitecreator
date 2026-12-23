@@ -1,6 +1,6 @@
 # P5 — 动态 Runtime 与可视化编辑实施计划
 
-状态：待实施。
+状态：部分实施。Runtime Manifest/Route、Go Template 渲染、按模板签名重载、SQLite 内容持久化、原生 ESM 结构化编辑和公开预览已实现；独立 Component Registry、完整主题令牌编辑、Production Release Snapshot 与质量门禁尚未实现。
 
 | STEP | 交付物 | 依赖 | 验证 |
 |---|---|---|---|

@@ -63,7 +63,9 @@ type Heading struct {
 type Section struct {
 	Key         string   `json:"key"`
 	Kind        string   `json:"kind"`
+	Layout      string   `json:"layout,omitempty"`
 	Label       string   `json:"label,omitempty"`
+	Eyebrow     string   `json:"eyebrow,omitempty"`
 	Heading     string   `json:"heading,omitempty"`
 	Subheadings []string `json:"subheadings,omitempty"`
 	Text        []string `json:"text,omitempty"`
@@ -89,6 +91,8 @@ type Card struct {
 	Image      string     `json:"image,omitempty"`
 	ImageLocal string     `json:"image_local,omitempty"`
 	Link       string     `json:"link,omitempty"`
+	LinkText   string     `json:"link_text,omitempty"`
+	Icon       string     `json:"icon,omitempty"`
 	Meta       []MetaItem `json:"meta,omitempty"`
 }
 

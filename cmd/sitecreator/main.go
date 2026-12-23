@@ -14,11 +14,14 @@ import (
 
 	"github.com/iotames/easyadmin"
 	"github.com/iotames/easyadmin/kernel/module"
+	sitecms "github.com/iotames/sitecreator/apps/cms"
 	"github.com/iotames/sitecreator/apps/factory"
+	appwebui "github.com/iotames/sitecreator/apps/webui"
 	"github.com/iotames/sitecreator/lib/agent"
 	"github.com/iotames/sitecreator/lib/analysis"
 	"github.com/iotames/sitecreator/lib/capture"
 	"github.com/iotames/sitecreator/lib/rendering"
+	_ "modernc.org/sqlite"
 )
 
 func run(ctx context.Context) (runErr error) {
@@ -39,9 +42,14 @@ func run(ctx context.Context) (runErr error) {
 		runErr = errors.Join(runErr, supervisor.Stop(shutdownCtx))
 	}()
 
-	app := easyadmin.New().UseFactory(func(deps easyadmin.RuntimeDeps) (module.Module, error) {
-		return factory.NewWithRuntime(toolRegistry, executorRegistry, deps.DB, deps.Tasks)
-	})
+	app := easyadmin.New().
+		UseFactory(func(deps easyadmin.RuntimeDeps) (module.Module, error) {
+			return factory.NewWithRuntime(toolRegistry, executorRegistry, deps.DB, deps.Tasks)
+		}).
+		UseFactory(func(deps easyadmin.RuntimeDeps) (module.Module, error) {
+			return sitecms.New(deps.DB, deps.Logger)
+		}).
+		WithWebAssets(appwebui.Assets())
 	return app.Run(ctx)
 }
 

@@ -1,6 +1,6 @@
 # P4 — 结构化内容、素材与工作流实施计划
 
-状态：待实施。
+状态：部分实施。当前已有站点/页面结构化内容、SQLite 版本历史与恢复、CMS API/WebUI 和公开 Runtime；通用 Content Type Registry、Entry/关系、Asset 权利/来源、本地化与 Editorial 尚未实现。
 
 | STEP | 交付物 | 依赖 | 验证 |
 |---|---|---|---|

@@ -1,0 +1,194 @@
+package cmsstore
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/iotames/easyadmin/infra/db"
+	"github.com/iotames/sitecreator/lib/rendering"
+)
+
+var (
+	ErrNotFound = errors.New("cmsstore: record not found")
+	ErrConflict = errors.New("cmsstore: version conflict")
+)
+
+// ConflictError 携带当前版本号，便于 API 返回可恢复的并发冲突信息。
+type ConflictError struct {
+	CurrentVersion int64
+}
+
+func (e *ConflictError) Error() string {
+	return fmt.Sprintf("cmsstore: version conflict, current version is %d", e.CurrentVersion)
+}
+
+func (e *ConflictError) Unwrap() error { return ErrConflict }
+
+// ValidationError 携带可直接映射到 API 字段错误的校验信息。
+type ValidationError struct {
+	Fields map[string][]string
+}
+
+func (e *ValidationError) Error() string {
+	if e == nil {
+		return ""
+	}
+	return fmt.Sprintf("cmsstore: validation failed: %v", e.Fields)
+}
+
+type SiteRecord struct {
+	ProjectKey string
+	Name       string
+	Version    int64
+	Document   rendering.SiteContent
+	UpdatedAt  time.Time
+	UpdatedBy  string
+	PageCount  int
+}
+
+type PageRecord struct {
+	ProjectKey string
+	Route      string
+	Title      string
+	Template   string
+	Version    int64
+	Document   rendering.PageContent
+	UpdatedAt  time.Time
+	UpdatedBy  string
+}
+
+type PageSummary struct {
+	Route     string    `json:"route"`
+	Title     string    `json:"title"`
+	Template  string    `json:"template"`
+	Version   int64     `json:"version"`
+	UpdatedAt time.Time `json:"updated_at"`
+	UpdatedBy string    `json:"updated_by,omitempty"`
+}
+
+type RevisionSummary struct {
+	Version   int64     `json:"version"`
+	CreatedAt time.Time `json:"created_at"`
+	CreatedBy string    `json:"created_by,omitempty"`
+}
+
+type RevisionRecord struct {
+	Version   int64
+	Document  rendering.PageContent
+	CreatedAt time.Time
+	CreatedBy string
+}
+
+type Store struct {
+	db *db.DB
+}
+
+func validationError(fields map[string][]string) error {
+	if len(fields) == 0 {
+		return nil
+	}
+	return &ValidationError{Fields: fields}
+}
+
+func validateSite(site *rendering.SiteContent) error {
+	fields := map[string][]string{}
+	site.ProjectKey = strings.TrimSpace(site.ProjectKey)
+	site.Name = strings.TrimSpace(site.Name)
+	rawDefault := strings.TrimSpace(site.DefaultLocale)
+	if rawDefault == "" {
+		rawDefault = strings.TrimSpace(site.Language)
+	}
+	if rawDefault != "" && !rendering.SupportedLocale(rawDefault) {
+		fields["default_locale"] = []string{"默认语言仅支持 en-US 或 zh-CN"}
+	}
+	for _, locale := range site.Locales {
+		if !rendering.SupportedLocale(locale.Code) {
+			fields["locales"] = []string{"启用的语言仅支持 en-US 与 zh-CN"}
+			break
+		}
+	}
+	for code := range site.Translations {
+		if !rendering.SupportedLocale(code) {
+			fields["translations"] = []string{"翻译内容仅支持 en-US 与 zh-CN"}
+			break
+		}
+	}
+	if site.Name == "" {
+		fields["name"] = []string{"站点名称不能为空"}
+	} else if len([]rune(site.Name)) > 200 {
+		fields["name"] = []string{"站点名称不能超过 200 个字符"}
+	}
+	if site.SchemaVersion != "" && site.SchemaVersion != rendering.SchemaVersion {
+		fields["schema_version"] = []string{"不支持的站点内容 Schema 版本"}
+	}
+	if len(fields) > 0 {
+		return validationError(fields)
+	}
+	site.DefaultLocale = rendering.NormalizeLocaleCode(rawDefault)
+	if site.DefaultLocale == "" {
+		site.DefaultLocale = rendering.LocaleEnglish
+	}
+	for _, locale := range site.Locales {
+		if rendering.NormalizeLocaleCode(locale.Code) == site.DefaultLocale && !locale.Enabled {
+			fields["locales"] = []string{"默认语言必须保持启用"}
+		}
+	}
+	if len(fields) > 0 {
+		return validationError(fields)
+	}
+	normalized := rendering.NormalizeSiteContent(*site)
+	*site = normalized
+	site.SchemaVersion = rendering.SchemaVersion
+	return validationError(fields)
+}
+
+func validatePage(route string, page *rendering.PageContent) error {
+	fields := map[string][]string{}
+	route = rendering.NormalizeRoute(route)
+	if route == "" {
+		fields["route"] = []string{"页面路由不能为空"}
+	}
+	if page.Route != "" && rendering.NormalizeRoute(page.Route) != route {
+		fields["route"] = []string{"请求路由与页面内容路由不一致"}
+	}
+	page.Route = route
+	page.Title = strings.TrimSpace(page.Title)
+	page.Description = strings.TrimSpace(page.Description)
+	page.Template = strings.TrimSpace(page.Template)
+	if page.Title == "" {
+		fields["title"] = []string{"页面标题不能为空"}
+	} else if len([]rune(page.Title)) > 300 {
+		fields["title"] = []string{"页面标题不能超过 300 个字符"}
+	}
+	if len([]rune(page.Description)) > 1000 {
+		fields["description"] = []string{"页面摘要不能超过 1000 个字符"}
+	}
+	if page.Template == "" {
+		fields["template"] = []string{"页面模板不能为空"}
+	}
+	if len(page.Sections) > 500 {
+		fields["sections"] = []string{"页面区块数量不能超过 500"}
+	}
+	for code, translation := range page.Translations {
+		if !rendering.SupportedLocale(code) {
+			fields["translations"] = []string{"翻译内容仅支持 en-US 与 zh-CN"}
+			break
+		}
+		if len([]rune(strings.TrimSpace(translation.Title))) > 300 {
+			fields["translations."+code+".title"] = []string{"页面标题不能超过 300 个字符"}
+		}
+		if len([]rune(strings.TrimSpace(translation.Description))) > 1000 {
+			fields["translations."+code+".description"] = []string{"页面摘要不能超过 1000 个字符"}
+		}
+		if len(translation.Sections) > 500 {
+			fields["translations."+code+".sections"] = []string{"页面区块数量不能超过 500"}
+		}
+	}
+	if page.SchemaVersion != "" && page.SchemaVersion != rendering.SchemaVersion {
+		fields["schema_version"] = []string{"不支持的页面内容 Schema 版本"}
+	}
+	page.SchemaVersion = rendering.SchemaVersion
+	return validationError(fields)
+}

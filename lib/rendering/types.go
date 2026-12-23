@@ -40,28 +40,33 @@ type RouteRecord struct {
 
 // SiteContent 是站点级设置。
 type SiteContent struct {
-	SchemaVersion string                `json:"schema_version"`
-	ProjectKey    string                `json:"project_key"`
-	Name          string                `json:"name"`
-	Language      string                `json:"language,omitempty"`
-	SourceURL     string                `json:"source_url"`
-	GeneratedAt   time.Time             `json:"generated_at"`
-	Navigation    []analysis.NavItem    `json:"navigation"`
-	DesignTokens  analysis.DesignTokens `json:"design_tokens"`
-	Constraints   []string              `json:"constraints,omitempty"`
-	OpenQuestions []string              `json:"open_questions,omitempty"`
+	SchemaVersion string                      `json:"schema_version"`
+	ProjectKey    string                      `json:"project_key"`
+	Name          string                      `json:"name"`
+	Language      string                      `json:"language,omitempty"`
+	DefaultLocale string                      `json:"default_locale,omitempty"`
+	Locales       []LocaleConfig              `json:"locales,omitempty"`
+	Translations  map[string]SiteLocalization `json:"translations,omitempty"`
+	Footer        []FooterColumn              `json:"footer,omitempty"`
+	SourceURL     string                      `json:"source_url"`
+	GeneratedAt   time.Time                   `json:"generated_at"`
+	Navigation    []analysis.NavItem          `json:"navigation"`
+	DesignTokens  analysis.DesignTokens       `json:"design_tokens"`
+	Constraints   []string                    `json:"constraints,omitempty"`
+	OpenQuestions []string                    `json:"open_questions,omitempty"`
 }
 
 // PageContent 是单页的结构化内容与区块。
 type PageContent struct {
-	SchemaVersion string             `json:"schema_version"`
-	Route         string             `json:"route"`
-	Template      string             `json:"template"`
-	Title         string             `json:"title"`
-	Description   string             `json:"description,omitempty"`
-	SourceURL     string             `json:"source_url,omitempty"`
-	Sections      []analysis.Section `json:"sections"`
-	FormKeys      []string           `json:"form_keys,omitempty"`
+	SchemaVersion string                      `json:"schema_version"`
+	Route         string                      `json:"route"`
+	Template      string                      `json:"template"`
+	Title         string                      `json:"title"`
+	Description   string                      `json:"description,omitempty"`
+	Translations  map[string]PageLocalization `json:"translations,omitempty"`
+	SourceURL     string                      `json:"source_url,omitempty"`
+	Sections      []analysis.Section          `json:"sections"`
+	FormKeys      []string                    `json:"form_keys,omitempty"`
 }
 
 // CollectionRecord 汇总分类页和其卡片条目。

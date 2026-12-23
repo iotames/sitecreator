@@ -28,30 +28,88 @@ type Renderer struct {
 }
 
 type renderData struct {
-	Site SiteContent
-	Page PageContent
+	Site          SiteContent
+	Page          PageContent
+	Route         string
+	Locale        string
+	DefaultLocale string
+	IsDefault     bool
+	LanguageLinks []languageLink
+}
+
+type languageLink struct {
+	Code       string
+	Label      string
+	ShortLabel string
+	URL        string
+	Current    bool
 }
 
 // Load 从站点实例目录加载运行时清单、内容与模板。
 func Load(siteDir string) (*Renderer, error) {
-	manifest, err := loadJSON[Manifest](filepath.Join(siteDir, "runtime-manifest.json"))
+	manifest, err := LoadManifest(siteDir)
 	if err != nil {
 		return nil, err
+	}
+	site, pages, err := LoadContent(siteDir)
+	if err != nil {
+		return nil, err
+	}
+	return compileRenderer(siteDir, manifest, site, pages)
+}
+
+// LoadManifest 读取站点实例的运行时清单。
+func LoadManifest(siteDir string) (Manifest, error) {
+	return loadJSON[Manifest](filepath.Join(siteDir, "runtime-manifest.json"))
+}
+
+// LoadContent 读取站点级内容与页面内容文件。
+func LoadContent(siteDir string) (SiteContent, []PageContent, error) {
+	manifest, err := LoadManifest(siteDir)
+	if err != nil {
+		return SiteContent{}, nil, err
 	}
 	site, err := loadJSON[SiteContent](filepath.Join(siteDir, filepath.FromSlash(manifest.ContentFiles["site"])))
 	if err != nil {
-		return nil, err
+		return SiteContent{}, nil, err
 	}
 	pages, err := loadJSON[[]PageContent](filepath.Join(siteDir, filepath.FromSlash(manifest.ContentFiles["pages"])))
 	if err != nil {
+		return SiteContent{}, nil, err
+	}
+	return site, pages, nil
+}
+
+// LoadWithContent 使用外部提供的内容编译渲染器；模板与静态资源仍从站点目录加载。
+func LoadWithContent(siteDir string, site SiteContent, pages []PageContent) (*Renderer, error) {
+	manifest, err := LoadManifest(siteDir)
+	if err != nil {
 		return nil, err
 	}
+	return compileRenderer(siteDir, manifest, site, pages)
+}
+
+func compileRenderer(siteDir string, manifest Manifest, site SiteContent, pages []PageContent) (*Renderer, error) {
+	site = NormalizeSiteContent(site)
 	funcs := template.FuncMap{
 		"siteLang": func(site SiteContent) string {
-			if strings.TrimSpace(site.Language) != "" {
-				return site.Language
+			if value := NormalizeLocaleCode(site.Language); SupportedLocale(value) {
+				return value
 			}
-			return "en"
+			return LocaleEnglish
+		},
+		"tr": uiText,
+		"localizeURL": func(raw, locale, defaultLocale string) string {
+			return LocalizeURL(raw, locale, defaultLocale)
+		},
+		"add": func(left, right int) int { return left + right },
+		"localeLabel": func(locale string) string {
+			for _, item := range DefaultLocaleConfigs() {
+				if item.Code == NormalizeLocaleCode(locale) {
+					return item.Label
+				}
+			}
+			return locale
 		},
 		"isExternal": func(raw string) bool {
 			parsed, err := url.Parse(strings.TrimSpace(raw))
@@ -65,12 +123,12 @@ func Load(siteDir string) (*Renderer, error) {
 				return "text"
 			}
 		},
-		"formContext": func(section analysis.Section) map[string]any {
+		"formContext": func(section analysis.Section, locale string) map[string]any {
 			fields := []analysis.FormField(nil)
 			if section.Form != nil {
 				fields = section.Form.Fields
 			}
-			return map[string]any{"Key": section.Key, "Method": "POST", "Fields": fields}
+			return map[string]any{"Key": section.Key, "Method": "POST", "Fields": fields, "Locale": locale}
 		},
 	}
 	root := template.New("site").Funcs(funcs)
@@ -97,14 +155,36 @@ func Load(siteDir string) (*Renderer, error) {
 
 // RenderRoute 渲染指定路由到 w。
 func (r *Renderer) RenderRoute(w io.Writer, route string) error {
-	route = normalizeRoute(route)
+	requestedRoute := normalizeRoute(route)
+	route, locale, _ := ResolveRequestRoute(requestedRoute, r.site)
 	for _, page := range r.pages {
 		if normalizeRoute(page.Route) != route {
 			continue
 		}
+		site := ResolveSiteLocale(r.site, locale)
+		localizedPage := ResolvePageLocale(page, locale, r.site.DefaultLocale)
+		links := make([]languageLink, 0, len(EnabledLocales(r.site)))
+		for _, item := range EnabledLocales(r.site) {
+			links = append(links, languageLink{
+				Code:       item.Code,
+				Label:      item.Label,
+				ShortLabel: item.ShortLabel,
+				URL:        RouteForLocale(page.Route, item.Code, r.site.DefaultLocale),
+				Current:    item.Code == locale,
+			})
+		}
+		data := renderData{
+			Site:          site,
+			Page:          localizedPage,
+			Route:         page.Route,
+			Locale:        locale,
+			DefaultLocale: r.site.DefaultLocale,
+			IsDefault:     locale == r.site.DefaultLocale,
+			LanguageLinks: links,
+		}
 		var buffer bytes.Buffer
-		if err := r.templates.ExecuteTemplate(&buffer, page.Template, renderData{Site: r.site, Page: page}); err != nil {
-			return fmt.Errorf("rendering: execute route %s: %w", route, err)
+		if err := r.templates.ExecuteTemplate(&buffer, page.Template, data); err != nil {
+			return fmt.Errorf("rendering: execute route %s: %w", requestedRoute, err)
 		}
 		_, err := w.Write(buffer.Bytes())
 		return err
@@ -132,32 +212,35 @@ func RenderStatic(ctx context.Context, siteDir, outDir string) error {
 	if err := copyDirectory(filepath.Join(siteDir, "static"), filepath.Join(outDir, "static")); err != nil {
 		return fmt.Errorf("rendering: copy static assets: %w", err)
 	}
-	for _, page := range renderer.pages {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		targetRel := "index.html"
-		if route := normalizeRoute(page.Route); route != "/" {
-			targetRel = filepath.ToSlash(filepath.Join(strings.TrimPrefix(route, "/"), "index.html"))
-		}
-		target, err := safePath(outDir, targetRel)
-		if err != nil {
-			return fmt.Errorf("rendering: output route %s: %w", page.Route, err)
-		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return err
-		}
-		file, err := os.Create(target)
-		if err != nil {
-			return err
-		}
-		renderErr := renderer.RenderRoute(file, page.Route)
-		closeErr := file.Close()
-		if renderErr != nil {
-			return renderErr
-		}
-		if closeErr != nil {
-			return closeErr
+	for _, locale := range EnabledLocales(renderer.site) {
+		for _, page := range renderer.pages {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			localizedRoute := RouteForLocale(page.Route, locale.Code, renderer.site.DefaultLocale)
+			targetRel := "index.html"
+			if route := normalizeRoute(localizedRoute); route != "/" {
+				targetRel = filepath.ToSlash(filepath.Join(strings.TrimPrefix(route, "/"), "index.html"))
+			}
+			target, err := safePath(outDir, targetRel)
+			if err != nil {
+				return fmt.Errorf("rendering: output route %s: %w", localizedRoute, err)
+			}
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				return err
+			}
+			file, err := os.Create(target)
+			if err != nil {
+				return err
+			}
+			renderErr := renderer.RenderRoute(file, localizedRoute)
+			closeErr := file.Close()
+			if renderErr != nil {
+				return renderErr
+			}
+			if closeErr != nil {
+				return closeErr
+			}
 		}
 	}
 	return nil
@@ -185,6 +268,14 @@ func copyDirectory(source, destination string) error {
 		target := filepath.Join(destination, rel)
 		if entry.IsDir() {
 			return os.MkdirAll(target, 0o755)
+		}
+		sourceInfo, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if targetInfo, statErr := os.Stat(target); statErr == nil && !targetInfo.IsDir() &&
+			targetInfo.Size() == sourceInfo.Size() && !targetInfo.ModTime().Before(sourceInfo.ModTime()) {
+			return nil
 		}
 		input, err := os.Open(current)
 		if err != nil {
