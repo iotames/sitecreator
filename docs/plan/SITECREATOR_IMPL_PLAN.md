@@ -41,4 +41,4 @@
 
 ## 五、变更治理
 
-在聚焦分支和 PR 上工作，不强推、不改写共享历史。回滚所需旧 Pack/Runtime/Release Version 必须保留。破坏性 Migration 和 Production 外部动作需要审批。PR 合并后验证 main CI、更新状态/交接文档并清理合并分支。
+可直接在 main 上完成本地门禁后推送，也可按需使用聚焦分支和 PR；不强推、不改写共享历史。回滚所需旧 Pack/Runtime/Release Version 必须保留。破坏性 Migration 和 Production 外部动作需要审批。合入 main 后验证精确提交的 main CI、更新状态/交接文档；使用 PR 时清理合并分支。

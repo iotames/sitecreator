@@ -9,10 +9,10 @@
 1. 阅读 `README.md`、`docs/HANDOFF.md`、`docs/STATUS.md`、`docs/BRANCHES.md`、本文件和 `docs/plan/README.md`。
 2. 核验当前 main SHA、Submodule SHA、最新 main CI 和开放 PR。
 3. 阅读 P1 设计/实施配对文档及依赖顺序中的第一个未完成 STEP。
-4. 仅在一个连贯实施切片需要隔离时，从 main 创建一个聚焦分支；每个新分支必须带 `docs/plan/README.md` 和最新交接 TODO。
+4. 仅在需要隔离时从 main 创建聚焦分支；使用分支时必须带 `docs/plan/README.md` 和最新交接 TODO。可直接在 main 上完成本地验证后推送。
 5. 实施并补齐测试，更新 STEP、本 TODO、STATUS 和 WORK_LOG；运行 `make ci` 及全部 lint。
-6. 仅合并精确 HEAD 通过 Go/全部 lint 并完成 REVIEW 的 PR。
-7. 合并后验证 main CI，更新状态/验收/台账/日志，确认自动清理工作流删除源分支。
+6. 合入 main 前完成 REVIEW、Go 完整门禁和全部 lint；使用 PR 时校验精确 PR HEAD，直接推送时校验本地待推送 HEAD。
+7. 合入 main 后验证精确提交的 main CI，更新状态/验收/台账/日志；使用 PR 时确认自动清理工作流删除源分支，直接推送时确认不遗留临时分支。
 8. 按下一个依赖 STEP 继续，不得多个分支同时推进同一个切片。
 
 ## §1 当前状态
@@ -76,10 +76,10 @@
 
 ## §6 分支规则
 
-- 每个智能体创建的功能分支必须包含 `docs/plan/README.md` 和最新交接 TODO。
-- 同一实施切片只保留一个活动实现分支。
-- 合并前执行 REVIEW、Go 完整门禁和全部 lint。
-- 合并后验证 main CI，更新 STATUS/TODO/WORK_LOG/BRANCHES；确认清理工作流删除源分支。
+- 使用功能分支时必须包含 `docs/plan/README.md` 和最新交接 TODO；同一实施切片只保留一个活动实现分支，不得遗留未合并分支。
+- main 允许直接推送；PR 为可选协作方式。
+- 合入 main 前执行 REVIEW、Go 完整门禁和全部 lint。
+- 合入 main 后验证精确提交的 main CI，更新 STATUS/TODO/WORK_LOG/BRANCHES；使用 PR 时确认清理工作流删除源分支，直接推送时确认不遗留临时分支。
 - 自动清理只删除 Merge Commit 已进入默认分支、无开放 PR 引用且 SHA 校验通过的分支；保护 main 和 Dependabot。
 - Production Publish、DNS、Secret 披露和破坏性操作必须明确授权。
 

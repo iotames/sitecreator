@@ -28,9 +28,9 @@ DESIGN_PLAN 定义目标、边界、数据/接口契约、决策和验收；IMPL
 ## 三、SiteCreator 执行规则
 
 1. 恢复工作前检查 Branch、Worktree、Submodule 固定版本、代码、测试和计划文件。
-2. 新工作从 main 开始；同一实施切片只保留一个活动实现分支。
-3. 每个仍存在的分支必须包含 `docs/plan/README.md`。
-4. PR 合并且 Merge Commit 在目标分支验证后，立即删除源功能分支；不得删除 main 或未合并的活动分支。
+2. 新工作从 main 开始；可直接在 main 上验证后推送，也可按需保留一个活动实现分支，不得遗留未合并分支。
+3. 每个仍存在的功能分支必须包含 `docs/plan/README.md`。
+4. 使用 PR 时，合并提交在目标分支验证后立即删除源功能分支；直接推送 main 不产生源分支。不得删除 main 或未合并的活动分支。
 5. 没有源码锚点和通过的验证命令，不得标记为已实现。
 6. 长任务复用 EasyAdmin Durable Task Center，不另建通用 Scheduler。
 7. 参考数据、推断、已验证事实、素材权利和人工审批必须分开记录。

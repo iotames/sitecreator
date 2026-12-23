@@ -113,8 +113,8 @@ P2 试点链已落地：`lib/capture`、`lib/analysis`、`lib/rendering` 与 CLI
 - 修改代码前运行 `make lib` 获取 EasyAdmin 最新，执行 `make ci` 和全部 lint；不得用局部检查替代完整门禁。
 - CI 结果只对精确 Commit SHA 有效；新提交必须重新验证。
 - 未执行的测试不得标记通过；CI 通过不等于完整业务验收。
-- 不直接推送 main、不强推、不改写共享历史。使用单一聚焦功能分支和 PR。
-- PR 合并后核验 main CI、更新 STATUS/TODO/FEATURE_ACCEPTANCE/BRANCHES/WORK_LOG，并确认源分支清理。
+- 不强推、不改写共享历史。允许在本地完整门禁通过后直接推送 main，也可按需使用聚焦功能分支和 PR；合入 main 前完成 REVIEW 和 Go/全部 lint 验证，推送后核对精确提交的 main CI。
+- 合入 main 后更新 STATUS/TODO/FEATURE_ACCEPTANCE/BRANCHES/WORK_LOG；使用 PR 时确认源分支清理，直接推送时确认不遗留临时功能分支。
 - 不删除 main 或 Dependabot 分支。Production 发布、DNS、Secret 披露及破坏性操作需明确授权。
 
 ## 七、接手完成标准

@@ -6,7 +6,7 @@
 - main 收到合并提交后运行同一套验证。
 - `merge_group` 事件用于 GitHub Merge Queue 所需检查。
 - `workflow_dispatch` 用于有意发起的手工验证。
-- 功能分支通过 Pull Request 工作流验证，不对每个功能提交重复启动第二套 push 工作流。
+- 使用 Pull Request 的功能分支通过 PR 工作流验证，不对每个功能提交重复启动第二套 push 工作流。
 - 同一 PR/分支的新 Commit 会取消过期运行。
 - 必需 PR 工作流不设置路径过滤，纯文档 PR 和仅修改工作流的 PR 同样必须接受检查。
 
@@ -36,7 +36,7 @@ make ci
 - GitHub Actions 使用带发布说明注释的完整不可变 Commit SHA。
 - CI 使用只读仓库内容权限，不保留 Checkout 凭证。
 - 失败时根据首个失败步骤和完整日志定位根因，不得对未变化代码盲目重跑。
-- 合并前必须确认精确当前 PR HEAD 的 Go 和所有 lint Job 通过；旧 SHA 的绿色状态不能继承。
+- 合入 main 前必须确认待合入提交的 Go 和所有 lint Job 通过：使用 PR 时校验精确 PR HEAD，直接推送时先完成本地完整门禁；旧 SHA 的绿色状态不能继承。推送 main 后仍须核对精确提交的 main CI。
 - 禁止跳过失败门禁或强推共享历史。
 
 ## 四、分支生命周期
@@ -47,7 +47,7 @@ SiteCreator 与 EasyAdmin 都有 `.github/workflows/branch-cleanup.yml`。main �
 
 ## 五、分支保护
 
-仓库管理员应在 main 上要求 `go` 和所有 `lint` 检查通过，禁止强推，并要求分支与目标分支同步或使用 Merge Queue。当前 GitHub 集成未开放仓库 Ruleset/Branch Protection 管理接口，该项需要管理员核实。
+main 允许直接推送，PR 为可选协作方式。仓库管理员应保留强推保护，可按需将 `go` 和所有 `lint` 检查设为 PR 或 Merge Queue 的合并门禁；直接推送前必须完成本地完整门禁，推送后核对精确提交的 main CI。当前 GitHub 集成未开放仓库 Ruleset/Branch Protection 管理接口，该项需要管理员核实。
 
 ## 六、发行边界
 

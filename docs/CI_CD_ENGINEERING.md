@@ -19,7 +19,7 @@
 ## 二、GitHub 事件策略
 
 - PR 指向 main：运行完整 Go 和 lint 检查。
-- main Push：合并后再次运行完整检查。
+- main Push：直接推送或 PR 合并后再次运行完整检查。
 - Merge Queue：按配置运行合并队列检查。
 - 手工触发：供维护者有意验证使用。
 - 功能分支不重复运行独立 push 检查，以免一次提交在 Push 和 PR 两条流水线重复消耗 Runner。
@@ -31,11 +31,12 @@ Dependabot 定期检查根模块、嵌套 Go Module 和 Actions 依赖。更新�
 
 ## 四、仓库设置要求
 
-为了形成真正的合并门禁，仓库管理员应：
-- 将 `go` 和全部 `lint` 检查设置为 main 的 Required Checks；
-- 要求分支更新到目标分支最新状态；
-- 限制直接推送 main；
+main 允许直接推送，PR 为可选协作方式。仓库管理员可按需设置：
+- 将 `go` 和全部 `lint` 检查设置为 PR 或 Merge Queue 的 Required Checks；
+- 保持强推保护；
 - 若启用 Merge Queue，则要求合并组提交也通过对应检查。
+
+直接推送 main 前必须完成本地完整门禁，推送后核对精确提交的 main CI。
 
 当前集成无法修改仓库管理设置，必须由管理员检查上述规则是否已生效。
 

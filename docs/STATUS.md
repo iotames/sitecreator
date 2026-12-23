@@ -91,11 +91,11 @@ P1 尚未完成生产级端到端验收。真实 EasyAdmin PersistedCenter + SQL
 8. `docs/plan/README.md` 和 `docs/plan/REVIEW.md`
 9. P1 对应 DESIGN_PLAN/IMPL_PLAN/STEP
 
-新工作从最新 main 开始。PR 合并后必须复验 main CI、更新交接文档并确认自动清理源分支。
+新工作从最新 main 开始。合入 main 后必须复验精确提交的 main CI、更新交接文档；使用 PR 时确认自动清理源分支，直接推送时确认不遗留临时功能分支。
 
 ## 七、需要人类提供的输入
 
 - Jianye 业务方确认产品单位、测量依据、MOQ、寄样规则、声明和证书。
 - 确认照片、Logo、文章和证书素材的复用权利。
 - Production 发布、DNS/域名变更、凭证披露和破坏性操作需要明确授权。
-- 仓库管理员确认 main Branch Protection 将 `go` 和全部 `lint` 设为 Required Checks。
+- 仓库管理员确认 main 的强推保护和 CI 检查策略；main 允许直接推送，PR 为可选方式。
