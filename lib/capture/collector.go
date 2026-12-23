@@ -220,8 +220,8 @@ func isPublicIP(ip net.IP) bool {
 			return false
 		}
 	}
-	return !(ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified() || ip.IsMulticast() ||
-		ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsInterfaceLocalMulticast())
+	return !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsUnspecified() && !ip.IsMulticast() &&
+		!ip.IsLinkLocalUnicast() && !ip.IsLinkLocalMulticast() && !ip.IsInterfaceLocalMulticast()
 }
 
 func (c *Collector) newHTTPClient() *http.Client {
@@ -293,7 +293,7 @@ func (c *Collector) fetchHTTP(ctx context.Context, client *http.Client, rawURL s
 	if err != nil {
 		return httpFetchResult{}, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	result := httpFetchResult{
 		StatusCode:  resp.StatusCode,
@@ -346,20 +346,6 @@ func kindFromContentType(contentType string) string {
 	default:
 		return ""
 	}
-}
-
-func canonicalStartURL(raw string) (string, error) {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil {
-		return "", err
-	}
-	parsed.Scheme = strings.ToLower(parsed.Scheme)
-	parsed.Host = strings.ToLower(parsed.Host)
-	parsed.Fragment = ""
-	if parsed.Path == "" {
-		parsed.Path = "/"
-	}
-	return parsed.String(), nil
 }
 
 type captureRun struct {

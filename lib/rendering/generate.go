@@ -295,19 +295,24 @@ func copyFileWithHash(source, destination string) (string, int64, error) {
 	if err != nil {
 		return "", 0, err
 	}
-	defer sourceFile.Close()
 	if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
+		_ = sourceFile.Close()
 		return "", 0, err
 	}
 	destinationFile, err := os.Create(destination)
 	if err != nil {
+		_ = sourceFile.Close()
 		return "", 0, err
 	}
 	hash := sha256.New()
 	size, copyErr := io.Copy(io.MultiWriter(destinationFile, hash), sourceFile)
+	sourceCloseErr := sourceFile.Close()
 	closeErr := destinationFile.Close()
 	if copyErr != nil {
 		return "", 0, copyErr
+	}
+	if sourceCloseErr != nil {
+		return "", 0, sourceCloseErr
 	}
 	if closeErr != nil {
 		return "", 0, closeErr

@@ -2,9 +2,7 @@ package analysis
 
 import (
 	"bytes"
-	"fmt"
 	"net/url"
-	"sort"
 	"strings"
 	"unicode"
 
@@ -417,35 +415,6 @@ func extractTables(n *html.Node) []Table {
 	return tables
 }
 
-func extractFAQsLegacy(n *html.Node) []QA {
-	var questions []string
-	walk(n, func(node *html.Node) {
-		if node.Type != html.ElementNode {
-			return
-		}
-		if node.Data == "h3" || node.Data == "h4" || hasClassHint(node, "accordion-title", "toggle-title", "faq-question", "accordion-item-title") {
-			if hasClassHint(node, "accordion-title", "toggle-title", "faq-question", "accordion-item-title") {
-				// 跳过外层容器，仅取直接标题类节点。
-				if node.Data != "div" && node.Data != "span" && node.Data != "a" && node.Data != "h3" && node.Data != "h4" {
-					return
-				}
-			}
-			if text := truncate(nodeText(node), 160); text != "" && len(questions) < 20 {
-				questions = append(questions, text)
-			}
-		}
-	})
-	var faqs []QA
-	for i, question := range questions {
-		answer := ""
-		if i+1 < len(questions) {
-			answer = ""
-		}
-		faqs = append(faqs, QA{Question: question, Answer: answer})
-	}
-	return faqs
-}
-
 func excludeNode(n *html.Node, excludeChrome bool) bool {
 	if n.Type != html.ElementNode {
 		return false
@@ -493,10 +462,7 @@ func isChromeContainer(n *html.Node, excludeChrome bool) bool {
 	case "ul", "ol":
 		return !hasClassHint(n, "product", "card", "post", "grid", "list")
 	}
-	if hasClassHint(n, "breadcrumb", "pagination", "menu", "navbar", "cart", "social", "share", "filter", "tabs") {
-		return true
-	}
-	return false
+	return hasClassHint(n, "breadcrumb", "pagination", "menu", "navbar", "cart", "social", "share", "filter", "tabs")
 }
 
 func considerCardChildren(parent *html.Node, ctx *pageContext, best *cardGroup) *cardGroup {
@@ -662,14 +628,4 @@ func extractDL(dl *html.Node) []MetaItem {
 		out = append(out, MetaItem{Label: labels[i], Value: values[i]})
 	}
 	return out
-}
-
-func signatureForCard(n *html.Node) string {
-	classes := classList(n)
-	sort.Strings(classes)
-	return n.Data + "|" + strings.Join(classes, ".")
-}
-
-func summarizeError(stage string, err error) string {
-	return fmt.Sprintf("%s: %v", stage, err)
 }

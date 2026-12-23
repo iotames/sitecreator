@@ -56,6 +56,7 @@
 - 本地完整 `make ci` 在功能分支 HEAD `e6ec31912de5f9dffc241b4d7ac4848d76688fab` 通过（Windows 本机 Go 默认 `CGO_ENABLED=0`，Race Detector 需显式设置 `CGO_ENABLED=1`）。
 - 将 `feat/p2-capture-analysis-sitegen` 以 `--no-ff` 合入 main，合并提交 `d3437836efa0a422f570425d2bdad873f6a81701`；随后删除本地和远端功能分支，远端只保留 main 和 Dependabot。
 - 更新交接与验收文档，记录 P2 实际边界、下一步 P1 优先顺序和后续 CMS 接入条件。
+- 首次直推 main 后，CI 运行 `#51266448162` 的 `go` 通过，但 `lib/analysis`、`lib/capture`、`lib/rendering` 三个新增模块的 lint Job 失败；已删除死代码、简化布尔判断并显式处理 Close 错误，三个模块以 `golangci-lint v2.16.0` 复验 0 issues，随后重跑完整 `make ci` 通过。
 
 ## 交接规则
 
