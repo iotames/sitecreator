@@ -8,6 +8,8 @@ SiteCreator 不是只能生成企业官网的工具，也不是试图用一个�
 
 P0 平台基础已合并到 `main`。首个 P1 Agent Runtime 基础实现也已随 [PR #1](https://github.com/iotames/sitecreator/pull/1) 合入主分支，合并提交为 `4526848ccaa90e56c763be1cb44233df67db7ccd`。
 
+P2 首条可验证链路的初版已直接合入 `main`，合并提交为 `d3437836efa0a422f570425d2bdad873f6a81701`：参考站点采集（`lib/capture`）、结构分析与 Blueprint 初版（`lib/analysis`）、独立免编译站点实例与静态预览（`lib/rendering`）。Jianye 案例已跑通 20 页采集、72 个区块分析和 20 条路由预览；EasyAdmin CMS 接入、内容 Revision、模板热重载、可视化编辑器、质量发布与回滚尚未实现。
+
 P1 仍在进行中：真实模型执行器、生产权限与审批适配器、真实 EasyAdmin PersistedCenter/SQLite 故障恢复验收、受保护的项目级任务提交入口及 MCP 适配尚未完成。请勿将基础实现或 CI 通过等同于整个 Agent 生命周期已经验收。
 
 接手工作必须以仓库文档为准，而不是依赖聊天记录：

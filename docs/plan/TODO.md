@@ -1,13 +1,13 @@
 # SiteCreator 主分支执行 TODO 与交接
 
-**项目状态**：进行中。P0 平台基础已合并；当前收敛切片为 P2 采集/分析/站点实例生成链，`feat/p2-capture-analysis-sitegen` 待合并；P1 生产治理继续推进。
+**项目状态**：进行中。P0 平台基础和 P2 采集/分析/站点实例初版已合并到 main；P1 生产治理继续推进，P2 后续接入 EasyAdmin CMS 与受控管理 API 须在权限、审批和认证入口完成后展开。
 
 新智能体必须从 main 和仓库文档恢复现场，不得依赖聊天记录或已删除分支。
 
 ## §0 恢复协议
 
 1. 阅读 `README.md`、`docs/HANDOFF.md`、`docs/STATUS.md`、`docs/BRANCHES.md`、本文件和 `docs/plan/README.md`。
-2. 核验当前 main SHA、Submodule SHA、最新 main CI 和开放 PR。
+2. 核验当前 main SHA、EasyAdmin 的 `lib.lock` 记录、最新 main CI、远端分支和开放 PR。
 3. 阅读 P1 设计/实施配对文档及依赖顺序中的第一个未完成 STEP。
 4. 仅在需要隔离时从 main 创建聚焦分支；使用分支时必须带 `docs/plan/README.md` 和最新交接 TODO。可直接在 main 上完成本地验证后推送。
 5. 实施并补齐测试，更新 STEP、本 TODO、STATUS 和 WORK_LOG；运行 `make ci` 及全部 lint。
@@ -22,10 +22,13 @@
 | P0 平台基础 | 已合并 | PR #1，Commit `4526848ccaa90e56c763be1cb44233df67db7ccd` |
 | 文档/验收/中文化 | 已合并 | PR #6，Commit `e581ba4703e254d7d053388abeb758893194a806` |
 | 环境切换交接 | 已合并 | PR #7，Commit `64e8d41b90e93ca9d35691866d0582b2ecc93ae1`；`docs/HANDOFF.md` |
-| 当前 main CI | 通过 | 运行 [#51027144428](https://github.com/iotames/sitecreator/actions/runs/51027144428)，Go 和三个 lint Job 全部成功 |
+| 历史 main CI（PR #7 后） | 通过 | 运行 [#51027144428](https://github.com/iotames/sitecreator/actions/runs/51027144428)，Go 和三个 lint Job 全部成功 |
 | PR #6 真实 Task Center 测试 | 通过 | 精确 PR HEAD CI [#51026078340](https://github.com/iotames/sitecreator/actions/runs/51026078340) |
 | 合并分支清理 | 通过 | PR #7 后清理运行 [#51027144399](https://github.com/iotames/sitecreator/actions/runs/51027144399) |
-| 智能体未合并功能分支 | 待合并 | `feat/p2-capture-analysis-sitegen`：P2 采集、分析、Blueprint 初版和站点实例生成 |
+| P2 采集/分析/站点实例初版 | 已合并 | 直接合入 main，合并提交 `d3437836efa0a422f570425d2bdad873f6a81701`；功能分支已删除 |
+| 智能体未合并功能分支 | 无 | 原 `feat/p2-capture-analysis-sitegen` 已合并并删除本地与远端分支 |
+| SQLite 并发测试锁 | 已修复 | DSN 增加 `_txlock=immediate`；30 次压力复跑与完整 `make ci` 通过 |
+| 当前 main CI | 以精确 HEAD 为准 | 推送后在 GitHub Actions 核对 Go 和全部 lint；本轮本地 `make ci` 在 `e6ec319` 通过 |
 | P2 参考站点采集 | 已实现 | `lib/capture`，Jianye 实采 20 页/600 资源（598 成功） |
 | P2 结构分析与 Blueprint | 已实现初版 | `lib/analysis`，Jianye 20 页、72 区块、7 内容类型 |
 | P2 独立站点实例 | 已实现初版 | `lib/rendering`，20 条路由、157 个引用媒体、Go 模板与静态预览 |
@@ -92,3 +95,4 @@
 | 2026-12-22 | PR #7 后 main CI #51027144428 通过；清理 #51027144399 成功，已合并功能分支均已删除。 |
 | 2026-12-23 | 实现 `lib/capture` 采集器与 `sitecreator capture`（HTTP、无头浏览器 CDP、资源流补抓、显式代理）；Jianye 首轮实采 20 页、600 资源、598 成功。 |
 | 2026-12-23 | 实现 `lib/analysis`、`lib/rendering` 与 `analyze`/`generate` 子命令；Jianye 生成 72 区块、7 内容类型、20 条路由和 157 个引用媒体的独立站点实例与静态预览。 |
+| 2026-12-23 | 取消禁止直推 main / 强制 PR 规则；P2 分支以 `d343783` 合入 main；修复 SQLite 集成测试事务锁，更新交接并清理功能分支。 |

@@ -1,10 +1,11 @@
 # 已合并功能测试与验收台账
 
-**状态日期**：2026-12-22
-**当前 main 验收基线**：`64e8d41b90e93ca9d35691866d0582b2ecc93ae1`
+**状态日期**：2026-12-23
+**当前 main 验收基线**：以 `origin/main` 最新提交为准；P2 合并提交 `d3437836efa0a422f570425d2bdad873f6a81701`
 **PR #6 测试代码 HEAD**：`4286101cd7cce0aa43d602068dd207b62a502c16`
 **PR #6 CI**：[运行 #51026078340](https://github.com/iotames/sitecreator/actions/runs/51026078340)，Go 和三个 lint Job 全部通过。
-**当前 main CI**：[运行 #51027144428](https://github.com/iotames/sitecreator/actions/runs/51027144428)，Go 和三个 lint Job 全部通过。
+**历史 main CI（PR #7 后）**：[运行 #51027144428](https://github.com/iotames/sitecreator/actions/runs/51027144428)，Go 和三个 lint Job 全部通过。
+**本轮本地完整门禁**：`e6ec31912de5f9dffc241b4d7ac4848d76688fab` 上以 `CGO_ENABLED=1` 执行 `make ci` 全部通过；远端 main CI 以 GitHub Actions 对当前精确提交的结果为准。
 
 本文区分自动化门禁、单元测试、模拟依赖测试、真实集成测试和业务/生产验收。不能把“代码合并”“CI 全绿”直接等同于完整功能交付。
 
@@ -20,7 +21,7 @@
 
 ## 二、统一 CI 证据
 
-当前 main `64e8d41b90e93ca9d35691866d0582b2ecc93ae1` 的 CI #51027144428 全部成功：
+历史 main `64e8d41b90e93ca9d35691866d0582b2ecc93ae1` 的 CI #51027144428 全部成功（保留为历史证据）：
 
 | Job | 结果 | 覆盖 |
 |---|---|---|
@@ -29,7 +30,7 @@
 | `lint (lib/agent)` | 通过 | Agent 嵌套 Go Module |
 | `lint (lib/experience)` | 通过 | Experience 嵌套 Go Module |
 
-PR #6 的精确测试代码 HEAD `4286101` 亦通过 Go 和全部 lint，CI 为 #51026078340。每次新提交必须重新执行当前 SHA 的门禁，旧 SHA 绿色结果不能复用。
+PR #6 的精确测试代码 HEAD `4286101` 亦通过 Go 和全部 lint，CI 为 #51026078340。P2 分支 `e6ec319` 在合入 main 前已完成完整本地 `make ci`（格式、模块元数据、依赖校验、vet、测试、Race Detector、构建和差异检查）。每次新提交必须重新执行当前 SHA 的门禁，旧 SHA 绿色结果不能复用。
 
 ## 三、功能验收矩阵
 
@@ -53,8 +54,8 @@ PR #6 的精确测试代码 HEAD `4286101` 亦通过 Go 和全部 lint，CI 为 
 | TaskLink/Event 状态收敛 | 同上 | 成功、取消、中断恢复后读取 Task、TaskLink 和 Event | 所覆盖场景通过 | Timeout、Worker 关闭窗口和更广故障注入 |
 | 同 Session 互斥/跨 Session 并发 | SiteCreator + EasyAdmin MutexKey | 真实集成测试：同 Session 第二次提交拒绝，不同 Session 同时启动 | 自动化集成验收通过 | 多 Worker 压力和队列饱和 |
 | 架构依赖方向 | `internal/archtest` | `TestDependencyDirection` 等 | 自动化通过 | 不代替运行态授权和数据边界 |
-| CI 质量门禁 | Workflow/Makefile | main CI #51027144428 | 自动化通过 | Branch Protection 仍需管理员确认 |
-| 合并分支自动清理 | `.github/workflows/branch-cleanup.yml` | SiteCreator #51027144399 及 EasyAdmin 清理运行 | 自动化通过 | Dependabot 不属于清理目标 |
+| CI 质量门禁 | Workflow/Makefile | 历史 main CI #51027144428；P2 收尾本地完整 `make ci` 与 GitHub Actions 主线检查 | 自动化通过 | 强推保护仍需管理员确认；main 允许直接推送，PR 可选 |
+| 合并分支自动清理 | `.github/workflows/branch-cleanup.yml` | SiteCreator #51027144399、EasyAdmin 清理运行；P2 功能分支人工核验删除 | 自动化通过 | Dependabot 不属于清理目标；直推 main 不留临时功能分支 |
 | CMS | 尚未实现 | 无 | 未实现 | P4 |
 | Dynamic Template Runtime | 尚未实现 | 无 | 未实现 | P5 |
 | 原生 ESM Visual Editor | 尚未实现 | 无 | 未实现 | P5 |
@@ -75,7 +76,7 @@ PR #6 的精确测试代码 HEAD `4286101` 亦通过 Go 和全部 lint，CI 为 
 - 注册 SiteCreator Agent Run Handler；
 - 使用 Executor Test Double 验证 Task Center 与 Agent 业务状态的集成。
 
-已覆盖 Run 提交/真实 Worker 执行、Task/TaskLink/Event 终态、同 Session 重复提交拒绝及无孤立 Task、不同 Session 并发、取消，以及 Pending/Running Task 和 TaskLink 中断恢复。
+已覆盖 Run 提交/真实 Worker 执行、Task/TaskLink/Event 终态、同 Session 重复提交拒绝及无孤立 Task、不同 Session 并发、取消，以及 Pending/Running Task 和 TaskLink 中断恢复。2026-12-23 修复 SQLite 并发集成测试的延迟事务锁升级冲突：DSN 增加 `_txlock=immediate`，目标用例连续 30 次复跑及完整 `make ci` 通过。
 
 这是**真实 Task Center/数据库集成测试**，但 Executor 仍是测试替身，不能宣称真实模型 Provider 已通过。
 

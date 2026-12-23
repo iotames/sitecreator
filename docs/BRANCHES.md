@@ -1,12 +1,12 @@
 # 分支与 Pull Request 台账
 
-**状态日期**：2026-12-22（UTC）
+**状态日期**：2026-12-23（UTC）
 
 ## 一、当前远端分支
 
 | 仓库 | 分支 | 用途/状态 | 处理 |
 |---|---|---|---|
-| SiteCreator | `main` | P0/P1 基础集成分支；最新提交 `64e8d41` | 保留 |
+| SiteCreator | `main` | P0/P1 基础与 P2 采集/分析/站点实例初版；P2 合并提交 `d343783` | 保留 |
 | SiteCreator | `dependabot/go_modules/modernc.org/sqlite-1.64.0` | 开放 Dependabot 依赖更新 PR #5 | 保留，由 Bot 管理 |
 | EasyAdmin | `main` | 默认集成分支 | 保留 |
 
@@ -22,8 +22,11 @@
 - `ci/probe-runner`：临时 Runner/Actionlint 诊断分支，按精确 SHA 白名单清理，已删除。
 - `docs/chinese-review-acceptance`：PR #6，合并提交 `e581ba4703e254d7d053388abeb758893194a806`，已删除。
 - `docs/handoff-2026-12-22`：PR #7，合并提交 `64e8d41b90e93ca9d35691866d0582b2ecc93ae1`，已删除。
+- `feat/p2-capture-analysis-sitegen`：直接合入 main，合并提交 `d3437836efa0a422f570425d2bdad873f6a81701`，已删除。
 
 PR #7 合并后的自动清理运行 [#51027144399](https://github.com/iotames/sitecreator/actions/runs/51027144399) 成功。清理后远端只保留 main 和 Dependabot 分支。
+
+P2 功能分支未走 PR，合入 main 后已显式删除远端与本地分支；当前远端仍只保留 main 和 Dependabot 分支。
 
 ### EasyAdmin
 - `fix/context-aware-module-sql`：PR #4，提交 `17744e75bb63af0292fd1a322dd48d7dd5e29fe2`，已删除。
