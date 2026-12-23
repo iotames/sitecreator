@@ -5,15 +5,14 @@
 本仓库以根目录 `Makefile` 的 `make ci` 作为唯一有序质量门禁，本地开发与 GitHub Actions 必须调用同一入口。避免本地和远端各有一套不同命令，造成“本地通过、CI 失败”。
 
 门禁顺序：
-1. 检查递归 Submodule 是否与 Git 固定版本一致。
-2. 检查 Go 源码格式。
-3. 检查各 Go Module 的 `go mod tidy -diff`。
-4. 验证下载的依赖校验和。
-5. 对全部 Go Module 运行 `go vet`。
-6. 对全部 Go Module 运行单元/集成测试。
-7. 对全部 Go Module 运行 Race Detector。
-8. 构建生产二进制。
-9. 检查当前 Commit 和相对 main 的差异空白。
+1. 检查 Go 源码格式。
+2. 检查各 Go Module 的 `go mod tidy -diff`。
+3. 验证下载的依赖校验和。
+4. 对全部 Go Module 运行 `go vet`。
+5. 对全部 Go Module 运行单元/集成测试。
+6. 对全部 Go Module 运行 Race Detector。
+7. 构建生产二进制。
+8. 检查当前 Commit 和相对 main 的差异空白。
 
 独立 lint 矩阵覆盖根模块、`lib/agent`、`lib/experience`。
 

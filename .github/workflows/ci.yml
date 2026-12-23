@@ -27,12 +27,14 @@ jobs:
     env:
       GOTOOLCHAIN: local
     steps:
-      - name: Checkout source and pinned dependencies
+      - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: recursive
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Clone EasyAdmin (latest main)
+        run: git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/iotames/easyadmin.git lib/easyadmin
 
       - name: Detect Go module
         id: go-module
@@ -68,16 +70,24 @@ jobs:
             config: .golangci.yml
           - module: lib/agent
             config: ../../.golangci.yml
+          - module: lib/analysis
+            config: ../../.golangci.yml
+          - module: lib/capture
+            config: ../../.golangci.yml
           - module: lib/experience
+            config: ../../.golangci.yml
+          - module: lib/rendering
             config: ../../.golangci.yml
     env:
       GOTOOLCHAIN: local
     steps:
-      - name: Checkout source and pinned dependencies
+      - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: recursive
           persist-credentials: false
+
+      - name: Clone EasyAdmin (latest main)
+        run: git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/iotames/easyadmin.git lib/easyadmin
 
       - name: Detect Go module
         id: go-module

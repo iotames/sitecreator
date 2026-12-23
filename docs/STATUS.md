@@ -1,18 +1,20 @@
 # SiteCreator 当前项目状态
 
-**状态日期**：2026-12-22（UTC）
+**状态日期**：2026-12-23（UTC）
 **默认分支**：`main`
 **当前 main**：`64e8d41b90e93ca9d35691866d0582b2ecc93ae1`
 **P0 平台合并提交**：`4526848ccaa90e56c763be1cb44233df67db7ccd`
 **PR #6 文档与验收合并提交**：`e581ba4703e254d7d053388abeb758893194a806`
 **PR #7 环境交接合并提交**：`64e8d41b90e93ca9d35691866d0582b2ecc93ae1`
-**当前阶段**：P1 — Agent Runtime 与治理
+**当前阶段**：P2 参考站点采集/分析/站点实例生成链收敛；P1 生产治理继续推进
 
 ## 一、总体结论
 
 P0 平台基础、P1 Agent Runtime 初始实现、中文工程文档、REVIEW 规范、功能验收台账和环境切换交接记录均已合并到 main。当前仓库不依赖任何智能体功能分支才能恢复工程现场。
 
 P1 尚未完成生产级端到端验收。真实 EasyAdmin PersistedCenter + SQLite 集成测试已补充并通过，但测试执行器仍是 Test Double；生产 Policy/Approval、真实 Provider Executor、认证项目级入口、MCP 和更完整的故障恢复仍需实施。
+
+2026-12-23 已实现并实跑 P2 首条可验证链路：`lib/capture` 采集参考站点，`lib/analysis` 生成 `analysis.json`/`blueprint.json`，`lib/rendering` 生成独立 `templates/content/static/dist` 站点实例。Jianye 采集目录产出 20 页、72 个区块、8 类结构组件；站点实例生成 20 条路由、157 个引用媒体并完成静态预览。CMS 内容持久化、模板热重载、编辑器、质量门禁与发布回滚仍未实现。
 
 ## 二、合并与 CI 证据
 
@@ -38,7 +40,7 @@ P1 尚未完成生产级端到端验收。真实 EasyAdmin PersistedCenter + SQL
 - [x] 单向依赖分层及架构依赖测试。
 - [x] 独立 `lib/agent`、`lib/experience` Go Module 和版本化契约。
 - [x] Experience Kind/Channel/Capability 模型和 Factory 只读接口。
-- [x] EasyAdmin 集成、不可变 Submodule 固定版本和 CI/CD。
+- [x] EasyAdmin 集成、独立仓库同步、`lib.lock` 基线和 CI/CD。
 - [x] 平台工程文档、路线图、P1–P7 配对计划。
 - [x] Jianye 初步公开网站审计和候选 Blueprint。
 - [x] `docs/plan/REVIEW.md`、`docs/plan/FEATURE_ACCEPTANCE.md` 和 `docs/HANDOFF.md` 已进入 main。
@@ -69,10 +71,10 @@ P1 尚未完成生产级端到端验收。真实 EasyAdmin PersistedCenter + SQL
 
 | 阶段 | 范围 | 状态 |
 |---|---|---|
-| P2 | 多源 Discovery、安全网站扫描、不可变 Evidence | 有计划，未实现 |
-| P3 | Blueprint、Journey、IA、Design System 和审批 | 有计划，未实现 |
+| P2 | 参考站点采集（HTTP/浏览器渲染）、结构分析、站点实例生成 | 采集、分析、通用 Blueprint 初版、独立站点实例与静态预览已实现并实跑 Jianye；CMS 与编辑器未接入 |
+| P3 | Blueprint、Journey、IA、Design System 和审批 | `lib/analysis` 已输出路由/组件/设计令牌/内容类型 Blueprint 初版；Audience/Journey/Diff/Approval 未实现 |
 | P4 | CMS、Content Revision、Asset 权利/来源、Catalog/Inquiry | 有计划，未实现 |
-| P5 | No-build Runtime、Component Registry、原生 ESM Editor | 有计划，未实现 |
+| P5 | No-build Runtime、Component Registry、原生 ESM Editor | `lib/rendering` 已实现免编译 Go 模板渲染与静态输出；热重载、Component Registry 和 Editor 未实现 |
 | P6 | Connector、质量评估、Release、Deploy、Rollback | 有计划，未实现 |
 | P7 | Solution Pack、Jianye B2B Pack、第二种 Experience | 有计划，未实现 |
 

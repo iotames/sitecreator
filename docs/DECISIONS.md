@@ -8,7 +8,7 @@
 | D2 | 平台核心保持领域中立，行业/业务行为放在 Solution Pack。 | 避免封闭企业官网 CMS，也避免为所有领域设计一个万能 Meta Model。 | 当前有效 |
 | D3 | 根应用采用 Go Modular Monolith 和唯一组合根。 | 在没有量化隔离/扩展需求前，单进程更容易理解生命周期、失败、测试和调试。 | 当前有效 |
 | D4 | `cmd/sitecreator` 是唯一组合根。 | 所有模块、适配器、Provider、Executor、Service 和 Store 在此显式装配。 | 当前有效 |
-| D5 | EasyAdmin 作为 Git Submodule 固定到 `ee04335fd9ad7673bcc237fb42617c9942071501`。 | 该不可变合并提交包含 PR #4 Context-aware DB/Task Hook 与 PR #5 独立 MutexKey。两个 PR 的 Go CI 通过；父仓库仍须验证组合后的源代码。禁止跟随浮动分支。 | 当前有效 |
+| D5 | EasyAdmin 作为独立仓库克隆在 `lib/easyadmin`，父仓库忽略该目录并用 `lib.lock` 记录基线；`make lib` 拉取远程最新 `main`。 | 独立克隆保留 `.git/config` 与完整本地历史，便于单独检出、提交和配置；不再使用 Git Submodule 固定版本。 | 当前有效 |
 | D6 | `lib/` 下的可复用服务使用独立嵌套 Go Module。 | 每个服务维护公开契约并可独立复用；根模块负责固定本地子项目并联合验证。 | 当前有效 |
 | D7 | Go 负责静态控制面；浏览器展示使用原生 HTML/CSS/ESM 和 Runtime Go Template。 | CMS 和可视化编辑无需 npm、Node、Bundling、Transpilation、二进制重编译或通常意义上的进程重启。 | 当前有效 |
 | D8 | 编辑器预览和 Production 使用同一版本化 Renderer。 | 避免两套渲染逻辑造成预览与正式页面不一致。 | 当前有效 |

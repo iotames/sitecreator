@@ -5,7 +5,10 @@ go 1.26.0
 require (
 	github.com/iotames/easyadmin v0.0.0
 	github.com/iotames/sitecreator/lib/agent v0.0.0
+	github.com/iotames/sitecreator/lib/analysis v0.0.0
+	github.com/iotames/sitecreator/lib/capture v0.0.0
 	github.com/iotames/sitecreator/lib/experience v0.0.0
+	github.com/iotames/sitecreator/lib/rendering v0.0.0
 )
 
 require (
@@ -38,5 +41,8 @@ replace (
 	github.com/iotames/easydb => ./lib/easyadmin/lib/easydb
 	github.com/iotames/easyserver => ./lib/easyadmin/lib/easyserver
 	github.com/iotames/sitecreator/lib/agent => ./lib/agent
+	github.com/iotames/sitecreator/lib/analysis => ./lib/analysis
+	github.com/iotames/sitecreator/lib/capture => ./lib/capture
 	github.com/iotames/sitecreator/lib/experience => ./lib/experience
+	github.com/iotames/sitecreator/lib/rendering => ./lib/rendering
 )

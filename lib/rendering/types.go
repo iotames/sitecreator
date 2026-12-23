@@ -1,0 +1,128 @@
+package rendering
+
+import (
+	"time"
+
+	"github.com/iotames/sitecreator/lib/analysis"
+)
+
+const SchemaVersion = "1"
+
+// Options 控制一次独立站点实例生成。
+type Options struct {
+	CaptureDir    string
+	AnalysisDir   string
+	OutputDir     string
+	ProjectKey    string
+	Name          string
+	RenderPreview bool
+}
+
+// Manifest 是站点运行时的入口清单，写出到 runtime-manifest.json。
+type Manifest struct {
+	SchemaVersion string            `json:"schema_version"`
+	ProjectKey    string            `json:"project_key"`
+	Name          string            `json:"name"`
+	GeneratedAt   time.Time         `json:"generated_at"`
+	Templates     map[string]string `json:"templates"`
+	Partials      []string          `json:"partials"`
+	ContentFiles  map[string]string `json:"content_files"`
+	StaticFiles   []string          `json:"static_files"`
+	Routes        []RouteRecord     `json:"routes"`
+}
+
+// RouteRecord 描述一条可渲染路由。
+type RouteRecord struct {
+	Path     string `json:"path"`
+	Template string `json:"template"`
+	Title    string `json:"title"`
+}
+
+// SiteContent 是站点级设置。
+type SiteContent struct {
+	SchemaVersion string                `json:"schema_version"`
+	ProjectKey    string                `json:"project_key"`
+	Name          string                `json:"name"`
+	Language      string                `json:"language,omitempty"`
+	SourceURL     string                `json:"source_url"`
+	GeneratedAt   time.Time             `json:"generated_at"`
+	Navigation    []analysis.NavItem    `json:"navigation"`
+	DesignTokens  analysis.DesignTokens `json:"design_tokens"`
+	Constraints   []string              `json:"constraints,omitempty"`
+	OpenQuestions []string              `json:"open_questions,omitempty"`
+}
+
+// PageContent 是单页的结构化内容与区块。
+type PageContent struct {
+	SchemaVersion string             `json:"schema_version"`
+	Route         string             `json:"route"`
+	Template      string             `json:"template"`
+	Title         string             `json:"title"`
+	Description   string             `json:"description,omitempty"`
+	SourceURL     string             `json:"source_url,omitempty"`
+	Sections      []analysis.Section `json:"sections"`
+	FormKeys      []string           `json:"form_keys,omitempty"`
+}
+
+// CollectionRecord 汇总分类页和其卡片条目。
+type CollectionRecord struct {
+	Key         string           `json:"key"`
+	Route       string           `json:"route"`
+	Title       string           `json:"title"`
+	Description string           `json:"description,omitempty"`
+	Items       []CollectionItem `json:"items,omitempty"`
+	SourceURL   string           `json:"source_url,omitempty"`
+}
+
+// CollectionItem 是集合中的卡片引用。
+type CollectionItem struct {
+	Title   string              `json:"title,omitempty"`
+	Path    string              `json:"path,omitempty"`
+	Summary string              `json:"summary,omitempty"`
+	Image   string              `json:"image,omitempty"`
+	Meta    []analysis.MetaItem `json:"meta,omitempty"`
+}
+
+// CatalogItemRecord 汇总目录详情页内容。
+type CatalogItemRecord struct {
+	Key       string              `json:"key"`
+	Route     string              `json:"route"`
+	Title     string              `json:"title"`
+	Summary   string              `json:"summary,omitempty"`
+	Images    []analysis.Image    `json:"images,omitempty"`
+	Specs     []analysis.MetaItem `json:"specs,omitempty"`
+	SourceURL string              `json:"source_url,omitempty"`
+}
+
+// ArticleRecord 汇总文章页内容。
+type ArticleRecord struct {
+	Key       string             `json:"key"`
+	Route     string             `json:"route"`
+	Title     string             `json:"title"`
+	Summary   string             `json:"summary,omitempty"`
+	Sections  []analysis.Section `json:"sections,omitempty"`
+	SourceURL string             `json:"source_url,omitempty"`
+}
+
+// FormContent 是可交付给 CMS 的表单定义。
+type FormContent struct {
+	Key          string               `json:"key"`
+	Route        string               `json:"route"`
+	Title        string               `json:"title,omitempty"`
+	Fields       []analysis.FormField `json:"fields,omitempty"`
+	Method       string               `json:"method"`
+	SourceAction string               `json:"source_action,omitempty"`
+	SubmitPolicy string               `json:"submit_policy"`
+	PrivacyNote  string               `json:"privacy_note"`
+}
+
+// AssetRecord 记录复制到实例中的媒体及其来源。
+type AssetRecord struct {
+	URL         string `json:"url,omitempty"`
+	SourcePath  string `json:"source_path,omitempty"`
+	Path        string `json:"path"`
+	Kind        string `json:"kind"`
+	SHA256      string `json:"sha256"`
+	Size        int64  `json:"size"`
+	RightsState string `json:"rights_state"`
+}

@@ -12,10 +12,10 @@
 
 ## 二、本地质量门禁
 
-修改 Go 代码、Module 依赖、嵌套模块或 Submodule 引用后执行：
+修改 Go 代码、Module 依赖、嵌套模块或 EasyAdmin 集成后执行：
 
 ```bash
-make submodules
+make lib
 make ci
 ```
 
@@ -27,12 +27,12 @@ make tidy
 make ci
 ```
 
-有序的 `make ci` 门禁依次验证递归 Submodule 固定版本、gofmt、`go mod tidy -diff`、依赖校验和、vet、单元/集成测试、Race Detector、生产构建以及提交差异空白。独立 lint 矩阵覆盖根模块、`lib/agent` 和 `lib/experience`。
+有序的 `make ci` 门禁依次验证 gofmt、`go mod tidy -diff`、依赖校验和、vet、单元/集成测试、Race Detector、生产构建以及提交差异空白。独立 lint 矩阵覆盖根模块、`lib/agent`、`lib/capture` 和 `lib/experience`。
 
 ## 三、工作流与依赖安全
 
-- Git Submodule 必须固定精确 Commit SHA，不允许依赖浮动分支。
-- 修改地基仓库后先在地基仓库验证，再固定版本并在父仓库完整验证。
+- EasyAdmin 以独立仓库克隆在 `lib/easyadmin`，持续跟随远程 `main` 最新；父仓库通过 `lib.lock` 记录同步基线，不再使用 Git Submodule。
+- 修改 EasyAdmin 后先在 `lib/easyadmin` 内验证并提交，再回到父仓库执行 `make lib` 与 `make ci`。
 - GitHub Actions 使用带发布说明注释的完整不可变 Commit SHA。
 - CI 使用只读仓库内容权限，不保留 Checkout 凭证。
 - 失败时根据首个失败步骤和完整日志定位根因，不得对未变化代码盲目重跑。

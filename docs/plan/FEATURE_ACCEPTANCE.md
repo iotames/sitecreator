@@ -58,8 +58,10 @@ PR #6 的精确测试代码 HEAD `4286101` 亦通过 Go 和全部 lint，CI 为 
 | CMS | 尚未实现 | 无 | 未实现 | P4 |
 | Dynamic Template Runtime | 尚未实现 | 无 | 未实现 | P5 |
 | 原生 ESM Visual Editor | 尚未实现 | 无 | 未实现 | P5 |
-| Website Discovery/Crawler | 尚未实现 | Jianye 初步人工审计 | 未实现 | P2 |
-| Jianye 完整仿站/正式发布 | 尚未实现 | 初步审计、抽样路由和候选 Blueprint | 未验收 | P2–P7、素材授权和业务事实确认 |
+| 参考站点采集器 | `lib/capture`、`cmd/sitecreator capture` | HTTP/浏览器 Fixture、WebSocket 帧、CLI 参数测试；Jianye 实采 20 页/600 资源（598 成功） | 自动化与实采通过 | 采集范围仍由限额决定 | P2 |
+| 结构分析与 Blueprint 初版 | `lib/analysis`、`cmd/sitecreator analyze` | Fixture 单测；Jianye 20 页、72 区块、8 类组件、7 个内容类型 | 自动化与实采通过 | Audience/Journey/Diff/Approval 未实现 | P2–P3 |
+| 独立站点实例生成 | `lib/rendering`、`cmd/sitecreator generate` | Fixture 生成/渲染测试；Jianye 20 条路由、157 个媒体、`dist/` 静态预览 | 自动化与实采通过 | 未接入 CMS、热重载、Visual Editor 或 Release | P5 初版 |
+| Jianye 完整仿站/正式发布 | 尚未实现 | 已跑通采集 → 分析 → 站点实例；CMS/Editor/质量与发布未接入 | 未验收 | CMS 内容编辑、素材授权、业务事实确认和 Production Release | P2–P7 |
 
 ## 四、真实 Task Center 集成测试覆盖
 

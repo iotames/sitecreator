@@ -1,35 +1,37 @@
-# STEP5 — Jianye 完整发现与证据基线
+# STEP5 — Jianye 仿站采集与重建基线
 
-状态：待实施
+状态：第一轮采集完成；结构分析、Blueprint 与站点实例待实施。
 
 ## 目标
 
-以完整、带时间戳且有证据支撑的基线，替代当前不完整的公开页面人工审计。
+以 `https://jianyetextiles.com/` 为实战案例，跑通“采集 → 结构分析 → Blueprint → 独立前端模板 + EasyAdmin CMS”的模板化重建链路。
 
-## 变更范围
+## 第一轮采集结果（2026-12-23）
 
-- docs/case-studies/jianye-textiles/
-- projects/jianye-textiles/reference/
-- projects/jianye-textiles/analysis/
-- 扫描 Fixture 与报告
+命令（本机代理）：
 
-## 实施步骤
+```bash
+go run ./cmd/sitecreator capture https://jianyetextiles.com/ \
+  --render --proxy http://127.0.0.1:7897 \
+  --out data/captures/jianyetextiles \
+  --max-pages 20 --max-depth 2 --max-assets 600 --timeout 40s
+```
 
-1. 在约定域名策略范围内，扫描所有可公开发现的页面、分页、分类、产品详情和站内链接。
-2. 为每种页面模板和交互状态采集桌面/移动截图及渲染 DOM。
-3. 清点全部产品 SKU 和分类关系，区分重复记录及交叉分类。
-4. 清点文章、FAQ、公司、供应链、联系和应用指南内容。
-5. 对产品单位、测量依据、寄样政策、MOQ、交期声明、认证和公司指标记录精确证据。
-6. 清点来源图片及权利/来源信息；不得假定公开可见就代表可复用。
-7. 检查联系表单字段和校验状态，不提交真实数据。
-8. 将扫描结果与 REFERENCE_AUDIT.md 对照，记录差异和待确认问题。
+结果：
 
-## 验证
+- 页面 20、资源 600：成功 598、失败 2（源站 WooCommerce `star.eot?`、`WooCommerce.eot?` 返回 HTTP 错误）；
+- 分类：CSS 84、JS 77、图片 393、字体 39、其他 7，约 120MB；
+- 落盘：`data/captures/jianyetextiles/raw/` 与 `manifest.json`（含 SHA-256、引用关系、跳过原因）；
+- 覆盖范围：首页、Production Center 等站内导航页，受页面上限 20 约束，非全站穷举。
 
-- Scan 报告 Schema 校验。
-- URL 覆盖核对和确定性素材校验和检查。
-- 人工审查全部未解决/矛盾事实。
+## 后续步骤
+
+1. 基于 `manifest.json` 与 raw 文件分析页面模板、公共头尾、区块与可复用组件。
+2. 提取设计令牌（颜色、字体、间距、断点）与内容字段/关系。
+3. 产出 Blueprint：前端模块契约、CMS 数据模型、路由与内容映射。
+4. 生成独立免编译前端模板与 EasyAdmin CMS 内容实例。
+5. 使用同一 Runtime 验证预览与发布一致性，并补齐结构与重建回归测试。
 
 ## 完成标准
 
-路由和素材清单必须明确覆盖范围及排除项；每项发现都引用证据；未获得证据前不得宣称审计覆盖完整。
+结构分析结果可重复生成，Blueprint 与 CMS 模型可审查；站点实例可从采集资产出发完成模板化重建，且不执行参考站点的不可信脚本作为控制面逻辑。

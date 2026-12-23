@@ -1,19 +1,23 @@
-.PHONY: submodules submodule-check fmt fmt-check tidy tidy-check mod-verify test race vet build diff-check ci check
+.PHONY: lib fmt fmt-check tidy tidy-check mod-verify test race vet build diff-check ci check
 
-GOFMT_PATHS := cmd apps internal lib/agent lib/experience
-GO_MODULES := . lib/agent lib/experience
+GOFMT_PATHS := cmd apps internal lib/agent lib/analysis lib/capture lib/experience lib/rendering
+GO_MODULES := . lib/agent lib/analysis lib/capture lib/experience lib/rendering
 
-submodules:
-	git submodule update --init --recursive
-
-# Fail when a recursive submodule is missing or differs from the SHA pinned by Git.
-submodule-check:
-	@set -eu; status="$$(git submodule status --recursive)"; \
-	printf '%s\n' "$$status"; \
-	if printf '%s\n' "$$status" | grep -Eq '^[-+U]'; then \
-		echo "Submodule checkout does not match the repository-pinned revisions."; \
+# Pull easyadmin and its nested submodules to the latest main, then record HEAD in lib.lock.
+lib:
+	@set -eu; \
+	if [ ! -e lib/easyadmin/.git ]; then \
+		echo '==> clone: lib/easyadmin'; \
+		git clone https://github.com/iotames/easyadmin.git lib/easyadmin; \
+	fi; \
+	if git -C lib/easyadmin status --porcelain --untracked-files=no | grep -q .; then \
+		echo 'lib/easyadmin has uncommitted changes; refusing to sync'; \
 		exit 1; \
-	fi
+	fi; \
+	echo '==> pull: lib/easyadmin'; \
+	git -C lib/easyadmin pull --ff-only origin main; \
+	git -C lib/easyadmin submodule update --init --recursive; \
+	printf '%s lib/easyadmin\n' $$(git -C lib/easyadmin rev-parse HEAD) > lib.lock
 
 # Format Go sources. This target mutates files and should run before committing.
 fmt:
@@ -81,6 +85,6 @@ diff-check:
 	fi
 
 # The local command and CI invoke exactly the same ordered quality gates.
-ci: submodule-check fmt-check tidy-check mod-verify vet test race build diff-check
+ci: fmt-check tidy-check mod-verify vet test race build diff-check
 
 check: ci

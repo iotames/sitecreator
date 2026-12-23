@@ -4,14 +4,21 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
+	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/iotames/easyadmin"
 	"github.com/iotames/easyadmin/kernel/module"
 	"github.com/iotames/sitecreator/apps/factory"
 	"github.com/iotames/sitecreator/lib/agent"
+	"github.com/iotames/sitecreator/lib/analysis"
+	"github.com/iotames/sitecreator/lib/capture"
+	"github.com/iotames/sitecreator/lib/rendering"
 )
 
 func run(ctx context.Context) (runErr error) {
@@ -39,8 +46,226 @@ func run(ctx context.Context) (runErr error) {
 }
 
 func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "capture":
+			if err := runCapture(os.Args[2:]); err != nil {
+				fmt.Fprintln(os.Stderr, "sitecreator capture:", err)
+				os.Exit(1)
+			}
+			return
+		case "analyze":
+			if err := runAnalyze(os.Args[2:]); err != nil {
+				fmt.Fprintln(os.Stderr, "sitecreator analyze:", err)
+				os.Exit(1)
+			}
+			return
+		case "generate":
+			if err := runGenerate(os.Args[2:]); err != nil {
+				fmt.Fprintln(os.Stderr, "sitecreator generate:", err)
+				os.Exit(1)
+			}
+			return
+		}
+	}
 	if err := run(context.Background()); err != nil {
 		slog.Error("SiteCreator stopped with an error", "error", err)
 		os.Exit(1)
 	}
+}
+
+const captureUsageLine = "usage: sitecreator capture <start-url> [--out dir] [--render] [--browser path] [--proxy url] [--max-pages N] [--max-depth N] [--max-assets N] [--allowed-hosts a,b] [--timeout 20s]"
+
+// runCapture 采集参考站点的 HTML 页面与前端资源（CSS、JS、图片、字体），
+// 输出 manifest.json 与原始文件供智能体分析结构并重建站点。
+func runCapture(args []string) error {
+	ordered, err := orderCaptureArgs(args)
+	if err != nil {
+		return err
+	}
+	flags := flag.NewFlagSet("capture", flag.ContinueOnError)
+	outDir := flags.String("out", filepath.Join("data", "captures"), "采集输出目录")
+	maxPages := flags.Int("max-pages", 30, "最多采集的 HTML 页面数")
+	maxDepth := flags.Int("max-depth", 2, "站内链接最大深度")
+	maxAssets := flags.Int("max-assets", 500, "最多下载的前端资源数")
+	allowedHosts := flags.String("allowed-hosts", "", "额外允许采集的页面域名，逗号分隔")
+	timeout := flags.Duration("timeout", 20*time.Second, "单个请求超时时间")
+	render := flags.Bool("render", false, "使用无头浏览器渲染页面并通过 CDP 获取资源")
+	browser := flags.String("browser", "", "Chromium/Edge 可执行文件路径；为空时自动探测")
+	proxy := flags.String("proxy", "", "出网代理地址，例如 http://127.0.0.1:7897")
+	if err := flags.Parse(ordered); err != nil {
+		return err
+	}
+	opts := capture.Options{
+		StartURL: flags.Arg(0), OutputDir: *outDir, AllowedHosts: splitHosts(*allowedHosts),
+		MaxPages: *maxPages, MaxDepth: *maxDepth, MaxAssets: *maxAssets, Timeout: *timeout,
+		Render: *render, BrowserExecutable: *browser, Proxy: *proxy,
+	}
+	collector, err := capture.New(opts)
+	if err != nil {
+		return err
+	}
+	manifest, err := collector.Collect(context.Background())
+	if err != nil {
+		return err
+	}
+	fmt.Printf("captured %d pages, %d assets (%d asset errors), %d bytes\n",
+		manifest.Stats.PageCount, manifest.Stats.AssetCount, manifest.Stats.AssetErrorCount, manifest.Stats.TotalBytes)
+	fmt.Printf("manifest: %s\n", filepath.Join(opts.OutputDir, "manifest.json"))
+	return nil
+}
+
+// orderCaptureArgs 允许起始 URL 写在选项之前；flag 包遇到首个普通参数后会停止解析选项。
+func orderCaptureArgs(args []string) ([]string, error) {
+	valueFlags := map[string]bool{
+		"-out": true, "--out": true,
+		"-max-pages": true, "--max-pages": true,
+		"-max-depth": true, "--max-depth": true,
+		"-max-assets": true, "--max-assets": true,
+		"-allowed-hosts": true, "--allowed-hosts": true,
+		"-timeout": true, "--timeout": true,
+		"-browser": true, "--browser": true,
+		"-proxy": true, "--proxy": true,
+	}
+	return reorderPositionalArgs(args, valueFlags, captureUsageLine)
+}
+
+const analyzeUsageLine = "usage: sitecreator analyze <capture-dir> [--out dir] [--project key] [--name name]"
+
+// runAnalyze 将采集结果转换为结构化分析报告与重建 Blueprint。
+func runAnalyze(args []string) error {
+	ordered, err := orderAnalyzeArgs(args)
+	if err != nil {
+		return err
+	}
+	flags := flag.NewFlagSet("analyze", flag.ContinueOnError)
+	outDir := flags.String("out", "", "分析输出目录；默认与采集目录相同")
+	projectKey := flags.String("project", "", "Blueprint 项目标识；默认取采集目录名")
+	name := flags.String("name", "", "Blueprint 展示名称；默认取来源域名")
+	if err := flags.Parse(ordered); err != nil {
+		return err
+	}
+	captureDir := flags.Arg(0)
+	if strings.TrimSpace(*projectKey) == "" {
+		*projectKey = filepath.Base(filepath.Clean(captureDir))
+	}
+	result, err := analysis.Run(context.Background(), analysis.Options{
+		CaptureDir: captureDir,
+		OutputDir:  *outDir,
+		ProjectKey: *projectKey,
+		Name:       *name,
+	})
+	if err != nil {
+		return err
+	}
+	sectionCount := 0
+	for _, page := range result.Report.Pages {
+		sectionCount += len(page.Sections)
+	}
+	fmt.Printf("analyzed %d pages, %d sections, %d components, %d content types\n",
+		len(result.Report.Pages), sectionCount, len(result.Report.Components), len(result.Blueprint.ContentTypes))
+	fmt.Printf("analysis: %s\n", result.AnalysisPath)
+	fmt.Printf("blueprint: %s\n", result.BlueprintPath)
+	return nil
+}
+
+func orderAnalyzeArgs(args []string) ([]string, error) {
+	valueFlags := map[string]bool{
+		"-out": true, "--out": true,
+		"-project": true, "--project": true,
+		"-name": true, "--name": true,
+	}
+	return reorderPositionalArgs(args, valueFlags, analyzeUsageLine)
+}
+
+const generateUsageLine = "usage: sitecreator generate <capture-dir> [--out dir] [--analysis dir] [--project key] [--name name] [--no-preview]"
+
+// runGenerate 先确保分析产物存在，再生成独立站点实例和静态预览。
+func runGenerate(args []string) error {
+	ordered, err := orderGenerateArgs(args)
+	if err != nil {
+		return err
+	}
+	flags := flag.NewFlagSet("generate", flag.ContinueOnError)
+	outDir := flags.String("out", "", "站点实例输出目录；默认 data/sites/<采集目录名>")
+	analysisDir := flags.String("analysis", "", "分析产物目录；默认与采集目录相同")
+	projectKey := flags.String("project", "", "项目标识；默认取采集目录名")
+	name := flags.String("name", "", "展示名称；默认取蓝图名称")
+	noPreview := flags.Bool("no-preview", false, "只生成站点实例，不渲染 dist 静态预览")
+	if err := flags.Parse(ordered); err != nil {
+		return err
+	}
+	captureDir := flags.Arg(0)
+	if *analysisDir == "" {
+		*analysisDir = captureDir
+	}
+	if *outDir == "" {
+		*outDir = filepath.Join("data", "sites", filepath.Base(filepath.Clean(captureDir)))
+	}
+	if strings.TrimSpace(*projectKey) == "" {
+		*projectKey = filepath.Base(filepath.Clean(captureDir))
+	}
+	ctx := context.Background()
+	if _, err := analysis.Run(ctx, analysis.Options{
+		CaptureDir: captureDir, OutputDir: *analysisDir, ProjectKey: *projectKey, Name: *name,
+	}); err != nil {
+		return err
+	}
+	manifest, err := rendering.Generate(ctx, rendering.Options{
+		CaptureDir: captureDir, AnalysisDir: *analysisDir, OutputDir: *outDir,
+		ProjectKey: *projectKey, Name: *name, RenderPreview: !*noPreview,
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("generated %d routes, project %s\n", len(manifest.Routes), manifest.ProjectKey)
+	fmt.Printf("site: %s\n", *outDir)
+	if !*noPreview {
+		fmt.Printf("preview: %s\n", filepath.Join(*outDir, "dist", "index.html"))
+	}
+	return nil
+}
+
+func orderGenerateArgs(args []string) ([]string, error) {
+	valueFlags := map[string]bool{
+		"-out": true, "--out": true,
+		"-analysis": true, "--analysis": true,
+		"-project": true, "--project": true,
+		"-name": true, "--name": true,
+	}
+	return reorderPositionalArgs(args, valueFlags, generateUsageLine)
+}
+
+func reorderPositionalArgs(args []string, valueFlags map[string]bool, usage string) ([]string, error) {
+	var flags, positional []string
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if valueFlags[arg] {
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("%s requires a value\n%s", arg, usage)
+			}
+			flags = append(flags, arg, args[i+1])
+			i++
+			continue
+		}
+		if strings.HasPrefix(arg, "-") {
+			flags = append(flags, arg)
+			continue
+		}
+		positional = append(positional, arg)
+	}
+	if len(positional) != 1 {
+		return nil, fmt.Errorf("%s", usage)
+	}
+	return append(flags, positional[0]), nil
+}
+
+func splitHosts(value string) []string {
+	var hosts []string
+	for _, host := range strings.Split(value, ",") {
+		if host = strings.TrimSpace(host); host != "" {
+			hosts = append(hosts, host)
+		}
+	}
+	return hosts
 }
