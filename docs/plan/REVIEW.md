@@ -55,7 +55,7 @@
 1. 确认仓库、目标分支、Base SHA、Head SHA、PR 状态及变更范围。
 2. 阅读 `AGENTS.md`、`docs/plan/README.md`、相关 DESIGN_PLAN/IMPL_PLAN/STEP 和既有 Decision。
 3. 阅读被修改代码的调用方、被调用方、接口实现、数据模型和测试，避免只看 diff 片段。
-4. 核对嵌套 Go Module、Git Submodule 和生成/嵌入资源的版本与边界。
+4. 核对嵌套 Go Module、EasyAdmin 版本（`lib.lock`）和生成/嵌入资源的版本与边界。
 5. 检查此次变更是否已经存在同等能力，是否引入重复实现。
 6. 明确本次审查范围和明确不审的范围。
 
@@ -142,7 +142,7 @@ CI 通过只证明列入流水线的自动化检查通过，不自动代表功�
 
 - 本地 `make ci` 与 GitHub Actions 使用同一完整质量门禁。
 - 每个 Go Module 独立运行测试、Race Detector、vet 和 lint。
-- Submodule 固定精确 SHA，CI 验证递归版本。
+- EasyAdmin 以独立仓库克隆在 `lib/easyadmin`，跟随远程 `main` 最新，基线写入 `lib.lock`。
 - Actions 固定不可变完整 SHA。
 - CI 检查必须针对当前精确 HEAD；旧 Commit 绿色不能替代新 Commit 检查。
 - 不得通过关闭规则、跳过测试、忽略错误或伪造 Job 结果制造绿色状态。

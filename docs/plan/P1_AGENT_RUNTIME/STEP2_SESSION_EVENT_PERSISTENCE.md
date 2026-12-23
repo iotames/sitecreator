@@ -21,7 +21,7 @@ Persist Agent profile/session identity, normalized append-only event history, ch
 - `apps/factory/module.go`
 - `cmd/sitecreator/main.go`
 - `go.mod / go.sum`
-- EasyAdmin dependency: `infra/db.DB.RegisterSQLSource`, Context-aware SQL and `WithTx` (pinned submodule commit; see PR #4).
+- EasyAdmin dependency: `infra/db.DB.RegisterSQLSource`, Context-aware SQL and `WithTx` (pinned EasyAdmin commit; see PR #4).
 
 ## Implementation record
 

@@ -27,7 +27,7 @@ DESIGN_PLAN 定义目标、边界、数据/接口契约、决策和验收；IMPL
 
 ## 三、SiteCreator 执行规则
 
-1. 恢复工作前检查 Branch、Worktree、Submodule 固定版本、代码、测试和计划文件。
+1. 恢复工作前检查 Branch、Worktree、EasyAdmin 版本（`lib.lock`）、代码、测试和计划文件。
 2. 新工作从 main 开始；可直接在 main 上验证后推送，也可按需保留一个活动实现分支，不得遗留未合并分支。
 3. 每个仍存在的功能分支必须包含 `docs/plan/README.md`。
 4. 使用 PR 时，合并提交在目标分支验证后立即删除源功能分支；直接推送 main 不产生源分支。不得删除 main 或未合并的活动分支。

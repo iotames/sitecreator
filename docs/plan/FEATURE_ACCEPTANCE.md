@@ -25,7 +25,7 @@
 
 | Job | 结果 | 覆盖 |
 |---|---|---|
-| `go` | 通过 | Submodule、gofmt、Go Module tidy/verify、vet、所有单测/集成测试、Race Detector、生产构建、差异空白检查 |
+| `go` | 通过 | gofmt、Go Module tidy/verify、vet、所有单测/集成测试、Race Detector、生产构建、差异空白检查（当时另含 EasyAdmin 版本门禁，现已改为独立克隆 + `make lib`） |
 | `lint (.)` | 通过 | 根 Go Module |
 | `lint (lib/agent)` | 通过 | Agent 嵌套 Go Module |
 | `lint (lib/experience)` | 通过 | Experience 嵌套 Go Module |

@@ -55,7 +55,7 @@ Project 是持久工作单元；Experience 是面向用户/机器的产品；Exp
 - `cmd/sitecreator` 是唯一 Composition Root。
 - `apps/` 放 SiteCreator 应用、HTTP Adapter 和人工 UI。
 - `lib/` 放可复用 Go Service 子项目，每个维护独立 `go.mod` 和窄公开契约。
-- `lib/easyadmin` 固定为 Submodule；其嵌套基础设施由各自仓库维护。
+- `lib/easyadmin` 为独立克隆的外部仓库（父仓库忽略，`make lib` 保持最新）；其嵌套基础设施由各自仓库维护。
 - 上层依赖下层，下层不得导入 `apps/` 或 `cmd/`。
 - 业务/基础设施按实际职责和依赖方向判断。
 - 不为假想未来功能创建空模块；有真实消费者再抽取。
