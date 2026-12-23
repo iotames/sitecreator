@@ -1,3 +1,0 @@
-[submodule "lib/easyadmin"]
- path = lib/easyadmin
- url = https://github.com/iotames/easyadmin.git

@@ -1,0 +1,104 @@
+{{define "document-start"}}<!doctype html>
+<html lang="{{siteLang .Site}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{if .Page.Title}}{{.Page.Title}} | {{end}}{{.Site.Name}}</title>
+  {{if .Page.Description}}<meta name="description" content="{{.Page.Description}}">{{end}}
+  <link rel="stylesheet" href="/static/css/site.css">
+</head>{{end}}
+
+{{define "document-end"}}
+<script type="module" src="/static/js/app.js"></script>
+</body>
+</html>{{end}}
+
+{{define "site-header"}}
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/" aria-label="{{.Site.Name}} home">{{.Site.Name}}</a>
+    <nav class="site-nav" aria-label="Primary navigation">
+      {{range .Site.Navigation}}{{if eq .Region "header"}}<a href="{{.URL}}">{{.Text}}</a>{{end}}{{end}}
+    </nav>
+  </div>
+</header>{{end}}
+
+{{define "site-footer"}}
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div>
+      <p class="footer-brand">{{.Site.Name}}</p>
+      <p class="footer-note">Reference reconstruction preview. Verify content, claims and media rights before publishing.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Footer navigation">
+      {{range .Site.Navigation}}{{if eq .Region "footer"}}<a href="{{.URL}}">{{.Text}}</a>{{end}}{{end}}
+    </nav>
+  </div>
+</footer>{{end}}
+
+{{define "sections"}}
+{{range $index, $section := .Page.Sections}}
+<section class="site-section section-{{$section.Kind}}" id="{{if $section.Key}}{{$section.Key}}{{else}}section-{{$index}}{{end}}">
+  <div class="container">
+    {{if $section.Heading}}
+    <header class="section-head">
+      {{if eq $section.Kind "hero"}}<h1>{{$section.Heading}}</h1>{{else}}<h2>{{$section.Heading}}</h2>{{end}}
+    </header>
+    {{end}}
+    {{range $section.Text}}<p class="section-copy">{{.}}</p>{{end}}
+    {{if and (eq $section.Kind "rich_text") $section.Subheadings}}
+    <ul class="feature-list">{{range $section.Subheadings}}<li>{{.}}</li>{{end}}</ul>
+    {{end}}
+    {{if and (not $section.Cards) $section.Images}}
+    <div class="media-grid">{{range $section.Images}}{{if .LocalPath}}<figure><img src="{{.LocalPath}}" alt="{{.Alt}}" loading="lazy"></figure>{{end}}{{end}}</div>
+    {{end}}
+    {{if $section.Cards}}
+    <div class="card-grid">
+      {{range $section.Cards}}
+      <article class="card">
+        {{if .ImageLocal}}<div class="card-media"><img src="{{.ImageLocal}}" alt="{{.Title}}" loading="lazy"></div>{{end}}
+        <div class="card-body">
+          {{if .Title}}<h3>{{if .Link}}<a href="{{.Link}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h3>{{end}}
+          {{if .Text}}<p>{{.Text}}</p>{{end}}
+          {{if .Meta}}<dl class="card-meta">{{range .Meta}}<div><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>{{end}}
+          {{if .Link}}<a class="text-link" href="{{.Link}}">View details</a>{{end}}
+        </div>
+      </article>
+      {{end}}
+    </div>
+    {{end}}
+    {{range $section.Tables}}
+    <div class="table-wrap">
+      <table>
+        {{if .Headers}}<thead><tr>{{range .Headers}}<th scope="col">{{.}}</th>{{end}}</tr></thead>{{end}}
+        <tbody>{{range .Rows}}<tr>{{range $i, $cell := .}}{{if eq $i 0}}<th scope="row">{{$cell}}</th>{{else}}<td>{{$cell}}</td>{{end}}{{end}}</tr>{{end}}</tbody>
+      </table>
+    </div>
+    {{end}}
+    {{if $section.FAQs}}
+    <div class="faq-list">{{range $section.FAQs}}<details class="faq-item"><summary>{{.Question}}</summary>{{if .Answer}}<div class="faq-answer">{{.Answer}}</div>{{end}}</details>{{end}}</div>
+    {{end}}
+    {{if $section.Form}}{{template "site-form" (formContext $section)}}
+    {{end}}
+    {{if $section.CTAs}}
+    <div class="actions">{{range $section.CTAs}}{{if .URL}}<a class="btn" href="{{.URL}}"{{if isExternal .URL}} target="_blank" rel="noopener noreferrer"{{end}}>{{.Text}}</a>{{else}}<span class="btn btn-muted">{{.Text}}</span>{{end}}{{end}}</div>
+    {{end}}
+  </div>
+</section>
+{{end}}
+{{end}}
+
+{{define "site-form"}}
+<form class="site-form" method="{{.Method}}" action="/forms/{{.Key}}" data-site-form="{{.Key}}">
+  {{range .Fields}}
+  <label class="form-field">
+    <span>{{if .Label}}{{.Label}}{{else}}{{.Name}}{{end}}{{if .Required}} *{{end}}</span>
+    {{if eq .Type "textarea"}}<textarea name="{{.Name}}" placeholder="{{.Placeholder}}" {{if .Required}}required{{end}} rows="4"></textarea>
+    {{else if eq .Type "select"}}<select name="{{.Name}}" {{if .Required}}required{{end}}><option value="">Please select</option></select>
+    {{else}}<input name="{{.Name}}" type="{{inputType .Type}}" placeholder="{{.Placeholder}}" {{if .Required}}required{{end}}>
+    {{end}}
+  </label>
+  {{end}}
+  <button class="btn" type="submit">Submit</button>
+  <p class="form-status" role="status" aria-live="polite"></p>
+</form>{{end}}

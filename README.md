@@ -36,21 +36,54 @@ P1 仍在进行中：真实模型执行器、生产权限与审批适配器、�
 - **HTML、CSS、原生 JavaScript ES Modules** 负责动态展示与编辑；正常编辑和预览不依赖 npm、Node.js、Bundler、Transpiler 或前端产物生成。
 - **Go html/template** 负责 SEO 关键页面的服务端渲染；模板从受控目录运行时加载。开发预览可在保存后刷新缓存，无需重新编译 Go 二进制或通常意义上的重启进程。
 - **结构化内容和 Blueprint** 使用带版本的 JSON 契约，并在边界进行 JSON Schema 校验。
-- **EasyAdmin** 作为管理后台与通用基础设施，固定为 Git Submodule 精确提交；不得跟随浮动分支。
+- **EasyAdmin** 作为管理后台与通用基础设施，以独立仓库克隆在 `lib/easyadmin`，通过 `make lib` 持续跟随远程 `main` 最新；父仓库用 `lib.lock` 记录同步基线。
 
 可视化编辑器修改的是结构化页面、区块、内容和主题数据。它不执行从参考网站抓取的任意 HTML/JavaScript。编辑预览与正式发布必须使用同一套渲染器和组件契约。
 
 ## 快速开始
 
-递归克隆仓库，以获得 EasyAdmin 及其嵌套依赖：
+克隆父仓库后执行 `make lib`，获取 EasyAdmin 及其嵌套依赖：
 
 ```bash
-git clone --recurse-submodules https://github.com/iotames/sitecreator.git
+git clone https://github.com/iotames/sitecreator.git
 cd sitecreator
+make lib
 go run ./cmd/sitecreator
 ```
 
+`make lib` 会将 `lib/easyadmin` 克隆或拉取到远程最新 `main`，同步其嵌套子模块，并刷新 `lib.lock`。
+
 默认管理地址沿用 EasyAdmin：<http://127.0.0.1:19527>。
+
+参考站点采集（浏览器渲染，可选代理）：
+
+```bash
+go run ./cmd/sitecreator capture https://jianyetextiles.com/ \
+  --render --proxy http://127.0.0.1:7897 \
+  --out data/captures/jianyetextiles \
+  --max-pages 20 --max-depth 2 --max-assets 600
+```
+
+输出 `manifest.json` 以及 `raw/pages`、`raw/assets/{css,js,images,icons,fonts,other}`。默认使用 HTTP 采集；依赖 JS 渲染的站点加 `--render`。直连不稳定时可显式指定 `--proxy`。
+
+结构分析并生成 Blueprint：
+
+```bash
+go run ./cmd/sitecreator analyze data/captures/jianyetextiles \
+  --project jianyetextiles --name "Jianye Textiles"
+```
+
+输出 `analysis.json` 与 `blueprint.json`。分析器只读取已落盘 HTML/CSS，不执行参考站点 JavaScript，不提交参考表单。
+
+生成独立免编译站点实例与静态预览：
+
+```bash
+go run ./cmd/sitecreator generate data/captures/jianyetextiles \
+  --out data/sites/jianyetextiles \
+  --project jianyetextiles --name "Jianye Textiles"
+```
+
+输出 `runtime-manifest.json`、`templates/`、`content/`、`static/` 与 `dist/`。模板使用 Go `html/template`，样式为普通 CSS，交互为原生 ESM，无需 npm、Node.js 或前端打包。
 
 当前已实现的只读接口：
 
@@ -59,16 +92,16 @@ go run ./cmd/sitecreator
 - `GET /api/sitecreator/agent/executors`
 - `GET /api/sitecreator/experience/kinds`
 
-当前二进制包含平台基础、Agent 领域契约、持久化与工具分发基础设施；尚未提供完整自主建站生命周期、网站安全扫描器、完整 CMS、可视化编辑器、生产网站 Runtime 或发行系统。
+当前二进制包含平台基础、Agent 领域契约、持久化与工具分发基础设施、参考站点采集器（HTTP 与浏览器渲染）、结构分析与 Blueprint 初版、独立站点实例生成与静态预览。尚未接入 EasyAdmin CMS 内容编辑、模板开发热重载、可视化编辑器、生产发布与回滚系统。
 
 ## 验证
 
 ```bash
-make submodules
+make lib
 make ci
 ```
 
-本地和 GitHub Actions 使用同一条 `make ci` 完整质量门禁，覆盖递归 Submodule 固定版本、gofmt、Go 模块元数据与校验和、测试、Race Detector、vet、生产构建和提交差异空白检查。独立 lint 矩阵覆盖根模块、`lib/agent` 和 `lib/experience`。
+本地和 GitHub Actions 使用同一条 `make ci` 完整质量门禁，覆盖 gofmt、Go 模块元数据与校验和、测试、Race Detector、vet、生产构建和提交差异空白检查。独立 lint 矩阵覆盖根模块、`lib/agent`、`lib/analysis`、`lib/capture`、`lib/experience` 和 `lib/rendering`；CI 会拉取 EasyAdmin 最新 `main`。
 
 前端不需要构建工具链。`lib/` 下的可复用 Go 服务属于独立嵌套模块，由根仓库 CI 分别验证。
 

@@ -1,6 +1,6 @@
 # STEP1 — Runtime Manifest 与 Route 解析
 
-状态：待实施
+状态：部分实施（`lib/rendering` 已实现实例内 `runtime-manifest.json` 与确定性 Route 渲染；Environment/Host/Locale/Release 解析待实施）
 
 ## 目标
 

@@ -46,9 +46,9 @@ SiteCreator 的临时诊断分支通过 `.github/stale-branch-refs.tsv` 按精�
 ## 四、后续分支规则
 
 - 新工作从 main 开始，不依赖聊天记忆恢复。
-- 同一实施切片只保留一个聚焦功能分支。
-- 每个智能体创建的分支必须包含 `docs/plan/README.md` 和最新交接 TODO。
-- 合并前要求精确 PR HEAD 的 Go 和全部 lint 检查通过，并完成 REVIEW。
-- 合并后验证 main CI，更新 STATUS/TODO/WORK_LOG/BRANCHES，并确认清理工作流已删除源分支。
+- 可直接在 main 上完成本地门禁后推送，也可按需创建一个聚焦功能分支；不得遗留未合并的功能分支。
+- 使用分支时，每个仍存在的分支必须包含 `docs/plan/README.md` 和最新交接 TODO。
+- 合入 main 前执行 REVIEW、Go 完整门禁和全部 lint；使用 PR 时校验精确 PR HEAD，直接推送时校验本地待推送 HEAD。
+- 合入 main 后验证精确提交的 main CI，更新 STATUS/TODO/WORK_LOG/BRANCHES；使用 PR 时确认清理工作流删除源分支，直接推送时确认不遗留临时功能分支。
 - 不得删除 main、开放 PR 分支或 SHA 与预期不符的分支。
 - Dependabot 分支由 Bot 管理，不得手动改写。

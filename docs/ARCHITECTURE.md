@@ -59,7 +59,7 @@ cmd/sitecreator                         唯一组合根
         +-- rendering/                  后续 Runtime/Component
         +-- integration/                后续 Connector/Webhook
         +-- solutionpacks/              后续领域方案包
-        +-- easyadmin/                  固定版本管理平台 Submodule
+        +-- easyadmin/                  独立克隆的管理平台仓库（父仓库忽略，make lib 保持最新）
               +-- lib/easyconf
               +-- lib/easydb
               +-- lib/easyserver

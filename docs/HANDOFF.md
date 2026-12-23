@@ -7,14 +7,32 @@
 
 本文用于开发环境切换后由新智能体快速恢复现场。若远端 main 已前进，以最新 GitHub 状态为准；开始工作前必须重新检查 SHA、分支、开放 PR 和 CI。
 
+## 最新现场（2026-12-23）
+
+- 交接分支：`feat/p2-capture-analysis-sitegen`（基于 main `64e8d41b90e93ca9d35691866d0582b2ecc93ae1`）。
+- 本次完整切片：参考站点采集 → 结构分析/Blueprint → 独立免编译站点实例与静态预览，对应模块 `lib/capture`、`lib/analysis`、`lib/rendering` 及 `cmd/sitecreator` 的 `capture`/`analyze`/`generate` 子命令。
+- Jianye 实采证据：`data/captures/jianyetextiles/` 下 20 页、600 资源（598 成功）；`analysis.json` 为 72 个区块、8 类组件；`blueprint.json` 为 7 个内容类型；`data/sites/jianyetextiles/` 已生成 20 条路由、157 个引用媒体和 `dist/` 静态预览。`data/` 是本地运行产物，不纳入 Git。
+- 模板与内容已分离：`templates/` 使用 Go `html/template`，`content/*.json` 是结构化内容，`static/css` 与原生 ESM 免编译；表单默认只做预览拦截，不提交参考站点动作。
+- 资产已复制到实例 `static/media/`，并在 `content/assets.json` 记录来源、SHA-256 与 `rights_state: unknown`；发布前必须完成权利确认。
+- 快速复现：
+
+```powershell
+go run ./cmd/sitecreator capture https://jianyetextiles.com/ --render --proxy http://127.0.0.1:7897 --out data/captures/jianyetextiles --max-pages 20 --max-depth 2 --max-assets 600 --timeout 40s
+go run ./cmd/sitecreator analyze data/captures/jianyetextiles --project jianyetextiles --name "Jianye Textiles"
+go run ./cmd/sitecreator generate data/captures/jianyetextiles --out data/sites/jianyetextiles --project jianyetextiles --name "Jianye Textiles"
+```
+
+- 下一步：先把 `lib/rendering` 的站点实例/内容模型接入 EasyAdmin 与 `apps/factory` 的受控管理 API；再实现内容 Revision、Asset 权利/来源管理、模板热重载、结构化 Editor、不可变 Release 与发布回滚。不要重复扩展通用 Schema，领域字段放入 Solution Pack。
+- 已知遗留：根模块 `internal/agenttask` 在 EasyAdmin 仓库形态改造后的 SQLite 并发测试需复验；真实模板浏览器视觉和表单交互验收尚未执行。
+
 ## 一、恢复环境
 
 ~~~bash
-git clone --recurse-submodules https://github.com/iotames/sitecreator.git
+git clone https://github.com/iotames/sitecreator.git
 cd sitecreator
 git switch main
 git pull --ff-only
-git submodule update --init --recursive
+make lib
 ~~~
 
 按顺序阅读：
@@ -63,7 +81,7 @@ PR #6 精确 HEAD `4286101cd7cce0aa43d602068dd207b62a502c16` 的 Go 和三个 li
 - 通用 Agent-driven Digital Experience Engineering Platform 产品边界；
 - Go Modular Monolith、唯一 Composition Root、单向依赖；
 - `lib/agent`、`lib/experience` 契约和 Experience 模型；
-- EasyAdmin 集成、Submodule 固定版本、CI/CD；
+- EasyAdmin 集成、独立仓库同步与 CI/CD；
 - P1–P7 配对计划和 Jianye 初步公开网站审计。
 
 ### P1：基础实现已合并，生产级验收仍在进行
@@ -72,7 +90,7 @@ PR #6 精确 HEAD `4286101cd7cce0aa43d602068dd207b62a502c16` 的 Go 和三个 li
 真实 PersistedCenter + SQLStore + SQLite 集成测试已通过，覆盖 Agent Run 执行、TaskLink/Event、同 Session 互斥、跨 Session 并发、取消和中断恢复。测试使用 Executor Test Double，不能据此声称真实模型 Provider 已验收。
 
 ### P2–P7
-Discovery、Blueprint、CMS、No-build Runtime/Editor、Quality/Release、Solution Pack 均尚未实现。按 `docs/plan/TODO.md` 的依赖顺序推进，不得把计划文档当成功能实现。
+P2 试点链已落地：`lib/capture`、`lib/analysis`、`lib/rendering` 与 CLI 支持采集、结构化分析和独立站点实例生成；Jianye 已跑通 20 页采集、72 个区块分析和 20 条路由静态预览。CMS 持久化与编辑、热重载、Visual Editor、Quality/Release、Solution Pack 仍待实施。按 `docs/plan/TODO.md` 的依赖顺序推进，不得把计划文档当成功能实现。
 
 ## 五、下一步实施顺序
 
@@ -92,17 +110,17 @@ Discovery、Blueprint、CMS、No-build Runtime/Editor、Quality/Release、Soluti
 - 仓库所有 Markdown 使用中文；专业术语、行业常用语、API、代码标识符、命令、路径和标准缩写可保留英文。
 - 先读 `docs/plan/README.md` 和 `docs/plan/REVIEW.md`；按事实、逻辑、职责边界审查，避免伪 Bug 和无目的挑刺。
 - 架构、数据、依赖、公开 API、Runtime 或 Agent 契约变更，必须维护成对 DESIGN_PLAN/IMPL_PLAN 和 STEP。
-- 修改代码前初始化递归 Submodule，执行 `make ci` 和全部 lint；不得用局部检查替代完整门禁。
+- 修改代码前运行 `make lib` 获取 EasyAdmin 最新，执行 `make ci` 和全部 lint；不得用局部检查替代完整门禁。
 - CI 结果只对精确 Commit SHA 有效；新提交必须重新验证。
 - 未执行的测试不得标记通过；CI 通过不等于完整业务验收。
-- 不直接推送 main、不强推、不改写共享历史。使用单一聚焦功能分支和 PR。
-- PR 合并后核验 main CI、更新 STATUS/TODO/FEATURE_ACCEPTANCE/BRANCHES/WORK_LOG，并确认源分支清理。
+- 不强推、不改写共享历史。允许在本地完整门禁通过后直接推送 main，也可按需使用聚焦功能分支和 PR；合入 main 前完成 REVIEW 和 Go/全部 lint 验证，推送后核对精确提交的 main CI。
+- 合入 main 后更新 STATUS/TODO/FEATURE_ACCEPTANCE/BRANCHES/WORK_LOG；使用 PR 时确认源分支清理，直接推送时确认不遗留临时功能分支。
 - 不删除 main 或 Dependabot 分支。Production 发布、DNS、Secret 披露及破坏性操作需明确授权。
 
 ## 七、接手完成标准
 
 新智能体恢复后，在工作日志记录：
-- 实际检出的 main SHA 和 Submodule SHA；
+- 实际检出的 main SHA 和 EasyAdmin SHA（见 `lib.lock`）；
 - 当前开放 PR、远端分支及 main CI 结果；
 - 下一个 P1 STEP 路径、依赖、验收标准；
 - 本地完整质量门禁命令及真实结果。

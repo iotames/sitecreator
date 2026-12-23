@@ -49,7 +49,7 @@ cmd/sitecreator                         唯一组合根
   |
   +-- lib/<service>                      独立可复用 Go 子项目
   |
-  +-- lib/easyadmin                      固定版本的管理平台 Submodule
+  +-- lib/easyadmin                      独立克隆的管理平台仓库（父仓库忽略，make lib 保持最新）
         |
         +-- lib/easyconf                 配置基础设施
         +-- lib/easydb                   SQL 基础设施
@@ -89,13 +89,13 @@ cmd/sitecreator                         唯一组合根
 - 质量覆盖功能、视觉保真、无障碍、性能、SEO/可发现性、安全/隐私、内容完整性、数据质量、本地化、韧性和运维恢复。
 - 架构、数据、依赖、公开 API、Runtime 或 Agent 契约变更必须有成对 DESIGN_PLAN 和 IMPL_PLAN。
 - 每个可独立验收的实施切片必须有可重复执行的命令和持久化状态记录。
-- 提交/推送代码前，初始化递归 Submodule 并运行 `make ci`；本地和 GitHub Actions 使用同一有序门禁，不得以局部检查替代。
+- 提交/推送代码前，运行 `make lib` 拉取 EasyAdmin 最新并运行 `make ci`；本地和 GitHub Actions 使用同一有序门禁，不得以局部检查替代。
 - 格式或模块元数据需要修复时，先运行 `make fmt`、`make tidy`，再重新运行完整门禁。
 - 一个提交应覆盖连贯可审查的实施切片。禁止逐文件推送，也不得把已知未完成状态推到远端充当格式化器或编译器。
 - CI 结果只对其报告的精确 Commit SHA 有效；后续 Commit 会使此前绿色结果失效。
 - CI 失败时检查首个失败步骤和完整日志，修复根因并运行对应本地目标后再推送；禁止对未变化的失败反复重跑。
 - 未执行的测试或构建绝不能标为通过。
-- 不得直接推送 main、强推或改写共享历史。使用聚焦分支和 PR；只有当前 PR HEAD 的 `go` 与全部 `lint` 检查都通过才允许合并。
+- 不得强推或改写共享历史。允许在本地完整门禁通过后直接推送 main，也可按需使用聚焦分支和 PR；合入 main 的提交须完成 REVIEW 与完整 Go/lint 门禁，推送后核对精确提交的 main CI。
 
 ## 强制代码审查
 

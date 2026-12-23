@@ -30,6 +30,25 @@
 - PR #7 合并分支清理运行 #51027144399 通过；复查远端后，SiteCreator 仅 main 和开放 Dependabot 分支，EasyAdmin 仅 main。
 - 当前没有未合并的智能体功能分支。下一阶段从最新 main 创建单一 P1 聚焦分支。
 
+## 2026-12-23 — 参考站点采集器与 Jianye 实采
+
+- 新增嵌套模块 `lib/capture`：`Collector`/`Options`/`Manifest`/`LoadManifest`，HTTP 与浏览器两种采集后端，统一输出目录与 `manifest.json`、SHA-256、跳过原因与统计。
+- 浏览器后端自实现最小 WebSocket + CDP 客户端，支持 Edge/Chrome 自动探测、渲染 DOM、网络响应体、滚动触发懒加载、`Network.loadNetworkResource` 补抓字体等未自动加载资源，以及显式 `--proxy`。
+- `cmd/sitecreator` 新增 `capture` 子命令：`--out`、`--render`、`--browser`、`--proxy`、`--max-pages`、`--max-depth`、`--max-assets`、`--allowed-hosts`、`--timeout`。
+- 自动化验证：`lib/capture` 的 `go test`、`go vet`、`go test -race`、`go mod tidy -diff` 通过；`cmd/sitecreator` 参数解析测试通过。
+- Jianye 实采（经 `127.0.0.1:7897` 代理）：20 页、600 资源、598 成功、2 个源站 `.eot` 请求失败；CSS 84、JS 77、图片 393、字体 39、其他 7，约 120MB，落盘 `data/captures/jianyetextiles/`。
+- 根模块 `internal/agenttask` 的 `TestPersistedCenterSQLiteAllowsDifferentSessionsAndCancelsOneRun` 在 EasyAdmin 仓库形态改造后稳定报 `SQLITE_BUSY`，与本次采集器改动无关，未处理。
+
+## 2026-12-23 — 结构分析、Blueprint 与独立站点实例
+
+- 新增嵌套模块 `lib/analysis`：从采集目录读取 HTML/CSS，识别模板、标题层级、导航、表单、CTA、卡片、表格、FAQ、设计令牌与组件；生成 `analysis.json` 与通用 `blueprint.json`。
+- 修复真实样本假信号：过滤 WhatsApp 分享表单与搜索表单，区分评论表单与联系表单，支持 `details` 与 `wd-accordion` 问答结构，并把复合区块拆成规格表、FAQ、卡片网格。
+- 新增嵌套模块 `lib/rendering`：基于 Go `html/template`、普通 CSS、原生 ESM 与 JSON 内容生成独立站点实例，输出 `runtime-manifest.json`、`templates/`、`content/`、`static/`、`dist/`。
+- 站点实例复制引用媒体到 `static/media/`，记录来源 URL、本地 SHA-256 与 `rights_state: unknown`；内部链接转换为本地路由，参考表单动作被隔离，不直接提交。
+- `cmd/sitecreator` 新增 `analyze`、`generate` 子命令；根 Makefile 与 CI 纳入 `lib/analysis`、`lib/rendering`。
+- Jianye 实跑：20 页分析为 72 区块、8 类结构组件、7 个内容类型；站点生成 20 条路由、157 个引用媒体并产出完整静态预览。
+- 本轮明确收敛边界：不继续扩展到 CMS 编辑器或发布系统，先提交可复现切片并交接；下一步接 EasyAdmin CMS 与受控管理 API。
+
 ## 交接规则
 
 新会话从 README、HANDOFF、STATUS、FEATURE_ACCEPTANCE、BRANCHES、TODO、WORK_LOG、计划宪法和 REVIEW 开始。先核验精确 Commit、远端分支和最新 CI，再改代码。聊天历史不是项目事实源。

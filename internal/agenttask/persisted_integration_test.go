@@ -50,7 +50,7 @@ type persistedIntegrationEnvironment struct {
 func newPersistedIntegrationEnvironment(t *testing.T, executor persistedIntegrationExecutor) *persistedIntegrationEnvironment {
 	t.Helper()
 
-	dsn := filepath.ToSlash(t.TempDir()) + "/sitecreator.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+	dsn := filepath.ToSlash(t.TempDir()) + "/sitecreator.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate"
 	database, err := db.Open("sqlite", dsn, sqlassets.CoreSource())
 	if err != nil {
 		t.Fatal(err)
