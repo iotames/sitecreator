@@ -163,7 +163,6 @@ func ResolveSiteLocale(site SiteContent, locale string) SiteContent {
 // ResolvePageLocale 按语言合入页面标题、摘要和区块。
 func ResolvePageLocale(page PageContent, locale, defaultLocale string) PageContent {
 	locale = NormalizeLocaleCode(locale)
-	defaultLocale = NormalizeLocaleCode(defaultLocale)
 	resolved := page
 	translation, ok := page.Translations[locale]
 	if !ok {

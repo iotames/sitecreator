@@ -13,7 +13,6 @@ import (
 	"github.com/iotames/sitecreator/lib/rendering"
 )
 
-const siteColumns = `project_key, name, version, document_json, updated_at, updated_by`
 const pageColumns = `project_key, route, title, template, version, document_json, updated_at, updated_by`
 
 type rowScanner interface {
@@ -25,22 +24,6 @@ func parseStoredTime(value string) time.Time {
 		return parsed
 	}
 	return time.Time{}
-}
-
-func scanSite(row rowScanner) (SiteRecord, error) {
-	var record SiteRecord
-	var documentJSON, updatedAt string
-	if err := row.Scan(&record.ProjectKey, &record.Name, &record.Version, &documentJSON, &updatedAt, &record.UpdatedBy); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return SiteRecord{}, ErrNotFound
-		}
-		return SiteRecord{}, err
-	}
-	if err := json.Unmarshal([]byte(documentJSON), &record.Document); err != nil {
-		return SiteRecord{}, fmt.Errorf("cmsstore: decode site %s: %w", record.ProjectKey, err)
-	}
-	record.UpdatedAt = parseStoredTime(updatedAt)
-	return record, nil
 }
 
 func scanSiteWithCount(row rowScanner) (SiteRecord, error) {
@@ -91,7 +74,7 @@ func (s *Store) ListSites(ctx context.Context) ([]SiteRecord, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]SiteRecord, 0)
 	for rows.Next() {
 		record, err := scanSiteWithCount(rows)
@@ -122,7 +105,7 @@ func (s *Store) ListPages(ctx context.Context, projectKey string) ([]PageSummary
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]PageSummary, 0)
 	for rows.Next() {
 		var item PageSummary
@@ -155,7 +138,7 @@ func (s *Store) AllPages(ctx context.Context, projectKey string) ([]rendering.Pa
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]rendering.PageContent, 0)
 	for rows.Next() {
 		record, err := scanPage(rows)
@@ -377,7 +360,7 @@ func (s *Store) ListPageRevisions(ctx context.Context, projectKey, route string,
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]RevisionSummary, 0)
 	for rows.Next() {
 		var item RevisionSummary
