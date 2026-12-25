@@ -1,6 +1,6 @@
 # STEP2 — Durable sessions, events and handoff
 
-Status: 实施中，等待完整 CI 与最终一致性复核
+Status: 已实现（初始基线）。
 
 ## Goal
 

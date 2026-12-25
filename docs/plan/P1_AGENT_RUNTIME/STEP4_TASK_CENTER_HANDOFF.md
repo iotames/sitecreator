@@ -1,10 +1,10 @@
 # STEP4 — EasyAdmin Task Center integration and recovery
 
-Status: Task Center 适配器已下沉到 internal 实现层并纳入架构测试；当前 CI 验证进行中。端到端任务执行仍需真实 Executor adapter、授权后的服务入口和真实 PersistedCenter/SQLite 集成测试。
+Status: Task Center 适配器已下沉到 internal 实现层并纳入架构测试。端到端任务执行仍需真实 Executor adapter、授权后的服务入口和真实 PersistedCenter/SQLite 集成测试。
 
-## Code committed — verification pending
+## Implemented slices
 
-The current branch contains the following implementation slices. These are source-level observations, not a claim that their tests have passed:
+The following implementation slices are on `main`. Verification status is tracked in the Verification section below:
 
 1. Registers the `sitecreator_agent_run` handler from the SiteCreator factory composition phase.
 2. Persists a bounded `run.requested` Agent event, then uses EasyAdmin `SubmitWithHooks` to persist the business TaskLink before the worker can start.

@@ -1,6 +1,6 @@
 # STEP1 — Executor adapters and normalized lifecycle
 
-Status: 已实现，待 CI 复验
+Status: 已实现；真实 Provider/Executor Adapter 另行接入，不在本步范围。
 
 ## Goal
 
@@ -46,4 +46,4 @@ Extend the provider-neutral Executor contract with deterministic lifecycle, boun
 - Provider session ID is not required to reconstruct platform identity.
 - Startup rollback and reverse-order shutdown are covered by tests.
 
-The STEP remains pending final CI evidence. A concrete provider adapter is a separately gated adapter implementation, not a reason to register an unverified provider contract in the default binary.
+A concrete provider adapter is a separately gated adapter implementation, not a reason to register an unverified provider contract in the default binary.

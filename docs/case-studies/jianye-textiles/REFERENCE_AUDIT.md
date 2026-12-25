@@ -3,6 +3,7 @@
 **审计日期**：2026-12-22
 **参考网站**：https://jianyetextiles.com/
 **状态**：初步公开页面审计；不是完整 Crawl，也不构成素材所有权或许可证审查。
+**配套文件**：`SITEMAP.yaml`（17 个抽样节点）与 `EXPERIENCE_BLUEPRINT.json` 为 2026-12-22 抽样基线，已被 64 路由全量镜像（`tools/mirror/build.py`）与 `content/` 实际数据取代，仅作历史参考。
 
 ## 一、审计方法与限制
 

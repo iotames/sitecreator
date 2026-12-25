@@ -1,6 +1,6 @@
 # STEP3 — Central Tool Dispatcher, Schema Validation and Policy
 
-Status: 实施中；核心路径与持久化适配器已实现，等待最新 HEAD CI 和策略/审批集成验收。
+Status: 核心路径与持久化适配器已实现；真实 Permission Policy/Approval 集成待接入。
 
 ## Goal
 

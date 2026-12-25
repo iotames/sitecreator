@@ -27,13 +27,14 @@ make tidy
 make ci
 ```
 
-有序的 `make ci` 门禁依次验证 gofmt、`go mod tidy -diff`、依赖校验和、vet、单元/集成测试、Race Detector、生产构建以及提交差异空白。独立 lint 矩阵覆盖根模块、`lib/agent`、`lib/capture` 和 `lib/experience`。
+有序的 `make ci` 门禁依次验证 gofmt、`go mod tidy -diff`、依赖校验和、vet、单元/集成测试、Race Detector、生产构建以及提交差异空白。独立 lint 矩阵覆盖根模块、`lib/agent`、`lib/analysis`、`lib/capture`、`lib/experience` 和 `lib/rendering`。
 
 ## 三、工作流与依赖安全
 
 - EasyAdmin 以独立仓库克隆在 `lib/easyadmin`，持续跟随远程 `main` 最新；父仓库通过 `lib.lock` 记录同步基线，不再使用 Git Submodule。
 - 修改 EasyAdmin 后先在 `lib/easyadmin` 内验证并提交，再回到父仓库执行 `make lib` 与 `make ci`。
 - GitHub Actions 使用带发布说明注释的完整不可变 Commit SHA。
+- `.github/dependabot.yml` 每周检查根模块、`lib/agent`、`lib/experience` 的 Go 依赖与 GitHub Actions；更新以 PR 形式提交并通过同一质量门禁。
 - CI 使用只读仓库内容权限，不保留 Checkout 凭证。
 - 失败时根据首个失败步骤和完整日志定位根因，不得对未变化代码盲目重跑。
 - 合入 main 前必须确认待合入提交的 Go 和所有 lint Job 通过：使用 PR 时校验精确 PR HEAD，直接推送时先完成本地完整门禁；旧 SHA 的绿色状态不能继承。推送 main 后仍须核对精确提交的 main CI。
