@@ -20,15 +20,16 @@ type Options struct {
 
 // Manifest 是站点运行时的入口清单，写出到 runtime-manifest.json。
 type Manifest struct {
-	SchemaVersion string            `json:"schema_version"`
-	ProjectKey    string            `json:"project_key"`
-	Name          string            `json:"name"`
-	GeneratedAt   time.Time         `json:"generated_at"`
-	Templates     map[string]string `json:"templates"`
-	Partials      []string          `json:"partials"`
-	ContentFiles  map[string]string `json:"content_files"`
-	StaticFiles   []string          `json:"static_files"`
-	Routes        []RouteRecord     `json:"routes"`
+	SchemaVersion   string            `json:"schema_version"`
+	ProjectKey      string            `json:"project_key"`
+	Name            string            `json:"name"`
+	GeneratedAt     time.Time         `json:"generated_at"`
+	Templates       map[string]string `json:"templates"`
+	Partials        []string          `json:"partials"`
+	ContentFiles    map[string]string `json:"content_files"`
+	StaticFiles     []string          `json:"static_files"`
+	MirrorTemplates map[string]string `json:"mirror_templates,omitempty"`
+	Routes          []RouteRecord     `json:"routes"`
 }
 
 // RouteRecord 描述一条可渲染路由。
@@ -48,6 +49,7 @@ type SiteContent struct {
 	Locales       []LocaleConfig              `json:"locales,omitempty"`
 	Translations  map[string]SiteLocalization `json:"translations,omitempty"`
 	Footer        []FooterColumn              `json:"footer,omitempty"`
+	MirrorBlocks  []TextBlock                 `json:"mirror_blocks,omitempty"`
 	SourceURL     string                      `json:"source_url"`
 	GeneratedAt   time.Time                   `json:"generated_at"`
 	Navigation    []analysis.NavItem          `json:"navigation"`
@@ -67,6 +69,20 @@ type PageContent struct {
 	SourceURL     string                      `json:"source_url,omitempty"`
 	Sections      []analysis.Section          `json:"sections"`
 	FormKeys      []string                    `json:"form_keys,omitempty"`
+	Mirror        *MirrorPage                 `json:"mirror,omitempty"`
+}
+
+type TextBlock struct {
+	Key          string            `json:"key"`
+	Label        string            `json:"label,omitempty"`
+	Original     string            `json:"original,omitempty"`
+	Value        string            `json:"value"`
+	Translations map[string]string `json:"translations,omitempty"`
+}
+
+type MirrorPage struct {
+	Template   string      `json:"template"`
+	TextBlocks []TextBlock `json:"text_blocks"`
 }
 
 // CollectionRecord 汇总分类页和其卡片条目。

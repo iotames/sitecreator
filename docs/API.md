@@ -35,7 +35,7 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 - 更新请求体为 `{ base_version: <当前版本>, document: <完整文档> }`。版本不匹配返回 409 和 `error.details.current_version`；客户端必须刷新后再合并修改。
 - `PUT`/`POST` 写请求必须携带 `X-Requested-With: fetch`，并提供与服务同源的 `Origin` 或 `Referer`，否则返回 403。
 - 页面更新和恢复在事务内递增版本并追加不可变历史；响应中的 `preview_updated` 表示内容文件与 `dist/` 静态预览是否同步成功。同步失败不撤销已提交的数据库版本，公开站点仍直接读取数据库内容。
-- 页面摘要字段包括 `route`、`title`、`template`、`version`、`updated_at`、`updated_by`；完整页面文档包含标题、摘要、模板与有序 `sections`。
+- 页面摘要字段包括 `route`、`title`、`template`、`version`、`updated_at`、`updated_by`；完整页面文档包含标题、摘要、模板、有序 `sections`；镜像页面另带 `mirror: { template, text_blocks[] }`（文本块字段 `key`、`label`、`original`、`value`、`translations`），站点文档可带 `mirror_blocks[]`（页头/页脚全局文案，字段同文本块）。文本块 `key` 必须非空且不重复，单页不超过 5000 条，单条文本不超过 20000 字符，翻译只支持 `en-US` 与 `zh-CN`。
 
 ## 三、规划中的 API 分组
 

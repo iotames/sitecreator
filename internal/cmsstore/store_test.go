@@ -129,3 +129,75 @@ func currentSite(t *testing.T, store *Store) rendering.SiteContent {
 	}
 	return site.Document
 }
+
+func TestMirrorPageTextBlocksAndGlobalBlocksPersist(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	site := testSiteContent()
+	site.MirrorBlocks = []rendering.TextBlock{{
+		Key: "g:nav-home", Value: "Home", Translations: map[string]string{"zh-CN": "首页"},
+	}}
+	pages := []rendering.PageContent{{
+		SchemaVersion: rendering.SchemaVersion,
+		Route:         "/",
+		Template:      "mirror-home",
+		Title:         "Example",
+		Sections:      []analysis.Section{},
+		Mirror: &rendering.MirrorPage{
+			Template: "mirror-home",
+			TextBlocks: []rendering.TextBlock{{
+				Key: "p:home:hero", Value: "Original hero", Translations: map[string]string{"zh-CN": "Original hero"},
+			}},
+		},
+	}}
+	if created, err := store.Seed(ctx, "example", site, pages, "seed"); err != nil || !created {
+		t.Fatalf("Seed() created=%v err=%v", created, err)
+	}
+	current, err := store.GetPage(ctx, "example", "/")
+	if err != nil {
+		t.Fatalf("GetPage(): %v", err)
+	}
+	if current.Document.Mirror == nil || len(current.Document.Mirror.TextBlocks) != 1 {
+		t.Fatalf("mirror text blocks not persisted: %#v", current.Document.Mirror)
+	}
+	edited := current.Document
+	edited.Mirror.TextBlocks[0].Value = "Updated hero"
+	edited.Mirror.TextBlocks[0].Translations["zh-CN"] = "更新后的标题"
+	updated, err := store.UpdatePage(ctx, "example", "/", current.Version, edited, "editor")
+	if err != nil {
+		t.Fatalf("UpdatePage(): %v", err)
+	}
+	if updated.Document.Mirror.TextBlocks[0].Value != "Updated hero" || updated.Document.Mirror.TextBlocks[0].Translations["zh-CN"] != "更新后的标题" {
+		t.Fatalf("updated text block mismatch: %#v", updated.Document.Mirror.TextBlocks[0])
+	}
+	restored, err := store.RestorePageRevision(ctx, "example", "/", updated.Version, current.Version, "editor")
+	if err != nil {
+		t.Fatalf("RestorePageRevision(): %v", err)
+	}
+	if restored.Document.Mirror.TextBlocks[0].Value != "Original hero" {
+		t.Fatalf("restore did not recover mirror text block: %#v", restored.Document.Mirror.TextBlocks[0])
+	}
+
+	siteRecord, err := store.GetSite(ctx, "example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextSite := siteRecord.Document
+	nextSite.MirrorBlocks[0].Translations["zh-CN"] = "主页"
+	if _, err := store.UpdateSite(ctx, "example", siteRecord.Version, nextSite, "editor"); err != nil {
+		t.Fatalf("UpdateSite(): %v", err)
+	}
+	reloaded, err := store.GetSite(ctx, "example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.Document.MirrorBlocks[0].Translations["zh-CN"] != "主页" {
+		t.Fatalf("global mirror blocks not persisted: %#v", reloaded.Document.MirrorBlocks)
+	}
+
+	bad := edited
+	bad.Mirror = &rendering.MirrorPage{Template: "mirror-home", TextBlocks: []rendering.TextBlock{{Key: "dup", Value: "a"}, {Key: "dup", Value: "b"}}}
+	if _, err := store.UpdatePage(ctx, "example", "/", restored.Version, bad, "editor"); err == nil {
+		t.Fatal("duplicate text block key should be rejected")
+	}
+}

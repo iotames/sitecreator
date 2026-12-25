@@ -92,6 +92,36 @@ func validationError(fields map[string][]string) error {
 	return &ValidationError{Fields: fields}
 }
 
+func validateTextBlocks(prefix string, blocks []rendering.TextBlock, fields map[string][]string) {
+	if len(blocks) > 5000 {
+		fields[prefix] = []string{"镜像文本块数量不能超过 5000"}
+	}
+	seen := make(map[string]bool, len(blocks))
+	for index := range blocks {
+		block := &blocks[index]
+		block.Key = strings.TrimSpace(block.Key)
+		keyPrefix := fmt.Sprintf("%s[%d]", prefix, index)
+		if block.Key == "" {
+			fields[keyPrefix+".key"] = []string{"文本块 key 不能为空"}
+		} else if seen[block.Key] {
+			fields[keyPrefix+".key"] = []string{"文本块 key 不能重复"}
+		}
+		seen[block.Key] = true
+		if len([]rune(block.Value)) > 20000 {
+			fields[keyPrefix+".value"] = []string{"文本块内容不能超过 20000 个字符"}
+		}
+		for code, translated := range block.Translations {
+			if !rendering.SupportedLocale(code) {
+				fields[keyPrefix+".translations"] = []string{"翻译内容仅支持 en-US 与 zh-CN"}
+				break
+			}
+			if len([]rune(translated)) > 20000 {
+				fields[keyPrefix+".translations."+code] = []string{"翻译文本不能超过 20000 个字符"}
+			}
+		}
+	}
+}
+
 func validateSite(site *rendering.SiteContent) error {
 	fields := map[string][]string{}
 	site.ProjectKey = strings.TrimSpace(site.ProjectKey)
@@ -119,6 +149,9 @@ func validateSite(site *rendering.SiteContent) error {
 		fields["name"] = []string{"站点名称不能为空"}
 	} else if len([]rune(site.Name)) > 200 {
 		fields["name"] = []string{"站点名称不能超过 200 个字符"}
+	}
+	if len(site.MirrorBlocks) > 0 {
+		validateTextBlocks("mirror_blocks", site.MirrorBlocks, fields)
 	}
 	if site.SchemaVersion != "" && site.SchemaVersion != rendering.SchemaVersion {
 		fields["schema_version"] = []string{"不支持的站点内容 Schema 版本"}
@@ -185,6 +218,12 @@ func validatePage(route string, page *rendering.PageContent) error {
 		if len(translation.Sections) > 500 {
 			fields["translations."+code+".sections"] = []string{"页面区块数量不能超过 500"}
 		}
+	}
+	if page.Mirror != nil {
+		if strings.TrimSpace(page.Mirror.Template) == "" {
+			fields["mirror.template"] = []string{"镜像模板不能为空"}
+		}
+		validateTextBlocks("mirror.text_blocks", page.Mirror.TextBlocks, fields)
 	}
 	if page.SchemaVersion != "" && page.SchemaVersion != rendering.SchemaVersion {
 		fields["schema_version"] = []string{"不支持的页面内容 Schema 版本"}

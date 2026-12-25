@@ -204,6 +204,37 @@ function sectionHTML(section, index, total) {
     </div>`;
 }
 
+function mirrorBlocksOf(documentDraft) {
+  if (!documentDraft || !documentDraft.mirror || !Array.isArray(documentDraft.mirror.text_blocks)) return [];
+  return documentDraft.mirror.text_blocks;
+}
+
+function mirrorRowHTML(block, index, locale, disabled, rowClass) {
+  const translations = (block && block.translations && typeof block.translations === 'object') ? block.translations : {};
+  const baseValue = typeof block.value === 'string' ? block.value : '';
+  const current = locale ? (typeof translations[locale] === 'string' ? translations[locale] : '') : baseValue;
+  const placeholder = locale ? baseValue : (block.original || '');
+  const label = block.label || block.original || block.key;
+  const searchText = [block.original, baseValue, label, block.key, current].filter(Boolean).join(' ').toLowerCase();
+  return `<div class="cms-row cms-mirror-row ${rowClass}" data-block-key="${esc(block.key)}" data-mirror-index="${index}" data-search="${esc(searchText)}">
+    <div class="cms-mirror-meta"><span class="muted">${esc(label)}</span><code>${esc(block.key)}</code></div>
+    <textarea class="input" data-mirror-field="value" rows="2" placeholder="${esc(placeholder)}"${disabled}>${esc(current)}</textarea>
+  </div>`;
+}
+
+function mirrorEditorHTML(blocks, locale, disabled) {
+  const rows = blocks.map((block, index) => mirrorRowHTML(block, index, locale, disabled, 'cms-page-mirror-row')).join('') ||
+    '<div class="empty">当前页面没有可编辑文案</div>';
+  return `<div class="cms-panel-head" style="margin-top:14px">
+      <div><strong>页面文案</strong><span class="muted"> 共 ${blocks.length} 条可编辑文本，直接替换源站镜像页面上的对应文字</span></div>
+    </div>
+    <div class="cms-mirror-tools">
+      <input class="input" id="cms-mirror-search" type="search" placeholder="搜索文案（原文、当前值或 key）"${disabled}>
+      <span class="muted" id="cms-mirror-count" data-total="${blocks.length}">${blocks.length} 条</span>
+    </div>
+    <div id="cms-mirror-blocks">${rows}</div>`;
+}
+
 function editorHTML() {
   if (!state.page || !state.draft) {
     return '<div class="card"><div class="empty">请选择左侧页面开始管理</div></div>';
@@ -231,11 +262,12 @@ function editorHTML() {
         <label class="form-field"><span>页面标题</span><input class="input" id="cms-page-title" value="${esc(documentDraft.title || '')}"${disabled}></label>
         <label class="form-field"><span>页面摘要</span><textarea class="input" id="cms-page-description" rows="2"${disabled}>${esc(documentDraft.description || '')}</textarea></label>
       </div>
+      ${state.draft.mirror ? mirrorEditorHTML(mirrorBlocksOf(state.draft), state.pageEditLocale, disabled) : `
       <div class="cms-panel-head" style="margin-top:14px">
         <div><strong>页面区块</strong><span class="muted"> 共 ${sections.length} 个</span></div>
         <button class="btn btn-sm" type="button" data-action="add-section"${disabled}>新增区块</button>
       </div>
-      <div id="cms-sections">${sections.map((section, index) => sectionHTML(section, index, sections.length)).join('') || '<div class="empty">当前页面没有区块</div>'}</div>
+      <div id="cms-sections">${sections.map((section, index) => sectionHTML(section, index, sections.length)).join('') || '<div class="empty">当前页面没有区块</div>'}</div>`}
       <details class="cms-advanced">
         <summary>高级 JSON（完整页面结构）</summary>
         <div class="cms-inline-hint">表格、FAQ、图片、表单等复杂字段可通过此入口精确编辑；应用后仍需点击“保存页面”。</div>
@@ -321,6 +353,19 @@ function sitePanelHTML() {
       <strong>${state.siteEditLocale ? esc(localeLabel(state.siteEditLocale)) + ' 导航项' : '基础导航项'}</strong>
       ${rows || '<div class="cms-inline-hint">暂无导航项</div>'}
     </div>
+    ${(() => {
+      const globals = Array.isArray(state.siteDraft.mirror_blocks) ? state.siteDraft.mirror_blocks : [];
+      if (!globals.length) return '';
+      const globalRows = globals.map((block, index) => mirrorRowHTML(block, index, state.siteEditLocale, disabled, 'cms-site-mirror-row')).join('');
+      return `<div class="cms-subgrid">
+        <div class="cms-panel-head"><strong>页头 / 页脚全局文案</strong><span class="muted"> 共 ${globals.length} 条 · 修改后全站所有页面生效</span></div>
+        <div class="cms-mirror-tools">
+          <input class="input" id="cms-site-mirror-search" type="search" placeholder="搜索全局文案（原文、当前值或 key）"${disabled}>
+          <span class="muted" id="cms-site-mirror-count" data-total="${globals.length}">${globals.length} 条</span>
+        </div>
+        <div id="cms-site-mirror-blocks">${globalRows}</div>
+      </div>`;
+    })()}
     <details class="cms-advanced">
       <summary>高级 JSON（默认语言、语言配置、页脚与完整站点结构）</summary>
       <div class="cms-inline-hint">可精确编辑 footer、translations、locales 等完整字段；应用后仍需点击“保存站点设置”。</div>
@@ -390,6 +435,21 @@ function syncDraftFromEditor() {
     });
     section.cards = cards;
   });
+  const mirrorBlocks = mirrorBlocksOf(documentDraft);
+  if (mirrorBlocks.length) {
+    const byKey = new Map(mirrorBlocks.map((block) => [block.key, block]));
+    host.querySelectorAll('.cms-mirror-row').forEach((row) => {
+      const block = byKey.get(row.dataset.blockKey);
+      const textarea = row.querySelector('[data-mirror-field="value"]');
+      if (!block || !textarea) return;
+      if (!state.pageEditLocale) {
+        block.value = textarea.value;
+      } else {
+        if (!block.translations || typeof block.translations !== 'object') block.translations = {};
+        block.translations[state.pageEditLocale] = textarea.value;
+      }
+    });
+  }
   state.draft = documentDraft;
   markDirty();
 }
@@ -437,6 +497,20 @@ function syncSiteDraftFromPanel() {
       region: regionInput ? regionInput.value : 'header',
     });
   });
+  if (Array.isArray(draft.mirror_blocks)) {
+    const byKey = new Map(draft.mirror_blocks.map((block) => [block.key, block]));
+    host.querySelectorAll('.cms-site-mirror-row').forEach((row) => {
+      const block = byKey.get(row.dataset.blockKey);
+      const textarea = row.querySelector('[data-mirror-field="value"]');
+      if (!block || !textarea) return;
+      if (!state.siteEditLocale) {
+        block.value = textarea.value;
+      } else {
+        if (!block.translations || typeof block.translations !== 'object') block.translations = {};
+        block.translations[state.siteEditLocale] = textarea.value;
+      }
+    });
+  }
   state.siteDraft = draft;
 }
 
@@ -765,6 +839,23 @@ function handleInput(event) {
     syncSiteDraftFromPanel();
     state.siteEditLocale = target.value;
     renderSitePanel();
+    return;
+  }
+  if (target.id === 'cms-mirror-search' || target.id === 'cms-site-mirror-search') {
+    const isPage = target.id === 'cms-mirror-search';
+    const listHost = state.ctx.el.querySelector(isPage ? '#cms-mirror-blocks' : '#cms-site-mirror-blocks');
+    const countHost = state.ctx.el.querySelector(isPage ? '#cms-mirror-count' : '#cms-site-mirror-count');
+    if (!listHost || !countHost) return;
+    const rows = Array.from(listHost.querySelectorAll('.cms-mirror-row'));
+    const keyword = target.value.trim().toLowerCase();
+    let visible = 0;
+    rows.forEach((row) => {
+      const matched = !keyword || (row.dataset.search || '').includes(keyword);
+      row.classList.toggle('cms-hidden', !matched);
+      if (matched) visible += 1;
+    });
+    const total = rows.length;
+    countHost.textContent = keyword ? '匹配 ' + visible + ' / ' + total : total + ' 条';
     return;
   }
   if (target.id === 'cms-site-default-locale') {

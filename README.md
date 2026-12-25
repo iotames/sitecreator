@@ -6,11 +6,12 @@ SiteCreator 不是只能生成企业官网的工具，也不是试图用一个�
 
 ## 当前项目状态
 
-P0 平台基础、P1 Agent Runtime 初始实现和 P2 的采集/分析/站点实例链路已进入 `main`。现已补齐 Jianye 试点的本地 CMS 闭环（当前运行实例 60 条路由，仅启用 `en-US` / `zh-CN` 双语）：
+P0 平台基础、P1 Agent Runtime 初始实现和 P2 的采集/分析/站点实例链路已进入 `main`。现已补齐 Jianye 试点的本地 CMS 闭环（当前运行实例 64 条路由，仅启用 `en-US` / `zh-CN` 双语）：
 
-- `lib/rendering` 支持从站点实例加载内容、按 CMS 内容渲染并原子导出 `site.json`、`pages.json`、`runtime-manifest.json`、派生集合与 `dist/` 静态预览；
+- `tools/mirror/build.py` 用无头 Edge 经本机代理渲染参考站点，把每个路由的 DOM、CSS、图片和字体镜像到本地（`static/source/**`），剥离源站脚本与第三方组件，并把可见文本替换为 CMS 可编辑的文本块占位标记（页面 3439 条 + 页头/页脚全局 45 条）；
+- `lib/rendering` 支持镜像模板渲染（按语言替换文本块、缺失翻译回退默认语言、切换 `html lang`、本地化站内链接、注入语言切换器），同时保留 Go 模板渲染、内容导入/导出与 `dist/` 静态预览；
 - `apps/cms` 与 `internal/cmsstore` 提供 SQLite 内容存储、页面/站点版本历史与恢复、乐观并发控制、受权限保护的 HTTP API，以及 `127.0.0.1:19528` 公开仿站运行时；
-- `apps/webui` 在 EasyAdmin 中提供“SiteCreator / 站点内容管理”页面，支持页面列表、区块与卡片/按钮编辑、完整 JSON 编辑、版本恢复，以及站点名称、默认语言、启用语言与导航设置；
+- `apps/webui` 在 EasyAdmin 中提供“SiteCreator / 站点内容管理”页面，支持 64 页搜索与切换、镜像文案逐条编辑（英文 + 中文翻译）、页头/页脚全局文案编辑、完整 JSON 编辑、版本恢复，以及站点名称、默认语言、启用语言与导航设置；
 - 保存内容后写入数据库，并同步更新站点内容文件、静态预览与公开仿站，无需重启进程。
 
 仍未完成：P1 的生产级权限与审批适配器、真实模型执行器、项目级认证入口和 MCP；P4 的完整内容类型、素材权利/来源和本地化工作流；P5 的独立组件注册表与完整可视化编辑能力；P6 的不可变 Release、发布与回滚；P7 的 Solution Pack。请勿将本地 CMS 闭环等同于整个平台生命周期已经验收。
@@ -40,7 +41,7 @@ P0 平台基础、P1 Agent Runtime 初始实现和 P2 的采集/分析/站点实
 - **结构化内容和 Blueprint** 使用带版本的 JSON 契约，并在边界进行 JSON Schema 校验。
 - **EasyAdmin** 作为管理后台与通用基础设施，以独立仓库克隆在 `lib/easyadmin`，通过 `make lib` 持续跟随远程 `main` 最新；父仓库用 `lib.lock` 记录同步基线。
 
-可视化编辑器修改的是结构化页面、区块、内容和主题数据。它不执行从参考网站抓取的任意 HTML/JavaScript。编辑预览与正式发布必须使用同一套渲染器和组件契约。
+镜像模板由参考站点 DOM 离线转换而来：构建时已移除全部源站脚本、noscript 与内联事件处理器，资源改写为本地文件，交互只由自带的 `static/js/mirror.js` 提供；运行时不会执行参考站点的 JavaScript。CMS 编辑只改变文本块的值与翻译，渲染时做 HTML 转义。可视化编辑器修改的是页面文档、区块、内容和主题数据；编辑预览与正式发布必须使用同一套渲染器和组件契约。
 
 ## 快速开始
 
@@ -91,7 +92,19 @@ go run ./cmd/sitecreator generate data/captures/jianyetextiles \
 
 输出 `runtime-manifest.json`、`templates/`、`content/`、`static/` 与 `dist/`。模板使用 Go `html/template`，样式为普通 CSS，交互为原生 ESM，无需 npm、Node.js 或前端打包。
 
-当前二进制包含平台基础、Agent 领域契约、持久化与工具分发基础设施、参考站点采集器、结构分析与 Blueprint 初版、独立站点实例生成、EasyAdmin CMS 内容管理、版本历史/恢复、原生 ESM 编辑页面和公开仿站运行时。CMS API 与权限边界见 [API 契约](docs/API.md)。
+当前 Jianye 仿站实例改用镜像构建脚本产出（`capture → analyze → generate` 链路保留为 P2 基线与通用站点实例生成路径）：
+
+```bash
+python tools/mirror/build.py
+# 仅调试某些路由
+python tools/mirror/build.py --only /,/about-us-3
+```
+
+脚本依赖 Python 3.11+、`playwright`、`lxml`、`requests` 与本机 Microsoft Edge，默认经 `http://127.0.0.1:7897` 代理访问 `https://jianyetextiles.com/`。产出 `templates/mirror/*.html`、`static/source/**`、`content/pages.json`、`content/site.json`、`content/assets.json` 与带 `mirror_templates` 的 `runtime-manifest.json`；重复执行会保留 CMS 中已保存的文本修改，规则见 `tools/mirror/README.md`。
+
+注意：CMS 首次灌库只补齐不存在的页面（`INSERT OR IGNORE`），不会覆盖已存在的页面文档。镜像内容基线重建（文本块结构变化）后，需要清空 `sc_cms_*` 表（或删除本地 `data/easyadmin.db`）再重启服务，让 CMS 重新灌入 `pages.json` / `site.json`。
+
+当前二进制包含平台基础、Agent 领域契约、持久化与工具分发基础设施、参考站点采集器、结构分析与 Blueprint 初版、独立站点实例生成、镜像模板渲染、EasyAdmin CMS 内容管理、版本历史/恢复、原生 ESM 编辑页面和公开仿站运行时；镜像采集脚本在 `tools/mirror/`。CMS API 与权限边界见 [API 契约](docs/API.md)。
 
 ## 验证
 

@@ -12,3 +12,5 @@ Thumbs.db
 lib/easyadmin/
 .env
 default.env
+__pycache__/
+*.pyc

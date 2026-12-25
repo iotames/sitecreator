@@ -101,7 +101,9 @@ CMS 版本与流转规则：
 - 更新时在单个事务内校验 `base_version`、递增当前版本、写回 `document_json` 并追加同版本历史；并发更新返回 409。
 - 历史恢复读取指定历史版本，将其文档作为新版本写回当前表并追加新历史，不删除或改写旧版本。
 - 数据库提交后再执行 `rendering.ExportContent` 与 `RenderStatic`：原子写回 `site.json`、`pages.json`、`runtime-manifest.json`、派生集合和 `dist/`。导出失败不回滚已提交内容，API 返回 `preview_updated=false`，公开站点继续从数据库动态读取。
-- 页面文档至少校验路由一致、标题/模板非空、标题不超过 300 字符、摘要不超过 1000 字符、区块不超过 500 个；站点名称不超过 200 字符、语言代码不超过 32 字符。
+- 页面文档至少校验路由一致、标题/模板非空、标题不超过 300 字符、摘要不超过 1000 字符、区块不超过 500 个、页面翻译仅支持 `en-US`/`zh-CN`；站点名称不超过 200 字符、语言代码不超过 32 字符。
+- 镜像页面在 `PageContent.mirror` 保存 `{template, text_blocks[]}`：`text_blocks` 的 `key` 形如 `p:<slug>:<hash>`，每条含 `label`、`original`（源站原文）、`value`（默认语言文本）与 `translations`（`zh-CN` 等）；`SiteContent.mirror_blocks` 存页头/页脚的 45 条全局文案（key 形如 `g:<hash>`）。校验要求 `mirror.template` 非空、key 唯一非空、每页不超过 5000 条、单条文本不超过 20000 字符。
+- 镜像模板文件位于 `templates/mirror/<slug>.html`，由 `runtime-manifest.json` 的 `mirror_templates`（模板名 → 相对路径）登记；模板文本占位为 `@@CMS:<key>@@`，另有 `@@CMS:title@@`、`@@CMS:description@@`、`@@CMS:locale-switcher@@`，渲染时替换并做 HTML 转义，未匹配的占位会被清除。
 
 ### Agent 与执行
 

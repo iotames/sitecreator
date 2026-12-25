@@ -74,3 +74,12 @@
   .cms-sidebar { position: static; max-height: 320px; }
   .cms-row, .cms-row.cms-row-card, .cms-row.cms-row-nav { grid-template-columns: 1fr; }
 }
+
+/* 镜像页面文本块编辑器 */
+.cms-mirror-tools { display: flex; gap: 10px; align-items: center; margin: 8px 0 10px; }
+.cms-mirror-tools .input { flex: 1; }
+.cms-row.cms-mirror-row { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 10px 0; border-top: 1px solid var(--ea-border, #e5e7eb); align-items: stretch; }
+.cms-mirror-meta { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.cms-mirror-meta code { color: var(--ea-text-muted, #6b7280); font-size: 11px; }
+.cms-row.cms-mirror-row textarea { width: 100%; resize: vertical; min-height: 44px; }
+.cms-hidden { display: none !important; }

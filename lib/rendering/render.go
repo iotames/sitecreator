@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"html/template"
 	"io"
 	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/iotames/sitecreator/lib/analysis"
@@ -21,10 +23,11 @@ var ErrRouteNotFound = errors.New("rendering: route not found")
 
 // Renderer 使用同一套 Go 模板和 JSON 内容渲染所有页面。
 type Renderer struct {
-	manifest  Manifest
-	site      SiteContent
-	pages     []PageContent
-	templates *template.Template
+	manifest        Manifest
+	site            SiteContent
+	pages           []PageContent
+	templates       *template.Template
+	mirrorTemplates map[string]string
 }
 
 type renderData struct {
@@ -150,7 +153,15 @@ func compileRenderer(siteDir string, manifest Manifest, site SiteContent, pages 
 			return nil, fmt.Errorf("rendering: parse template %s: %w", relative, err)
 		}
 	}
-	return &Renderer{manifest: manifest, site: site, pages: pages, templates: root}, nil
+	mirrorTemplates := make(map[string]string, len(manifest.MirrorTemplates))
+	for name, relative := range manifest.MirrorTemplates {
+		body, err := os.ReadFile(filepath.Join(siteDir, filepath.FromSlash(relative)))
+		if err != nil {
+			return nil, fmt.Errorf("rendering: read mirror template %s: %w", relative, err)
+		}
+		mirrorTemplates[name] = string(body)
+	}
+	return &Renderer{manifest: manifest, site: site, pages: pages, templates: root, mirrorTemplates: mirrorTemplates}, nil
 }
 
 // RenderRoute 渲染指定路由到 w。
@@ -182,6 +193,12 @@ func (r *Renderer) RenderRoute(w io.Writer, route string) error {
 			IsDefault:     locale == r.site.DefaultLocale,
 			LanguageLinks: links,
 		}
+		if page.Mirror != nil {
+			if err := r.renderMirrorRoute(w, page, localizedPage, site, locale, r.site.DefaultLocale); err != nil {
+				return fmt.Errorf("rendering: render mirror route %s: %w", requestedRoute, err)
+			}
+			return nil
+		}
 		var buffer bytes.Buffer
 		if err := r.templates.ExecuteTemplate(&buffer, page.Template, data); err != nil {
 			return fmt.Errorf("rendering: execute route %s: %w", requestedRoute, err)
@@ -190,6 +207,105 @@ func (r *Renderer) RenderRoute(w io.Writer, route string) error {
 		return err
 	}
 	return fmt.Errorf("%w: %s", ErrRouteNotFound, route)
+}
+
+const (
+	cmsMarkerPrefix = "@@CMS:"
+	cmsMarkerSuffix = "@@"
+)
+
+var (
+	regexpHtmlOpenTag  = regexp.MustCompile(`(?i)<html\b[^>]*>`)
+	regexpHtmlLangAttr = regexp.MustCompile(`(?i)\blang="[^"]*"`)
+	regexpHrefValue    = regexp.MustCompile(`href="(/[^"]*)"`)
+	regexpLeftoverMark = regexp.MustCompile(`@@CMS:[^@]+@@`)
+)
+
+func cmsMarker(name string) string {
+	return cmsMarkerPrefix + name + cmsMarkerSuffix
+}
+
+// ResolveMirrorBlocks 计算当前语言下每个文本块的最终值，缺失翻译回退默认语言。
+func ResolveMirrorBlocks(blocks []TextBlock, locale, defaultLocale string) map[string]string {
+	locale = NormalizeLocaleCode(locale)
+	defaultLocale = NormalizeLocaleCode(defaultLocale)
+	resolved := make(map[string]string, len(blocks))
+	for _, block := range blocks {
+		value := block.Value
+		if locale != "" && locale != defaultLocale {
+			if translated, ok := block.Translations[locale]; ok && strings.TrimSpace(translated) != "" {
+				value = translated
+			}
+		}
+		resolved[block.Key] = value
+	}
+	return resolved
+}
+
+func (r *Renderer) renderMirrorRoute(w io.Writer, page PageContent, localized PageContent, site SiteContent, locale, defaultLocale string) error {
+	templateHTML, ok := r.mirrorTemplates[page.Mirror.Template]
+	if !ok {
+		return fmt.Errorf("mirror template %q not found", page.Mirror.Template)
+	}
+	body := templateHTML
+	values := ResolveMirrorBlocks(site.MirrorBlocks, locale, defaultLocale)
+	for key, value := range ResolveMirrorBlocks(page.Mirror.TextBlocks, locale, defaultLocale) {
+		values[key] = value
+	}
+	for key, value := range values {
+		body = strings.ReplaceAll(body, cmsMarker(key), html.EscapeString(value))
+	}
+	body = strings.ReplaceAll(body, cmsMarker("title"), html.EscapeString(localized.Title))
+	body = strings.ReplaceAll(body, cmsMarker("description"), html.EscapeString(localized.Description))
+	body = setMirrorHTMLLang(body, locale)
+	if NormalizeLocaleCode(locale) != NormalizeLocaleCode(defaultLocale) {
+		body = localizeMirrorHrefs(body, locale, defaultLocale)
+	}
+	body = strings.ReplaceAll(body, cmsMarker("locale-switcher"), localeSwitcherHTML(page.Route, locale, site))
+	body = regexpLeftoverMark.ReplaceAllString(body, "")
+	_, err := io.WriteString(w, body)
+	return err
+}
+
+func localeSwitcherHTML(route, current string, site SiteContent) string {
+	var builder strings.Builder
+	builder.WriteString(`<div class="site-locale-switcher" role="navigation" aria-label="Language">`)
+	for _, item := range EnabledLocales(site) {
+		label := item.ShortLabel
+		if strings.TrimSpace(label) == "" {
+			label = item.Label
+		}
+		if strings.TrimSpace(label) == "" {
+			label = item.Code
+		}
+		if item.Code == NormalizeLocaleCode(current) {
+			builder.WriteString(`<span class="site-locale-current" aria-current="true">` + html.EscapeString(label) + `</span>`)
+			continue
+		}
+		href := RouteForLocale(route, item.Code, site.DefaultLocale)
+		builder.WriteString(`<a class="site-locale-link" href="` + html.EscapeString(href) + `" hreflang="` + html.EscapeString(item.Code) + `">` + html.EscapeString(label) + `</a>`)
+	}
+	builder.WriteString(`</div>`)
+	return builder.String()
+}
+
+func setMirrorHTMLLang(body, locale string) string {
+	return regexpHtmlOpenTag.ReplaceAllStringFunc(body, func(tag string) string {
+		if regexpHtmlLangAttr.MatchString(tag) {
+			return regexpHtmlLangAttr.ReplaceAllString(tag, `lang="`+html.EscapeString(locale)+`"`)
+		}
+		return strings.TrimSuffix(tag, ">") + ` lang="` + html.EscapeString(locale) + `">`
+	})
+}
+
+func localizeMirrorHrefs(body, locale, defaultLocale string) string {
+	return regexpHrefValue.ReplaceAllStringFunc(body, func(match string) string {
+		raw := strings.TrimSuffix(strings.TrimPrefix(match, `href="`), `"`)
+		if strings.HasPrefix(raw, "/static/") || strings.HasPrefix(raw, "//") {
+			return match
+		}
+		return `href="` + html.EscapeString(LocalizeURL(raw, locale, defaultLocale)) + `"`
+	})
 }
 
 // Routes 返回实例中的全部路由。

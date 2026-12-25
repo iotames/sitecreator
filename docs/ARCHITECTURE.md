@@ -110,7 +110,7 @@ Blueprint 描述目标、Audience、Journey、IA、领域数据、Design System�
 
 开发环境保存后按版本使缓存失效，Preview 无需前端 Build、Go 重编译或通常意义上的进程重启即可看到变化。Production 只读取不可变 Release Snapshot。Visual Editor 修改结构化模型，不执行从参考网站抓取的不可信代码。
 
-当前已落地站点与页面内容的结构化编辑、SQLite 版本历史/恢复、EasyAdmin CMS 页面、CMS API 与公开仿站运行时。保存页面后数据库版本变化会触发渲染器刷新，并将内容写回站点实例和 `dist/`。独立 Component Registry、完整主题/组件编辑、不可变 Release 与发布回滚仍未实现。
+当前已落地站点与页面内容的结构化编辑、SQLite 版本历史/恢复、EasyAdmin CMS 页面、CMS API 与公开仿站运行时。Jianye 仿站使用镜像模板：`tools/mirror/build.py` 把参考站点 DOM 离线转换为本地 `templates/mirror/*.html`（源站脚本、内联事件处理器已剥离，资源改写为本地文件，交互由 `static/js/mirror.js` 提供），可见文本替换为 `@@CMS:<key>@@` 文本块占位，由 `lib/rendering` 在渲染时按语言替换并转义。保存页面后数据库版本变化会触发渲染器刷新，并将内容写回站点实例和 `dist/`。独立 Component Registry、完整主题/组件编辑、不可变 Release 与发布回滚仍未实现。
 
 ## 十、数据归属
 

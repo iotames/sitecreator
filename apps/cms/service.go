@@ -106,8 +106,11 @@ func (m *Module) rendererSignature(projectKey string, siteVersion int64, pages [
 	for _, page := range pages {
 		parts = append(parts, fmt.Sprintf("page:%s:%d", page.Route, page.Version))
 	}
-	templates := make([]string, 0, len(manifest.Templates)+len(manifest.Partials))
+	templates := make([]string, 0, len(manifest.Templates)+len(manifest.Partials)+len(manifest.MirrorTemplates))
 	for _, relative := range manifest.Templates {
+		templates = append(templates, relative)
+	}
+	for _, relative := range manifest.MirrorTemplates {
 		templates = append(templates, relative)
 	}
 	templates = append(templates, manifest.Partials...)
