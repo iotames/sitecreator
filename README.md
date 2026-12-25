@@ -12,6 +12,7 @@ P0 平台基础、P1 Agent Runtime 初始实现和 P2 的采集/分析/站点实
 - `lib/rendering` 支持镜像模板渲染（按语言替换文本块、缺失翻译回退默认语言、切换 `html lang`、本地化站内链接、注入语言切换器），同时保留 Go 模板渲染、内容导入/导出与 `dist/` 静态预览；
 - `apps/cms` 与 `internal/cmsstore` 提供 SQLite 内容存储、页面/站点版本历史与恢复、乐观并发控制、受权限保护的 HTTP API，以及 `127.0.0.1:19528` 公开仿站运行时；
 - `apps/webui` 在 EasyAdmin 中提供“SiteCreator / 站点内容管理”页面，支持 64 页搜索与切换、镜像文案逐条编辑（英文 + 中文翻译）、页头/页脚全局文案编辑、完整 JSON 编辑、版本恢复，以及站点名称、默认语言、启用语言与导航设置；
+- `sitecreator export` / `sitecreator import` 提供 CMS 当前内容与 JSON 快照之间的导出和导入，用于内容版本化、迁移和备份恢复；
 - 保存内容后写入数据库，并同步更新站点内容文件、静态预览与公开仿站，无需重启进程。
 
 仍未完成：P1 的生产级权限与审批适配器、真实模型执行器、项目级认证入口和 MCP；P4 的完整内容类型、素材权利/来源和本地化工作流；P5 的独立组件注册表与完整可视化编辑能力；P6 的不可变 Release、发布与回滚；P7 的 Solution Pack。请勿将本地 CMS 闭环等同于整个平台生命周期已经验收。
@@ -92,7 +93,7 @@ go run ./cmd/sitecreator generate data/captures/jianyetextiles \
 
 输出 `runtime-manifest.json`、`templates/`、`content/`、`static/` 与 `dist/`。模板使用 Go `html/template`，样式为普通 CSS，交互为原生 ESM，无需 npm、Node.js 或前端打包。
 
-当前 Jianye 仿站实例改用镜像构建脚本产出（`capture → analyze → generate` 链路保留为 P2 基线与通用站点实例生成路径）：
+当前 Jianye 仿站实例改用镜像构建脚本产出（`capture → analyze → generate` 链路保留为 P2 基线与通用站点实例生成路径）。`tools/mirror/build.py` 是 Jianye 试点专用脚本，硬编码了目标站点、代理和页面排除规则，不是平台通用采集器；通用能力见 `capture` / `analyze` / `generate` 子命令。
 
 ```bash
 python tools/mirror/build.py
@@ -104,7 +105,23 @@ python tools/mirror/build.py --only /,/about-us-3
 
 注意：CMS 首次灌库只补齐不存在的页面（`INSERT OR IGNORE`），不会覆盖已存在的页面文档。镜像内容基线重建（文本块结构变化）后，需要清空 `sc_cms_*` 表（或删除本地 `data/easyadmin.db`）再重启服务，让 CMS 重新灌入 `pages.json` / `site.json`。
 
-当前二进制包含平台基础、Agent 领域契约、持久化与工具分发基础设施、参考站点采集器、结构分析与 Blueprint 初版、独立站点实例生成、镜像模板渲染、EasyAdmin CMS 内容管理、版本历史/恢复、原生 ESM 编辑页面和公开仿站运行时；镜像采集脚本在 `tools/mirror/`。CMS API 与权限边界见 [API 契约](docs/API.md)。
+## 内容备份与恢复
+
+把数据库中的当前站点和页面文档导出为可版本化的 JSON 快照，或从快照恢复：
+
+```bash
+# 默认输出到 data/backups/<project>-<UTC时间>.json
+go run ./cmd/sitecreator export --project jianyetextiles --out data/backups/jianyetextiles-content.json
+
+# 导入到空项目，或加 --replace 覆盖已有当前内容；同时同步 content/ 并重建 dist/
+go run ./cmd/sitecreator import \
+  --from data/backups/jianyetextiles-content.json \
+  --site-dir data/sites/jianyetextiles --replace
+```
+
+快照只含当前站点与页面内容，不含账号、审计、修订历史和媒体文件；完整备份方式、运行所需文件清单、端口配置和部署步骤见 [部署与运维](docs/DEPLOY.md)。
+
+当前二进制包含平台基础、Agent 领域契约、持久化与工具分发基础设施、参考站点采集器、结构分析与 Blueprint 初版、独立站点实例生成、镜像模板渲染、EasyAdmin CMS 内容管理、版本历史/恢复、内容快照导出/导入、原生 ESM 编辑页面和公开仿站运行时；镜像采集脚本在 `tools/mirror/`。CMS API 与权限边界见 [API 契约](docs/API.md)。
 
 ## 验证
 
@@ -126,6 +143,7 @@ Push-Location lib/rendering; go test ./...; Pop-Location
 
 ## 工程文档
 
+- [部署与运维](docs/DEPLOY.md)
 - [项目状态](docs/STATUS.md)
 - [功能验收台账](docs/plan/FEATURE_ACCEPTANCE.md)
 - [产品与架构](docs/ARCHITECTURE.md)

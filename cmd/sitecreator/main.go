@@ -74,6 +74,18 @@ func main() {
 				os.Exit(1)
 			}
 			return
+		case "export":
+			if err := runExport(os.Args[2:]); err != nil {
+				fmt.Fprintln(os.Stderr, "sitecreator export:", err)
+				os.Exit(1)
+			}
+			return
+		case "import":
+			if err := runImport(os.Args[2:]); err != nil {
+				fmt.Fprintln(os.Stderr, "sitecreator import:", err)
+				os.Exit(1)
+			}
+			return
 		}
 	}
 	if err := run(context.Background()); err != nil {

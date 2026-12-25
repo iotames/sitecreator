@@ -105,6 +105,8 @@ CMS 版本与流转规则：
 - 镜像页面在 `PageContent.mirror` 保存 `{template, text_blocks[]}`：`text_blocks` 的 `key` 形如 `p:<slug>:<hash>`，每条含 `label`、`original`（源站原文）、`value`（默认语言文本）与 `translations`（`zh-CN` 等）；`SiteContent.mirror_blocks` 存页头/页脚的 45 条全局文案（key 形如 `g:<hash>`）。校验要求 `mirror.template` 非空、key 唯一非空、每页不超过 5000 条、单条文本不超过 20000 字符。
 - 镜像模板文件位于 `templates/mirror/<slug>.html`，由 `runtime-manifest.json` 的 `mirror_templates`（模板名 → 相对路径）登记；模板文本占位为 `@@CMS:<key>@@`，另有 `@@CMS:title@@`、`@@CMS:description@@`、`@@CMS:locale-switcher@@`，渲染时替换并做 HTML 转义，未匹配的占位会被清除。
 
+**内容快照（格式版本 1）**：`sitecreator export` / `sitecreator import` 通过单个 JSON 文件迁移 CMS 当前内容，顶层结构为 `{format, format_version, exported_at, project_key, site_version, site, pages}`，其中 `format` 固定为 `sitecreator.cms.snapshot`、`format_version` 当前为 `1`，`site` 是 `SiteContent`、`pages` 是 `PageContent` 数组。快照只包含当前站点与页面文档，不包含账号、审计、任务、修订历史和媒体文件。`DecodeSnapshot` 严格拒绝未知字段和尾随 JSON；导入时复用站点/页面校验（含规范化路由和重复路由检查）。目标项目不存在时导入为 v1；已存在且未传 `replace` 时整个导入回滚；`replace=true` 时为站点和同路由页面追加新版本，移除快照中不存在的当前页面但保留其历史修订，重新导入同一路由时版本号接在历史最大版本之后。
+
 ### Agent 与执行
 
 | 实体 | 主要字段 | 关系 |

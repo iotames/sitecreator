@@ -1,7 +1,7 @@
 # SiteCreator 执行 TODO
 
-**状态日期**：2026-12-24
-**当前状态**：Jianye 本地仿站（64 路由、镜像模板 + 文本块编辑、中英双语）、EasyAdmin CMS、版本历史/恢复、公开运行时与 `dist/` 同步已可用并完成验收；下一步继续平台生产能力，不重复建设已完成的本地 CMS 闭环。
+**状态日期**：2026-12-25
+**当前状态**：Jianye 本地仿站（64 路由、镜像模板 + 文本块编辑、中英双语）、EasyAdmin CMS、版本历史/恢复、内容快照导出/导入、公开运行时与 `dist/` 同步已可用并完成本地验收，部署文件清单与备份恢复流程见 `docs/DEPLOY.md`；下一步继续平台生产能力，不重复建设已完成的本地 CMS 闭环。
 
 ## 一、已完成并保留的基线
 
@@ -9,6 +9,7 @@
 - P1 Agent Runtime 初始实现：Executor/Registry/Supervisor、Session/Event/Checkpoint/Handoff、Tool Dispatcher、Policy Port、Task Center 适配和 SQLite 集成测试。
 - P2 采集、分析、Blueprint 初版与独立免编译站点实例：`lib/capture`、`lib/analysis`、`lib/rendering` 及 CLI。
 - Jianye 本地 CMS 闭环：镜像采集脚本 `tools/mirror/build.py`、镜像模板渲染与文本块、SQLite 持久化、页面/站点版本与恢复、乐观并发、权限/同源保护、EasyAdmin 管理页面、公开仿站运行时与静态预览同步。
+- CMS 内容运维：`sitecreator export` / `sitecreator import` 内容快照往返（覆盖保护、版本衔接、站点文件同步与 `dist/` 重建）、`docs/DEPLOY.md` 部署与备份说明，以及 `tools/mirror` 的 Jianye 试点专用边界说明。
 
 ## 二、下一实施顺序
 

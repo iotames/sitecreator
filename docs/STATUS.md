@@ -1,7 +1,7 @@
 # SiteCreator 当前项目状态
 
-**状态日期**：2026-12-24
-**当前基线**：`main` 已包含 P0/P1 基础、P2 采集/分析/站点实例与 Jianye 本地 CMS 闭环（镜像模板 + 文本块编辑，本地改动尚未提交）；远程 CI 只对已推送提交有效。
+**状态日期**：2026-12-25
+**当前基线**：`main` 已包含 CMS 内容快照导出/导入、部署运维文档与镜像工具边界说明；远程 CI 只对精确推送提交 SHA 有效，推送后以 `main` CI 结果为准。
 
 ## 一、总体结论
 
@@ -19,20 +19,17 @@
 - **采集与分析（P2 基线）**：`lib/capture`、`lib/analysis` 和对应 CLI 子命令支持 HTTP/无头浏览器采集、显式代理（源站可用本机 `7897` 代理）、结构化分析和 Blueprint 输出；带页面上限的 Jianye 基线采集为 20 页、72 个区块，`generate` 仍可用于生成结构化站点实例。
 - **运行时**：`lib/rendering` 同时支持 Go 模板渲染与镜像模板渲染（按语言替换文本块、缺失翻译回退默认语言、切换 `html lang`、本地化站内链接、注入语言切换器），提供站点实例生成、内容导入/导出、原子写回与静态预览；公开运行时按数据库版本和模板文件签名刷新渲染器。
 - **CMS 存储**：`internal/cmsstore` 使用 SQLite 表 `sc_cms_site`、`sc_cms_page`、`sc_cms_site_revision`、`sc_cms_page_revision`，支持初始灌入、乐观并发版本更新、页面历史查询和恢复。
+- **内容快照与部署运维**：`sitecreator export` / `sitecreator import` 在 SQLite 当前内容与单文件 JSON 快照之间往返，支持覆盖保护、新版本写入、站点内容同步和 `dist/` 重建；`docs/DEPLOY.md` 给出运行所需文件/数据清单、端口配置、首次部署、备份恢复与升级流程。
 - **CMS API**：`apps/cms` 提供站点/页面读取与更新、页面历史与恢复接口，复用 EasyAdmin 会话和权限，写操作校验 `X-Requested-With: fetch` 与同源 `Origin`/`Referer`。
 - **WebUI**：`apps/webui` 在 EasyAdmin 中注册“SiteCreator / 站点内容管理”，支持 64 页搜索与切换、镜像文案逐条编辑（英文 + 中文翻译，可按原文/当前值/key 搜索）、页头/页脚全局文案编辑、完整 JSON 编辑、版本恢复，以及站点名称、默认语言、启用语言和导航设置；结构化区块编辑保留给非镜像页面。
 - **公开站点同步**：保存后先提交数据库，再将内容原子写回站点实例并重建 `dist/`；公开站点直接读取最新数据库内容，无需重启服务。
 
-## 三、本轮验证
+## 三、当前验证证据
 
-- `make ci`（Git Bash，`CGO_ENABLED=1`）：`fmt-check`、`tidy-check`、`mod-verify`、`vet`、`test`、`race`、`build`、`diff-check` 全部通过。
-- 聚焦测试：`go test ./internal/cmsstore ./apps/cms` 与 `lib/rendering` 的 `go test ./...` 通过；新增 `TestMirrorRenderReplacesTextAndLocalizesLinks`、`TestMirrorRenderEscapesText`、`TestMirrorPageTextBlocksAndGlobalBlocksPersist`、`TestCMSModuleMirrorTextEditFlow`，`cmsstore` 仍校验页面翻译语言与长度。
-- `node --check apps/webui/assets/pages/sitecreator/cms/index.js` 通过，`git diff --check` 无问题。
-- 全量镜像重建：`python tools/mirror/build.py` 产出 64 页 / 64 个镜像模板 / 3439 条页面文本块 / 45 条全局文本块 / 1006 个静态文件；4 个失败资源是源站 404 的 WooCommerce 字体和无效 `255, 255, 255` URL，已用空 data URI 兜底。源站未声明 favicon，模板显式写入空图标声明避免浏览器自动请求 `/favicon.ico` 造成 404。
-- 公开站点：64 条路由 × 中英双语共 128 个页面全部 200，输出无 `@@CMS:` 残留；945 个静态资源引用、384 个站内链接全部 200。
-- 真实浏览器（Edge/Playwright）：10 个关键页面 × 桌面 1440 与移动 390 视口，强制加载图片后 0 破图、0 控制台错误、0 失败请求，390px 无横向溢出。
-- 后台 CMS：登录进入 `/sitecreator/cms` 加载 64 页，首页显示 96 条可编辑文案；API 与真实界面改文案并保存后 `/`、`/zh` 即时生效（`preview_updated=true`），恢复历史版本 v1 后原文还原；无控制台错误。
-- 本地排障记录：此前灌库后 `mirror` 字段丢失的根因是运行了旧构建的 `bin/sitecreator.exe`（结构体无 `mirror` 字段），Seed 丢字段后又把数据库内容回写 `pages.json` 覆盖了镜像文本块；现已用最新源码重建二进制、清空 `sc_cms_*` 表重新灌入。`bin/`、`data/`、`tmp/` 都是 gitignore 的本地产物。
+- `make ci`（`CGO_ENABLED=1`）全部通过：`fmt-check`、`tidy-check`、`mod-verify`、`vet`、`test`、`race`、`build`、`diff-check`；`lib/easyadmin` `go test ./...`、`node --check` 与 `git diff --check` 通过。
+- Jianye 64 路由 × 中英双语 128 页全部 200、`@@CMS:` 残留 0；Edge/Playwright 10 个关键页 × 1440/390 视口 0 破图、0 控制台错误、0 横向溢出；后台登录、编辑保存即时生效、历史恢复与 `preview_updated=true` 通过。
+- 内容快照往返：真实库导出 64 页（1.34 MB，3439 + 45 条文本块）→ 临时库/临时站点导入生成 128 个 HTML 且无占位残留；未加 `--replace` 被拒且不改库，`--replace` 后站点与 64 页升 v2、修订 128 条；`python tools/mirror/build.py` 可全量重建 64 页模板与 1006 个静态文件。
+- 逐项测试名、命令与未覆盖边界见 `docs/plan/FEATURE_ACCEPTANCE.md`。
 
 ## 四、未完成事项
 
@@ -45,6 +42,7 @@
 ## 五、运行与接手入口
 
 - `README.md`：本地启动、采集/生成和验证命令。
+- `docs/DEPLOY.md`：运行所需文件与数据、配置、首次部署、内容快照备份恢复、升级与重建流程。
 - `docs/API.md`：CMS API 与权限约束。
 - `docs/DATA_MODEL.md`：`sc_cms_*` 表结构和版本语义。
 - `docs/plan/TODO.md`：下一实施顺序。
