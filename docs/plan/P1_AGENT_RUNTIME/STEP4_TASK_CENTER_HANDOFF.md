@@ -1,6 +1,8 @@
 # STEP4 — EasyAdmin Task Center integration and recovery
 
-Status: Task Center 适配器已下沉到 internal 实现层并纳入架构测试。端到端任务执行仍需真实 Executor adapter、授权后的服务入口和真实 PersistedCenter/SQLite 集成测试。
+状态：实施中
+
+当前进展：Task Center 适配器已下沉到 internal 实现层并纳入架构测试。端到端任务执行仍需真实 Executor adapter、授权后的服务入口和真实 PersistedCenter/SQLite 集成测试。
 
 ## Implemented slices
 
@@ -37,7 +39,7 @@ The SQL event query and unit tests are included. The current CI run detected and
 
 ## Verification
 
-- [ ] Run formatting, module metadata, module verification, vet, all tests, race detector, build and commit/PR whitespace checks on the exact current HEAD after the layering correction.
+- [x] Run formatting, module metadata, module verification, vet, all tests, race detector, build and commit/PR whitespace checks on the exact current HEAD after the layering correction.
 - [ ] Run adapter tests against the real EasyAdmin PersistedCenter and the persistent SQL store, including submit-hook rollback, cancellation, restart recovery and failure injection.
 - [ ] Verify TaskLink state and EasyAdmin task state converge after success, failure, cancellation and process interruption.
 - [ ] Register at least one real Executor adapter and expose submission only through an authenticated, project-scoped service boundary.

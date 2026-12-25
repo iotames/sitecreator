@@ -6,11 +6,11 @@
 
 | STEP | 交付物 | 依赖 | 验证方式 | 状态 |
 |---|---|---|---|---|
-| 1 | 来源登记、URL 规范化与采集范围/限额 | P1 | 单元测试 | 部分实现（`lib/capture` 已承载采集参数与范围） |
-| 2 | 参考站点采集器：HTTP + 浏览器渲染 | STEP1 | Fixture 采集与实采验证 | 已实现（`lib/capture`、`cmd/sitecreator capture`） |
-| 3 | 站点结构分析器（页面、组件、设计令牌、内容模型） | STEP2 | 固定采集样本回归测试 | 已实现初版（`lib/analysis`、`cmd/sitecreator analyze`） |
-| 4 | 采集件持久化与 EasyAdmin 关联 | STEP2 | 存储、校验和与权限测试 | 待实施 |
-| 5 | Blueprint 映射与站点实例生成（独立模板 + CMS） | STEP3–4 | 重建样例与人工审查 | 本地闭环已实现初版（`lib/rendering`、CMS API/WebUI；完整发布未实现） |
+| 1 | 来源登记、URL 规范化与采集范围/限额 | — | 单元测试 | 部分实施（`lib/capture` 已承载采集参数与范围；来源登记持久化待接入） |
+| 2 | Web 检查：HTTP + 浏览器渲染采集；`lib/analysis` 结构分析初版 | STEP1 | Fixture 采集与实采验证 | 已实施（STEP 文档已删；`lib/capture`、`lib/analysis`、`cmd/sitecreator capture`/`analyze`） |
+| 3 | 不可变采集件与证据存储 | STEP2 | 存储、校验和与权限测试 | 待实施 |
+| 4 | 文档/仓库/数据集/API 多源适配器 | STEP3 | 适配器契约 Fixture 测试 | 待实施 |
+| 5 | Jianye 仿站采集与重建基线 | STEP2 | 重建样例与人工审查 | 已实施（STEP 文档已删；`tools/mirror/build.py`、`lib/rendering`、CMS API/WebUI） |
 
 ## 二、已落地范围（STEP2）
 

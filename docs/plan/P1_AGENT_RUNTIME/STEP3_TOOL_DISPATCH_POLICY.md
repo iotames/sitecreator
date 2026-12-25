@@ -1,6 +1,8 @@
 # STEP3 — Central Tool Dispatcher, Schema Validation and Policy
 
-Status: 核心路径与持久化适配器已实现；真实 Permission Policy/Approval 集成待接入。
+状态：实施中
+
+当前进展：核心路径与持久化适配器已实现；真实 Permission Policy/Approval 集成待接入。
 
 ## Goal
 
@@ -37,7 +39,7 @@ Provide one secure execution path for every Agent-visible capability. Executors 
 10. [x] Persist ToolExecution and PolicyDecision records; raw arguments are not persisted and confidential/secret outputs store digest only.
 11. [x] Bound execution timeout and classify mutating execution or result-persistence failures as indeterminate.
 12. [x] Add tests for allow/deny, scope, schema, approval, idempotent replay, approval retry, sensitive outputs, policy backend failure and indeterminate side effects.
-13. [ ] Verify current exact HEAD on full root CI, including race detector and module metadata.
+13. [x] Verify current exact HEAD on full root CI, including race detector and module metadata.
 14. [ ] Implement and connect a real project permission/policy adapter and durable approval verifier; current dispatcher correctly requires injected ports and denies on policy backend error.
 15. [ ] Add fuzz/property tests for strict JSON canonicalization and schema boundary parsing.
 16. [ ] Add ToolExecution event emission through the normalized Agent event stream.

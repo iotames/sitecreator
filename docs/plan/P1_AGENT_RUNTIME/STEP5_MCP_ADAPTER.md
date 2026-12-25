@@ -1,6 +1,6 @@
 # STEP5 — MCP adapter and unified capability access
 
-Status: 待实施
+状态：待实施
 
 ## Goal
 Expose curated capabilities over MCP while preserving the same dispatcher, policy, idempotency, task and audit path used by HTTP and human UI.

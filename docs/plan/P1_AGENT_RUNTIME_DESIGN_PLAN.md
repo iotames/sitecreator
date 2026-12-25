@@ -1,6 +1,6 @@
 # P1 — Agent Runtime and Governance Design Plan
 
-Status: 实施中；STEP1 已有绿色 CI 基线，STEP2 在 `aa847315` 已通过完整 CI，STEP3 核心路径已实现待最新 HEAD 验证。
+Status: 实施中；STEP1（Executor 适配器与生命周期）与 STEP2（Session/Event/Checkpoint/Handoff 持久化）已实施并验收（STEP 文档已删），STEP3/STEP4 部分实施，STEP5 待实施。
 
 ## Objective
 

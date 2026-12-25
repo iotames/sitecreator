@@ -1,24 +1,61 @@
-# SiteCreator 执行 TODO
+# SiteCreator 执行总纲
 
-**状态日期**：2026-12-25
-**当前状态**：Jianye 本地仿站（64 路由、镜像模板 + 文本块编辑、中英双语）、EasyAdmin CMS、版本历史/恢复、内容快照导出/导入、公开运行时与 `dist/` 同步已可用并完成本地验收，部署文件清单与备份恢复流程见 `docs/DEPLOY.md`；下一步继续平台生产能力，不重复建设已完成的本地 CMS 闭环。
+> 执行依据：`docs/plan/README.md`（计划目录工作宪法）；状态以代码、测试与 `docs/plan/FEATURE_ACCEPTANCE.md` 为事实源。
 
-## 一、已完成并保留的基线
+**状态日期**：2026-12-25　**项目状态**：进行中
 
-- P0 平台基础、唯一组合根、领域契约、EasyAdmin 集成与基础工程门禁。
-- P1 Agent Runtime 初始实现：Executor/Registry/Supervisor、Session/Event/Checkpoint/Handoff、Tool Dispatcher、Policy Port、Task Center 适配和 SQLite 集成测试。
-- P2 采集、分析、Blueprint 初版与独立免编译站点实例：`lib/capture`、`lib/analysis`、`lib/rendering` 及 CLI。
-- Jianye 本地 CMS 闭环：镜像采集脚本 `tools/mirror/build.py`、镜像模板渲染与文本块、SQLite 持久化、页面/站点版本与恢复、乐观并发、权限/同源保护、EasyAdmin 管理页面、公开仿站运行时与静态预览同步。
-- CMS 内容运维：`sitecreator export` / `sitecreator import` 内容快照往返（覆盖保护、版本衔接、站点文件同步与 `dist/` 重建）、`docs/DEPLOY.md` 部署与备份说明，以及 `tools/mirror` 的 Jianye 试点专用边界说明。
+## §1 状态总表
 
-## 二、下一实施顺序
+### 已实施并验收（执行期 STEP 文档已删）
+
+- P0 平台基础：唯一组合根、领域契约、EasyAdmin 集成与基础工程门禁。
+- P1/STEP1 Executor 适配器与生命周期、P1/STEP2 Session/Event/Checkpoint/Handoff 持久化：`lib/agent`、`internal/agentstore`。
+- P2/STEP2 Web 检查（HTTP + 浏览器采集）与 `lib/analysis` 结构分析初版、P2/STEP5 Jianye 仿站采集与重建基线：`lib/capture`、`lib/analysis`、`lib/rendering`、`tools/mirror/build.py`。
+- Jianye 本地 CMS 闭环与内容运维：镜像模板 + 文本块编辑（64 路由、中英双语）、SQLite 版本历史与恢复、CMS API/WebUI、公开运行时与 `dist/` 同步、`sitecreator export` / `import` 内容快照（`docs/DEPLOY.md`）。
+
+### 在办 STEP
+
+| # | STEP | 内容 | 依赖 | 状态 |
+|---|---|---|---|---|
+| 1 | P1_AGENT_RUNTIME/STEP3_TOOL_DISPATCH_POLICY.md | 中央 Tool Dispatcher、Schema 校验与 Policy | STEP1–2 | 实施中(核心路径、严格 JSON Schema、幂等预留、Policy 决定与 ToolExecution 持久化已实现；真实 Policy 适配器、Approval Verifier、ToolExecution 事件流与 fuzz 测试待补) |
+| 2 | P1_AGENT_RUNTIME/STEP4_TASK_CENTER_HANDOFF.md | EasyAdmin Task Center 交接与恢复 | STEP2–3 | 实施中(适配器已下沉 `internal/agenttask` 并纳入架构测试；真实 PersistedCenter/SQLite 端到端、重启与取消验证待补) |
+| 3 | P1_AGENT_RUNTIME/STEP5_MCP_ADAPTER.md | MCP Adapter 与统一能力入口 | STEP3–4 | 待实施 |
+| 4 | P2_DISCOVERY/STEP1_SOURCE_REGISTRY_SSRF.md | 来源登记与采集范围 | — | 实施中(`lib/capture` 已承载采集参数与范围规则；来源登记持久化待接入) |
+| 5 | P2_DISCOVERY/STEP3_EVIDENCE_STORAGE.md | 不可变采集件与证据存储 | STEP1–2 | 待实施 |
+| 6 | P2_DISCOVERY/STEP4_MULTI_SOURCE_ADAPTERS.md | 文档/仓库/数据集/API 多源适配器 | STEP3 | 待实施 |
+| 7 | P3_BLUEPRINT/STEP1_BLUEPRINT_SCHEMA_VERSIONING.md | Blueprint Schema 与版本化 Repository | P2 | 待实施 |
+| 8 | P3_BLUEPRINT/STEP2_AUDIENCE_JOURNEY_IA.md | Audience、Journey 与信息架构 | P3 STEP1 | 待实施 |
+| 9 | P3_BLUEPRINT/STEP3_DESIGN_SYSTEM_CONTRACT.md | Design Token 与 Component 契约 | P3 STEP1 | 待实施 |
+| 10 | P3_BLUEPRINT/STEP4_INTEGRATION_QUALITY_ACCEPTANCE.md | 集成、质量与验收模型 | P3 STEP1–3 | 待实施 |
+| 11 | P3_BLUEPRINT/STEP5_BLUEPRINT_REVIEW_APPROVAL.md | Blueprint Diff、审查与审批 | P3 STEP1–4 | 待实施 |
+| 12 | P4_CONTENT/STEP1_CONTENT_SCHEMA_REGISTRY.md | Content Type 与 Schema Registry | P3 | 待实施 |
+| 13 | P4_CONTENT/STEP2_CONTENT_ENTRIES_REVISIONS.md | Content Entry、Revision 与关系 | P4 STEP1 | 待实施 |
+| 14 | P4_CONTENT/STEP3_ASSET_RIGHTS_PROVENANCE.md | Asset 权利、来源与 Rendition | P4 STEP1 | 待实施 |
+| 15 | P4_CONTENT/STEP4_EDITORIAL_LOCALIZATION.md | Editorial 工作流与本地化 | P4 STEP1–3 | 待实施 |
+| 16 | P4_CONTENT/STEP5_JIANye_CATALOG_INQUIRY.md | Jianye B2B 目录与询盘领域方案 | P4 STEP1–4 | 待实施 |
+| 17 | P5_RUNTIME/STEP1_RUNTIME_MANIFEST_ROUTING.md | Runtime Manifest 与 Route 解析 | P3 | 实施中(实例内 `runtime-manifest.json` 与确定性 Route 渲染已实现；Environment/Host/Locale/Release 解析待实施) |
+| 18 | P5_RUNTIME/STEP2_DYNAMIC_TEMPLATE_ENGINE.md | Runtime Template 加载与开发热重载 | P3、P4 | 实施中(受控目录 Go `html/template` 加载、静态 CSS/原生 ESM 与 `RenderStatic` 已实现；热重载与资源版本缓存失效待实施) |
+| 19 | P5_RUNTIME/STEP3_COMPONENT_SECTION_REGISTRY.md | 带版本的 Component 与 Section Registry | P5 STEP1–2 | 待实施 |
+| 20 | P5_RUNTIME/STEP4_NATIVE_VISUAL_EDITOR.md | 原生 ESM Visual Editor 与结构化页面编辑 | P4 | 待实施 |
+| 21 | P5_RUNTIME/STEP5_SHARED_RENDERER_ACCEPTANCE.md | 共享 Renderer、SEO 与无障碍验收 | P5 STEP1–4 | 待实施 |
+| 22 | P6_QUALITY_RELEASE/STEP1_CONNECTOR_REGISTRY_SECURITY.md | Connector Registry 与凭证边界 | P1 | 待实施 |
+| 23 | P6_QUALITY_RELEASE/STEP2_WEBHOOK_SYNC_ENGINE.md | 持久化 Sync/Webhook 与对账 | P6 STEP1 | 待实施 |
+| 24 | P6_QUALITY_RELEASE/STEP3_QUALITY_PROFILES_RUNNER.md | Quality Profile 与质量 Runner | P3–P5 | 待实施 |
+| 25 | P6_QUALITY_RELEASE/STEP4_VISUAL_PERFORMANCE_EVIDENCE.md | 视觉/响应式/性能/SEO 证据 | P5 | 待实施 |
+| 26 | P6_QUALITY_RELEASE/STEP5_IMMUTABLE_RELEASE_OPERATIONS.md | 不可变 Release、审批、部署与回滚 | P6 STEP1–4 | 待实施 |
+| 27 | P7_SOLUTION_PACKS/STEP1_PACK_MANIFEST_REGISTRY.md | Pack Manifest、版本 Registry 与依赖解析 | P4–P6 | 待实施 |
+| 28 | P7_SOLUTION_PACKS/STEP2_B2B_CATALOG_SOLUTION_PACK.md | 提取 B2B Catalog/Inquiry Solution Pack | P7 STEP1 | 待实施 |
+| 29 | P7_SOLUTION_PACKS/STEP3_SECOND_EXPERIENCE_PROOF.md | 第二种 Experience 通用性证明 | P1–P6 | 待实施 |
+| 30 | P7_SOLUTION_PACKS/STEP4_PACK_UPGRADE_GOVERNANCE.md | Pack Upgrade、Migration 与回滚治理 | P7 STEP1–3 | 待实施 |
+
+## §2 下一步顺序
 
 ### P1：生产治理（优先）
 
-1. 实现真实 Project/Resource Permission Policy Adapter 与一次性 Approval Verifier，覆盖 Allow/Deny、过期、重放、并发和审计，保持 Fail-closed。
+1. 实现真实 Project/Resource Permission Policy Adapter 与一次性 Approval Verifier，覆盖 Allow/Deny、过期、重放、并发和审计，保持 Fail-closed（STEP3）。
 2. 接入至少一个真实 Provider/Executor Adapter，覆盖凭证引用、健康检查、超时/取消、断连、输出上限和脱敏。
 3. 提供认证后的项目级 Run Submit/Application Service，确保身份只来自认证上下文。
-4. 补齐 Task Center 的 Timeout、队列饱和、Worker 启停、故障窗口和重启对账；实现 MCP Adapter 与 HTTP Parity。
+4. 补齐 Task Center 的 Timeout、队列饱和、Worker 启停、故障窗口和重启对账；实现 MCP Adapter 与 HTTP Parity（STEP4、STEP5）。
 
 ### P4–P7：在 P1 边界稳定后推进
 
@@ -29,13 +66,13 @@
 | P6 | 质量门禁、不可变 Release、Deploy 与 Rollback | 可复现构建、审批、发布、回滚和审计闭环 |
 | P7 | Pack Registry、Jianye B2B Pack、第二种 Experience 与 Pack Upgrade | Pack 版本、兼容性和升级路径可验收 |
 
-## 三、Jianye 试点边界
+## §3 Jianye 试点边界
 
 当前可管理 64 条路由（34 个产品、13 个分类、2 个博客索引、5 篇文章、8 个指南/内容页、1 个作者页和首页）、站点设置、镜像文案文本块（页面 3439 条 + 页头/页脚全局 45 条，含中文翻译）、完整 JSON；非镜像页面仍保留区块/卡片/按钮编辑；页面历史支持恢复为新版本。当前未实现完整产品目录/询盘领域模型、素材授权流转、自动化无障碍/视觉回归、不可变 Release 和生产发布。
 
 不得虚构产品单位、证书有效性、测试结果、商业承诺、性能指标或素材使用权。
 
-## 四、执行规则
+## §4 执行规则
 
 - 以仓库源码、测试和文档为事实源；未验证的能力不得标记为通过。
 - 修改代码后同步更新相关文档，不保留已失效的交接记录或流水账。

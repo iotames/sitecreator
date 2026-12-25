@@ -1,6 +1,8 @@
 # STEP2 — Runtime Template 加载与开发热重载
 
-状态：部分实施（`lib/rendering` 已实现受控目录 Go `html/template` 加载、静态 CSS/原生 ESM 与 `RenderStatic`；热重载与资源版本缓存失效待实施）
+状态：实施中
+
+当前进展：`lib/rendering` 已实现受控目录 Go `html/template` 加载、静态 CSS/原生 ESM 与 `RenderStatic`；热重载与资源版本缓存失效待实施。
 
 ## 目标
 

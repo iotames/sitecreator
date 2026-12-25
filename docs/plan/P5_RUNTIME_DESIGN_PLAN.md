@@ -1,6 +1,6 @@
 # P5 — 动态 Runtime 与可视化编辑设计方案
 
-状态：待实施；本文件是 P5 的设计依据。
+状态：部分实施（`lib/rendering` 已实现 Runtime Manifest/Route、Go Template 与镜像模板渲染、静态预览；Component Registry、完整编辑器与 Release Snapshot 待实施）；本文件是 P5 的设计依据。
 
 ## 一、目标
 
