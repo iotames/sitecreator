@@ -36,7 +36,7 @@
 | 17 | P5_RUNTIME/STEP1_RUNTIME_MANIFEST_ROUTING.md | Runtime Manifest 与 Route 解析 | P3 | 实施中(实例内 `runtime-manifest.json` 与确定性 Route 渲染已实现；Environment/Host/Locale/Release 解析待实施) |
 | 18 | P5_RUNTIME/STEP2_DYNAMIC_TEMPLATE_ENGINE.md | Runtime Template 加载与开发热重载 | P3、P4 | 实施中(受控目录 Go `html/template` 加载、静态 CSS/原生 ESM 与 `RenderStatic` 已实现；热重载与资源版本缓存失效待实施) |
 | 19 | P5_RUNTIME/STEP3_COMPONENT_SECTION_REGISTRY.md | 带版本的 Component 与 Section Registry | P5 STEP1–2 | 待实施 |
-| 20 | P5_RUNTIME/STEP4_NATIVE_VISUAL_EDITOR.md | 原生 ESM Visual Editor 与结构化页面编辑 | P4 | 待实施 |
+| 20 | P5_RUNTIME/STEP4_NATIVE_VISUAL_EDITOR.md | 原生 ESM Visual Editor 与结构化页面编辑 | P4 | 部分实施（镜像页面“可视化装修”已交付：真实预览点选文案、翻译/SEO/全局文案、实时回显与乐观锁保存；结构化 Component/Section 编辑待实施） |
 | 21 | P5_RUNTIME/STEP5_SHARED_RENDERER_ACCEPTANCE.md | 共享 Renderer、SEO 与无障碍验收 | P5 STEP1–4 | 待实施 |
 | 22 | P6_QUALITY_RELEASE/STEP1_CONNECTOR_REGISTRY_SECURITY.md | Connector Registry 与凭证边界 | P1 | 待实施 |
 | 23 | P6_QUALITY_RELEASE/STEP2_WEBHOOK_SYNC_ENGINE.md | 持久化 Sync/Webhook 与对账 | P6 STEP1 | 待实施 |
@@ -62,13 +62,13 @@
 | 阶段 | 下一工作项 | 完成标准 |
 |---|---|---|
 | P4 | 通用内容类型/条目/关系、Asset 权利与来源、本地化、Editorial、Jianye Catalog/Inquiry | Schema、SQL、API、权限、迁移与端到端测试齐备 |
-| P5 | Component Registry、主题令牌与完整可视化编辑、Preview/QA/Production 共享 Renderer | 结构化编辑 Round-trip、模板/资源热更新与浏览器验收通过 |
+| P5 | Component Registry、主题令牌、结构化 Component/Section 编辑与 Preview/QA/Production 共享 Renderer（镜像文本块可视化装修已完成） | 结构化编辑 Round-trip、模板/资源热更新与浏览器验收通过 |
 | P6 | 质量门禁、不可变 Release、Deploy 与 Rollback | 可复现构建、审批、发布、回滚和审计闭环 |
 | P7 | Pack Registry、Jianye B2B Pack、第二种 Experience 与 Pack Upgrade | Pack 版本、兼容性和升级路径可验收 |
 
 ## §3 Jianye 试点边界
 
-当前可管理 64 条路由（34 个产品、13 个分类、2 个博客索引、5 篇文章、8 个指南/内容页、1 个作者页和首页）、站点设置、镜像文案文本块（页面 3439 条 + 页头/页脚全局 45 条，含中文翻译）、完整 JSON；非镜像页面仍保留区块/卡片/按钮编辑；页面历史支持恢复为新版本。当前未实现完整产品目录/询盘领域模型、素材授权流转、自动化无障碍/视觉回归、不可变 Release 和生产发布。
+当前可管理 64 条路由（34 个产品、13 个分类、2 个博客索引、5 篇文章、8 个指南/内容页、1 个作者页和首页）、站点设置、镜像文案文本块（页面 3439 条 + 页头/页脚全局 45 条，含中文翻译）、完整 JSON，并可通过 `/sitecreator/cms/visual` 在真实预览中点选文案做所见即所得编辑；非镜像页面仍保留区块/卡片/按钮编辑；页面历史支持恢复为新版本。当前未实现完整产品目录/询盘领域模型、素材授权流转、自动化无障碍/视觉回归、不可变 Release 和生产发布。
 
 不得虚构产品单位、证书有效性、测试结果、商业承诺、性能指标或素材使用权。
 

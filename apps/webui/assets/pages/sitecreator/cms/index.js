@@ -242,6 +242,7 @@ function editorHTML() {
   const documentDraft = pageEditorDocument();
   const sections = Array.isArray(documentDraft.sections) ? documentDraft.sections : [];
   const disabled = isWritable() ? '' : ' disabled';
+  const visualHref = `/sitecreator/cms/visual?project=${encodeURIComponent(state.project)}&route=${encodeURIComponent(state.page.route)}`;
   const localeSelect = `<select class="select" id="cms-page-locale" aria-label="编辑语言"${disabled}>
     <option value=""${state.pageEditLocale === '' ? ' selected' : ''}>基础内容（未翻译时回退）</option>
     ${localeOptions().map((item) => `<option value="${esc(item.code)}"${state.pageEditLocale === item.code ? ' selected' : ''}>${esc(item.label || item.code)}（${esc(item.code)}）</option>`).join('')}
@@ -255,7 +256,7 @@ function editorHTML() {
           <span class="muted">版本 v${esc(state.pageVersion)}</span>
           <span class="cms-save-state${state.dirty ? ' cms-dirty' : ''}" id="cms-save-state">${state.dirty ? '有未保存修改' : '已保存'}</span>
         </div>
-        <div class="cms-actions">${localeSelect}<button class="btn btn-primary" type="button" data-action="save-page"${disabled}>保存页面</button></div>
+        <div class="cms-actions"><a class="btn" href="${esc(visualHref)}">可视化装修</a>${localeSelect}<button class="btn btn-primary" type="button" data-action="save-page"${disabled}>保存页面</button></div>
       </div>
       ${state.pageEditLocale ? `<div class="cms-inline-hint">正在编辑 ${esc(localeLabel(state.pageEditLocale))} 翻译；标题、摘要和区块仅覆盖该语言，留空标题或摘要会回退基础内容。</div>` : ''}
       <div class="form-grid">

@@ -51,6 +51,8 @@ func TestModuleRegistersCMSRoutes(t *testing.T) {
 		"PUT /api/sitecreator/cms/page",
 		"GET /api/sitecreator/cms/page/revisions",
 		"POST /api/sitecreator/cms/page/restore",
+		"GET /api/sitecreator/cms/preview",
+		"GET /api/sitecreator/cms/preview/static/{path...}",
 	} {
 		if registrar.routes[pattern] == nil {
 			t.Errorf("route %q was not registered", pattern)

@@ -70,6 +70,7 @@ func (m *Module) Manifest() module.Manifest {
 		Description: "SiteCreator 页面内容管理与动态站点运行时",
 		Pages: []module.PageMeta{
 			{ID: "sitecreator.cms", Title: "站点内容管理", Path: "/sitecreator/cms", Menu: "SiteCreator", Order: 10, Perm: PermissionRead},
+			{ID: "sitecreator.cms.visual", Title: "可视化装修", Path: "/sitecreator/cms/visual", Menu: "SiteCreator", Order: 11, Perm: PermissionRead},
 		},
 		Permissions: []module.PermissionMeta{
 			{Code: PermissionRead, Name: "查看 SiteCreator 站点内容"},
@@ -108,6 +109,8 @@ func (m *Module) Register(reg module.Registrar) error {
 		{"PUT /api/sitecreator/cms/page", PermissionWrite, http.HandlerFunc(m.handleUpdatePage)},
 		{"GET /api/sitecreator/cms/page/revisions", PermissionRead, http.HandlerFunc(m.handleListRevisions)},
 		{"POST /api/sitecreator/cms/page/restore", PermissionWrite, http.HandlerFunc(m.handleRestoreRevision)},
+		{"GET /api/sitecreator/cms/preview", PermissionRead, http.HandlerFunc(m.handlePreviewPage)},
+		{"GET /api/sitecreator/cms/preview/static/{path...}", PermissionRead, http.HandlerFunc(m.handlePreviewStatic)},
 	}
 	for _, route := range routes {
 		if err := reg.Handle(route.pattern, m.protected(route.perm, route.handler)); err != nil {

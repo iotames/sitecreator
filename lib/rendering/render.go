@@ -3,6 +3,7 @@ package rendering
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +21,12 @@ import (
 )
 
 var ErrRouteNotFound = errors.New("rendering: route not found")
+
+// RouteRenderOptions 控制路由渲染的附加输出；零值保持公开页面输出不变。
+type RouteRenderOptions struct {
+	// AnnotateTextBlocks 在镜像页面文本块前插入无布局影响的 HTML 注释定位标记，供后台可视化编辑器定位。
+	AnnotateTextBlocks bool
+}
 
 // Renderer 使用同一套 Go 模板和 JSON 内容渲染所有页面。
 type Renderer struct {
@@ -166,6 +173,11 @@ func compileRenderer(siteDir string, manifest Manifest, site SiteContent, pages 
 
 // RenderRoute 渲染指定路由到 w。
 func (r *Renderer) RenderRoute(w io.Writer, route string) error {
+	return r.RenderRouteWithOptions(w, route, RouteRenderOptions{})
+}
+
+// RenderRouteWithOptions 按选项渲染指定路由；公开站点与可视化预览共用同一条渲染路径。
+func (r *Renderer) RenderRouteWithOptions(w io.Writer, route string, options RouteRenderOptions) error {
 	requestedRoute := normalizeRoute(route)
 	route, locale, _ := ResolveRequestRoute(requestedRoute, r.site)
 	for _, page := range r.pages {
@@ -194,7 +206,7 @@ func (r *Renderer) RenderRoute(w io.Writer, route string) error {
 			LanguageLinks: links,
 		}
 		if page.Mirror != nil {
-			if err := r.renderMirrorRoute(w, page, localizedPage, site, locale, r.site.DefaultLocale); err != nil {
+			if err := r.renderMirrorRoute(w, page, localizedPage, site, locale, r.site.DefaultLocale, options.AnnotateTextBlocks); err != nil {
 				return fmt.Errorf("rendering: render mirror route %s: %w", requestedRoute, err)
 			}
 			return nil
@@ -219,10 +231,55 @@ var (
 	regexpHtmlLangAttr = regexp.MustCompile(`(?i)\blang="[^"]*"`)
 	regexpHrefValue    = regexp.MustCompile(`href="(/[^"]*)"`)
 	regexpLeftoverMark = regexp.MustCompile(`@@CMS:[^@]+@@`)
+	regexpCMarker      = regexp.MustCompile(`@@CMS:([^@]+)@@`)
 )
 
 func cmsMarker(name string) string {
 	return cmsMarkerPrefix + name + cmsMarkerSuffix
+}
+
+func cmsBlockMarker(key string) string {
+	return "<!--cms:" + hex.EncodeToString([]byte(key)) + "-->"
+}
+
+func insideHTMLTag(body string, offset int) bool {
+	prefix := body[:offset]
+	return strings.LastIndex(prefix, "<") > strings.LastIndex(prefix, ">")
+}
+
+// fillMirrorBlocks 替换镜像文本块；标注模式只在文本节点前插入注释，不改变 DOM 结构与布局。
+func fillMirrorBlocks(body string, values map[string]string, annotate bool) string {
+	if !annotate {
+		for key, value := range values {
+			body = strings.ReplaceAll(body, cmsMarker(key), html.EscapeString(value))
+		}
+		return body
+	}
+	matches := regexpCMarker.FindAllStringSubmatchIndex(body, -1)
+	if len(matches) == 0 {
+		return body
+	}
+	var builder strings.Builder
+	builder.Grow(len(body) + len(matches)*24)
+	last := 0
+	for _, match := range matches {
+		key := body[match[2]:match[3]]
+		value, ok := values[key]
+		if !ok {
+			continue
+		}
+		builder.WriteString(body[last:match[0]])
+		if !insideHTMLTag(body, match[0]) {
+			builder.WriteString(cmsBlockMarker(key))
+		}
+		builder.WriteString(html.EscapeString(value))
+		last = match[1]
+	}
+	if last == 0 {
+		return body
+	}
+	builder.WriteString(body[last:])
+	return builder.String()
 }
 
 // ResolveMirrorBlocks 计算当前语言下每个文本块的最终值，缺失翻译回退默认语言。
@@ -242,7 +299,7 @@ func ResolveMirrorBlocks(blocks []TextBlock, locale, defaultLocale string) map[s
 	return resolved
 }
 
-func (r *Renderer) renderMirrorRoute(w io.Writer, page PageContent, localized PageContent, site SiteContent, locale, defaultLocale string) error {
+func (r *Renderer) renderMirrorRoute(w io.Writer, page PageContent, localized PageContent, site SiteContent, locale, defaultLocale string, annotateBlocks bool) error {
 	templateHTML, ok := r.mirrorTemplates[page.Mirror.Template]
 	if !ok {
 		return fmt.Errorf("mirror template %q not found", page.Mirror.Template)
@@ -252,9 +309,7 @@ func (r *Renderer) renderMirrorRoute(w io.Writer, page PageContent, localized Pa
 	for key, value := range ResolveMirrorBlocks(page.Mirror.TextBlocks, locale, defaultLocale) {
 		values[key] = value
 	}
-	for key, value := range values {
-		body = strings.ReplaceAll(body, cmsMarker(key), html.EscapeString(value))
-	}
+	body = fillMirrorBlocks(body, values, annotateBlocks)
 	body = strings.ReplaceAll(body, cmsMarker("title"), html.EscapeString(localized.Title))
 	body = strings.ReplaceAll(body, cmsMarker("description"), html.EscapeString(localized.Description))
 	body = setMirrorHTMLLang(body, locale)

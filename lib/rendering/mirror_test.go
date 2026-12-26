@@ -147,3 +147,49 @@ func TestMirrorRenderEscapesText(t *testing.T) {
 		t.Fatalf("escaped text not found: %s", html)
 	}
 }
+
+func TestMirrorRenderAnnotatesTextBlocksForPreview(t *testing.T) {
+	siteDir := writeMirrorFixture(t)
+	renderer, err := Load(siteDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var preview bytes.Buffer
+	if err := renderer.RenderRouteWithOptions(&preview, "/", RouteRenderOptions{AnnotateTextBlocks: true}); err != nil {
+		t.Fatal(err)
+	}
+	got := preview.String()
+	for _, key := range []string{"g:nav-about", "p:home:hero", "p:home:copy"} {
+		if !strings.Contains(got, cmsBlockMarker(key)) {
+			t.Fatalf("preview output missing marker for %q: %s", key, got)
+		}
+	}
+	if !strings.Contains(got, cmsBlockMarker("p:home:hero")+"Original Hero") {
+		t.Fatalf("preview marker is not adjacent to block text: %s", got)
+	}
+	if strings.Contains(got, cmsBlockMarker("description")) {
+		t.Fatalf("meta description attribute must not be annotated: %s", got)
+	}
+	if !strings.Contains(got, `<meta name="description" content="Example description">`) {
+		t.Fatalf("meta description replacement changed: %s", got)
+	}
+	if strings.Contains(got, "@@CMS:") {
+		t.Fatalf("unresolved marker leaked into preview: %s", got)
+	}
+
+	var public bytes.Buffer
+	if err := renderer.RenderRoute(&public, "/"); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(public.String(), "<!--cms:") {
+		t.Fatalf("public output must stay unannotated: %s", public.String())
+	}
+
+	var chinese bytes.Buffer
+	if err := renderer.RenderRouteWithOptions(&chinese, "/zh", RouteRenderOptions{AnnotateTextBlocks: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(chinese.String(), cmsBlockMarker("p:home:copy")+"Original Copy") {
+		t.Fatalf("preview translation fallback mismatch: %s", chinese.String())
+	}
+}

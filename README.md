@@ -12,10 +12,11 @@ P0 平台基础、P1 Agent Runtime 初始实现和 P2 的采集/分析/站点实
 - `lib/rendering` 支持镜像模板渲染（按语言替换文本块、缺失翻译回退默认语言、切换 `html lang`、本地化站内链接、注入语言切换器），同时保留 Go 模板渲染、内容导入/导出与 `dist/` 静态预览；
 - `apps/cms` 与 `internal/cmsstore` 提供 SQLite 内容存储、页面/站点版本历史与恢复、乐观并发控制、受权限保护的 HTTP API，以及 `127.0.0.1:19528` 公开仿站运行时；
 - `apps/webui` 在 EasyAdmin 中提供“SiteCreator / 站点内容管理”页面，支持 64 页搜索与切换、镜像文案逐条编辑（英文 + 中文翻译）、页头/页脚全局文案编辑、完整 JSON 编辑、版本恢复，以及站点名称、默认语言、启用语言与导航设置；
+- 新增“SiteCreator / 可视化装修”页面（`/sitecreator/cms/visual`，CMS 列表页头部也有入口）：用与公开站点相同的 Renderer 做实时预览（预览插入文本块定位注释、剥离脚本并加 CSP），在预览里点击文字即可修改页面/全站文案、中文翻译与 SEO 标题摘要，草稿即时回显，支持 1440/768/390 视口、内链切页、放弃修改与 409 冲突提示，保存沿用乐观锁并同步公开站点与 `dist/`；当前覆盖镜像文本块与 SEO，不含图片、布局与结构化 Component/Section 编辑；
 - `sitecreator export` / `sitecreator import` 提供 CMS 当前内容与 JSON 快照之间的导出和导入，用于内容版本化、迁移和备份恢复；
 - 保存内容后写入数据库，并同步更新站点内容文件、静态预览与公开仿站，无需重启进程。
 
-仍未完成：P1 的生产级权限与审批适配器、真实模型执行器、项目级认证入口和 MCP；P4 的完整内容类型、素材权利/来源和本地化工作流；P5 的独立组件注册表与完整可视化编辑能力；P6 的不可变 Release、发布与回滚；P7 的 Solution Pack。请勿将本地 CMS 闭环等同于整个平台生命周期已经验收。
+仍未完成：P1 的生产级权限与审批适配器、真实模型执行器、项目级认证入口和 MCP；P4 的完整内容类型、素材权利/来源和本地化工作流；P5 的独立组件注册表、结构化组件编辑与完整可视化编辑能力（当前可视化装修只覆盖镜像页面的文本块与 SEO）；P6 的不可变 Release、发布与回滚；P7 的 Solution Pack。请勿将本地 CMS 闭环等同于整个平台生命周期已经验收。
 
 接手工作必须以仓库文档为准，而不是依赖聊天记录：
 
@@ -42,7 +43,7 @@ P0 平台基础、P1 Agent Runtime 初始实现和 P2 的采集/分析/站点实
 - **结构化内容和 Blueprint** 使用带版本的 JSON 契约，并在边界进行 JSON Schema 校验。
 - **EasyAdmin** 作为管理后台与通用基础设施，以独立仓库克隆在 `lib/easyadmin`，通过 `make lib` 持续跟随远程 `main` 最新；父仓库用 `lib.lock` 记录同步基线。
 
-镜像模板由参考站点 DOM 离线转换而来：构建时已移除全部源站脚本、noscript 与内联事件处理器，资源改写为本地文件，交互只由自带的 `static/js/mirror.js` 提供；运行时不会执行参考站点的 JavaScript。CMS 编辑只改变文本块的值与翻译，渲染时做 HTML 转义。可视化编辑器修改的是页面文档、区块、内容和主题数据；编辑预览与正式发布必须使用同一套渲染器和组件契约。
+镜像模板由参考站点 DOM 离线转换而来：构建时已移除全部源站脚本、noscript 与内联事件处理器，资源改写为本地文件，交互只由自带的 `static/js/mirror.js` 提供；运行时不会执行参考站点的 JavaScript。CMS 编辑只改变文本块的值与翻译，渲染时做 HTML 转义。可视化装修页的预览直接复用公开站点 Renderer，仅在预览响应里插入文本块定位注释并剥离 `<script>`；后续结构化编辑器修改的是页面文档、区块、内容和主题数据，编辑预览与正式发布必须使用同一套渲染器和组件契约。
 
 ## 快速开始
 
@@ -59,7 +60,7 @@ go run ./cmd/sitecreator --listen 127.0.0.1:19527 --data-dir data
 
 CMS 启动时要求站点实例目录存在 `runtime-manifest.json`；首次运行前先执行下面的采集、分析、生成步骤，默认输出到 `data/sites/jianyetextiles`。启动后：
 
-- 管理后台：<http://127.0.0.1:19527>；首次访问按页面引导创建管理员账号，之后从“SiteCreator / 站点内容管理”进入 CMS。
+- 管理后台：<http://127.0.0.1:19527>；首次访问按页面引导创建管理员账号，之后从“SiteCreator / 站点内容管理”进入 CMS，或从“SiteCreator / 可视化装修”进入所见即所得编辑（`/sitecreator/cms/visual`）。
 - 公开仿站：<http://127.0.0.1:19528>。
 - CMS 相关配置项：`SITECREATOR_SITE_DIR`（默认 `data/sites/jianyetextiles`）、`SITECREATOR_SITE_KEY`（默认 `jianyetextiles`）、`SITECREATOR_SITE_LISTEN`（默认 `127.0.0.1:19528`）；修改后需重启。EasyAdmin 会在工作目录生成 `.env` 与 `default.env`，二者是本地运行产物，不提交到仓库。
 

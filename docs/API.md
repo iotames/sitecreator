@@ -27,6 +27,8 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 | PUT | /api/sitecreator/cms/page | 保存页面文档并生成新版本 | 已实现 |
 | GET | /api/sitecreator/cms/page/revisions | 查询页面历史版本（最多 50 条） | 已实现 |
 | POST | /api/sitecreator/cms/page/restore | 将页面恢复到指定历史版本并生成新版本 | 已实现 |
+| GET | /api/sitecreator/cms/preview | 可视化装修预览：用公开站点同一 Renderer 渲染页面并插入文本块定位注释 | 已实现 |
+| GET | /api/sitecreator/cms/preview/static/{path} | 预览只读静态资源代理（限定在站点 `static/` 目录） | 已实现 |
 
 ### CMS 接口规则
 
@@ -36,6 +38,8 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 - `PUT`/`POST` 写请求必须携带 `X-Requested-With: fetch`，并提供与服务同源的 `Origin` 或 `Referer`，否则返回 403。
 - 页面更新和恢复在事务内递增版本并追加不可变历史；响应中的 `preview_updated` 表示内容文件与 `dist/` 静态预览是否同步成功。同步失败不撤销已提交的数据库版本，公开站点仍直接读取数据库内容。
 - 页面摘要字段包括 `route`、`title`、`template`、`version`、`updated_at`、`updated_by`；完整页面文档包含标题、摘要、模板、有序 `sections`；镜像页面另带 `mirror: { template, text_blocks[] }`（文本块字段 `key`、`label`、`original`、`value`、`translations`），站点文档可带 `mirror_blocks[]`（页头/页脚全局文案，字段同文本块）。文本块 `key` 必须非空且不重复，单页不超过 5000 条，单条文本不超过 20000 字符，翻译只支持 `en-US` 与 `zh-CN`。
+- 可视化装修预览：`GET /api/sitecreator/cms/preview?project=&route=&locale=` 与公开站点共用同一 Renderer，仅在文本块前插入 `<!--cms:<hex(key)>-->` 定位注释（`key` 的 UTF-8 字节十六进制，不写入属性值）；响应带 `Cache-Control: no-store`、`X-Content-Type-Options: nosniff` 与 CSP `script-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'`，并剥离页面 `<script>`；页面内 `/static/` 引用改写为同源 `/api/sitecreator/cms/preview/static/{path}`。公开站点渲染不插入定位注释。静态代理只读，仅暴露 `<siteDir>/static` 下文件并拒绝路径穿越。`locale` 缺省为站点默认语言，仅接受站点已启用语言。
+- WebUI 可视化装修页 `/sitecreator/cms/visual` 用无脚本沙箱 iframe 加载上述预览，不执行参考站点 JavaScript；编辑草稿只存在于浏览器内，点击“保存并发布”才通过 `PUT /api/sitecreator/cms/site`（有全局文案改动时先）与 `PUT /api/sitecreator/cms/page` 提交，并沿用版本乐观锁。
 
 ## 三、规划中的 API 分组
 

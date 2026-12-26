@@ -150,7 +150,7 @@ func writeMirrorSiteFixture(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	mustWrite("templates/mirror/home.html", `<!DOCTYPE html><html lang="en-US"><head><title>@@CMS:title@@</title></head><body>
+	mustWrite("templates/mirror/home.html", `<!DOCTYPE html><html lang="en-US"><head><title>@@CMS:title@@</title><script src="/static/js/mirror.js"></script></head><body>
 <header><a href="/about-us">@@CMS:g:about@@</a><div class="gtranslate_wrapper">@@CMS:locale-switcher@@</div></header>
 <main><h1>@@CMS:p:home:hero@@</h1><p>@@CMS:p:home:copy@@</p></main></body></html>`)
 	site := rendering.SiteContent{

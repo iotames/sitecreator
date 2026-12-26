@@ -1,11 +1,11 @@
 # SiteCreator 当前项目状态
 
-**状态日期**：2026-12-25
-**当前基线**：`main` 已包含 CMS 内容快照导出/导入、部署运维文档与镜像工具边界说明；远程 CI 只对精确推送提交 SHA 有效，推送后以 `main` CI 结果为准。
+**状态日期**：2026-12-26
+**当前基线**：`main` 已包含 CMS 内容快照导出/导入、部署运维文档、镜像工具边界说明与 CMS 可视化装修（镜像文案所见即所得编辑）；远程 CI 只对精确推送提交 SHA 有效，推送后以 `main` CI 结果为准。
 
 ## 一、总体结论
 
-本地 Jianye 仿站与 EasyAdmin CMS 已打通：参考站点镜像采集、页面/站点内容管理、版本历史与恢复、公开站点动态渲染和 `dist/` 静态预览同步均已可用。运行入口为后台 `http://127.0.0.1:19527/`（CMS 页面 `/sitecreator/cms`）和公开仿站 `http://127.0.0.1:19528/`。
+本地 Jianye 仿站与 EasyAdmin CMS 已打通：参考站点镜像采集、页面/站点内容管理、版本历史与恢复、公开站点动态渲染和 `dist/` 静态预览同步均已可用。运行入口为后台 `http://127.0.0.1:19527/`（CMS 页面 `/sitecreator/cms`，可视化装修 `/sitecreator/cms/visual`）和公开仿站 `http://127.0.0.1:19528/`。
 
 当前 Jianye 运行实例包含 64 条路由（34 个产品、13 个分类、2 个博客索引、5 篇文章、8 个指南/内容页、1 个作者页和首页），仅启用 `en-US` 与 `zh-CN` 双语；源站默认语言为 `en-US`，可在 CMS 站点设置中切换默认语言，公开站点根路径随默认语言变化，另一语言可通过 `/zh` 或 `/en` 访问。
 
@@ -22,6 +22,7 @@
 - **内容快照与部署运维**：`sitecreator export` / `sitecreator import` 在 SQLite 当前内容与单文件 JSON 快照之间往返，支持覆盖保护、新版本写入、站点内容同步和 `dist/` 重建；`docs/DEPLOY.md` 给出运行所需文件/数据清单、端口配置、首次部署、备份恢复与升级流程。
 - **CMS API**：`apps/cms` 提供站点/页面读取与更新、页面历史与恢复接口，复用 EasyAdmin 会话和权限，写操作校验 `X-Requested-With: fetch` 与同源 `Origin`/`Referer`。
 - **WebUI**：`apps/webui` 在 EasyAdmin 中注册“SiteCreator / 站点内容管理”，支持 64 页搜索与切换、镜像文案逐条编辑（英文 + 中文翻译，可按原文/当前值/key 搜索）、页头/页脚全局文案编辑、完整 JSON 编辑、版本恢复，以及站点名称、默认语言、启用语言和导航设置；结构化区块编辑保留给非镜像页面。
+- **可视化装修（所见即所得）**：`/sitecreator/cms/visual` 用公开站点同一 Renderer 的预览接口（`/api/sitecreator/cms/preview`，带文本块定位注释、剥离脚本、CSP 与只读静态代理）在三栏编辑器中实时预览；点击预览文字即可修改页面/全站文案与翻译、页面 SEO 标题摘要，草稿即时回显，支持 1440/768/390 视口、滚轮与键盘滚动、内链切页、放弃修改、未保存提醒与 409 冲突提示，保存沿用“先站点后页面”的乐观锁流程并同步公开站点与 `dist/`。当前只覆盖镜像文本块与 SEO，不含图片、布局和结构化 Component/Section 编辑。
 - **公开站点同步**：保存后先提交数据库，再将内容原子写回站点实例并重建 `dist/`；公开站点直接读取最新数据库内容，无需重启服务。
 
 ## 三、当前验证证据
@@ -29,13 +30,14 @@
 - `make ci`（`CGO_ENABLED=1`）全部通过：`fmt-check`、`tidy-check`、`mod-verify`、`vet`、`test`、`race`、`build`、`diff-check`；`lib/easyadmin` `go test ./...`、`node --check` 与 `git diff --check` 通过。
 - Jianye 64 路由 × 中英双语 128 页全部 200、`@@CMS:` 残留 0；Edge/Playwright 10 个关键页 × 1440/390 视口 0 破图、0 控制台错误、0 横向溢出；后台登录、编辑保存即时生效、历史恢复与 `preview_updated=true` 通过。
 - 内容快照往返：真实库导出 64 页（1.34 MB，3439 + 45 条文本块）→ 临时库/临时站点导入生成 128 个 HTML 且无占位残留；未加 `--replace` 被拒且不改库，`--replace` 后站点与 64 页升 v2、修订 128 条；`python tools/mirror/build.py` 可全量重建 64 页模板与 1006 个静态文件。
+- 可视化装修端到端（Edge + Playwright，真实鼠标/键盘，隔离临时实例与临时数据，1680×1000 与 1280×800 各一轮共 66 项断言）：64 页列表、131 个定位注释、悬停/点击高亮与实际文字位置一致、输入即时回显、放弃修改恢复、滚轮与 PageDown/方向键滚动、桌面/平板/手机视口缩放、点击产品卡片内链切页、页面 + SEO + 全站文案一次保存后公开 `/` 与 3 个其他页面生效、`/zh` 翻译生效且英文不受影响、外部并发修改触发 409 提示且可放弃恢复、返回表单入口；除冲突测试的 409 资源日志外 console error 0、页面异常 0、失败请求 0、破图 0。公开站点 HTML 不含 `<!--cms:` 定位注释。
 - 逐项测试名、命令与未覆盖边界见 `docs/plan/FEATURE_ACCEPTANCE.md`。
 
 ## 四、未完成事项
 
 - **P1 生产治理**：真实 Project/Resource Permission Policy Adapter、一次性 Approval Verifier、真实 Provider/Executor、认证后的项目级 Run Submit 入口、MCP Adapter 和更完整的任务故障恢复。
 - **P4 内容与素材**：通用 Content Type/Entry、素材权利与来源状态、关系字段、本地化与 Editorial 工作流、Jianye Catalog/Inquiry 领域模型。
-- **P5 Runtime/Authoring**：独立 Component Registry、完整页面组合与主题令牌编辑、响应式预览；当前 WebUI 已覆盖常用区块字段和高级 JSON，但不是完整可视化编辑器。
+- **P5 Runtime/Authoring**：镜像页面的文本块可视化装修已交付；仍缺独立 Component Registry、结构化 Component/Section 页面组合、主题令牌编辑与完整无障碍验收。
 - **P6 质量与发布**：功能/视觉/无障碍/安全/SEO 自动化门禁、不可变 Release、Build、Deploy 和 Rollback。
 - **P7 Solution Pack**：Pack Registry、Jianye B2B Pack、第二种 Experience 与 Pack Upgrade。
 

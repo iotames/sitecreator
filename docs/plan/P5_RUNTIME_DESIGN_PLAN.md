@@ -1,6 +1,6 @@
 # P5 — 动态 Runtime 与可视化编辑设计方案
 
-状态：部分实施（`lib/rendering` 已实现 Runtime Manifest/Route、Go Template 与镜像模板渲染、静态预览；Component Registry、完整编辑器与 Release Snapshot 待实施）；本文件是 P5 的设计依据。
+状态：部分实施（`lib/rendering` 已实现 Runtime Manifest/Route、Go Template 与镜像模板渲染、静态预览；镜像页面的所见即所得可视化装修（真实 Renderer 预览 + 文本块定位注释 + 点击编辑）已交付；Component Registry、结构化 Component/Section 编辑器与 Release Snapshot 待实施）；本文件是 P5 的设计依据。
 
 ## 一、目标
 
@@ -14,7 +14,7 @@
 - 开发环境资源版本和缓存失效/重载。
 - 不可变 Production Runtime Snapshot。
 - 带版本的 Component/Section Manifest 和属性 Schema。
-- 结构化 Visual Editor、Theme Token 和响应式预览。
+- 结构化 Visual Editor、Theme Token 和响应式预览（镜像文本块的点击式可视化装修已落地，共用公开 Renderer 与预览注入边界）。
 - Editor、QA、Staging 和公开交付共用渲染路径。
 
 ## 三、设计决策
