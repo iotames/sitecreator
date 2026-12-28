@@ -7,7 +7,7 @@
         markPageDirty, markSiteDirty, updateDirtyUI, onUiRefresh, loadPage, loadRevisions, restorePageRevision,
           blockEntries, applySlotBinding, uploadAsset, syncUrl, VIEWPORT_WIDTHS,
           } from '../core.js';
-          
+
 const view = {
   host: null,
     doc: null,
@@ -21,18 +21,18 @@ const view = {
                     blockSearch: '',
                       slotSearch: '',
                       };
-                      
+
 const PREVIEW_STATIC_PREFIX = '/api/sitecreator/cms/preview/static/';
 
 function normalizeSlotKey(raw) {
   const value = String(raw || '');
     return value.startsWith(PREVIEW_STATIC_PREFIX) ? '/static/' + value.slice(PREVIEW_STATIC_PREFIX.length) : value;
     }
-    
+
 function isMirrorPage() {
   return !!(state.draft && state.draft.mirror);
   }
-  
+
 function shellHTML() {
   return `
       <div class="cmsw-pages">
@@ -47,7 +47,7 @@ function shellHTML() {
                                                                       </section>
                                                                           </div>`;
                                                                           }
-                                                                          
+
 function renderPageList() {
   const host = view.host;
     if (!host) return;
@@ -70,7 +70,7 @@ function renderPageList() {
                                                           </button>`;
                                                             }).join('');
                                                             }
-                                                            
+
 function renderBar() {
   const bar = view.host && view.host.querySelector('#cmsw-pages-bar');
     if (!bar) return;

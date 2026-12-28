@@ -259,7 +259,7 @@ func TestAssetUploadSlotBindingAndDeleteGuard(t *testing.T) {
 
 	// 被引用素材不可删除；解绑后可删除且清理文件。
 	deleteRoute := registrar.routes["DELETE /api/sitecreator/cms/assets/{id}"]
-	var deleteHandler http.Handler = deleteRoute
+	deleteHandler := deleteRoute
 	recordDelete := func(id string) *httptest.ResponseRecorder {
 		req := newRequest(http.MethodDelete, "http://example.test/api/sitecreator/cms/assets/"+id+"?project=example", adminCookie, "http://example.test", nil)
 		req.SetPathValue("id", id)
