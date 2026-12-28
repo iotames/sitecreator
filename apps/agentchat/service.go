@@ -443,12 +443,11 @@ func (s *Service) execute(runID, sessionID, userText string, contextMap map[stri
 	run.RollbackReady = rollbackReady
 	run.RollbackReason = rollbackReason
 	run.FinishedAt = time.Now().UTC()
-	if err := s.store.FinishRun(baseCtx, run); err != nil {
-		return
-	}
+	// 先落助手回复再标记终态：轮询方看到 running 结束时，消息列表已经完整。
 	_, _ = s.store.AppendMessage(baseCtx, agentchatstore.Message{
 		SessionID: sessionID, Role: agentchatstore.RoleAssistant, Content: reply, RunID: runID,
 	})
+	_ = s.store.FinishRun(baseCtx, run)
 }
 
 // snapshotCMS 把当前项目的 CMS 内容导出到本次运行的快照目录。

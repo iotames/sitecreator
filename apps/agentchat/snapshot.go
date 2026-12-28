@@ -234,7 +234,7 @@ func safeJoin(root, rel string) (string, error) {
 	if rel == "" {
 		return "", errors.New("agentchat: 路径为空")
 	}
-	if filepath.IsAbs(rel) || strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, "\\") {
+	if filepath.IsAbs(rel) || strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, "\\") || hasWindowsDrivePrefix(rel) {
 		return "", fmt.Errorf("agentchat: 拒绝绝对路径 %q", rel)
 	}
 	cleaned := filepath.Clean(filepath.FromSlash(rel))
@@ -253,6 +253,15 @@ func safeJoin(root, rel string) (string, error) {
 		return "", fmt.Errorf("agentchat: 路径越界 %q", rel)
 	}
 	return targetAbs, nil
+}
+
+// hasWindowsDrivePrefix 在任意平台上都识别盘符路径（如 C:\x），避免跨平台路径校验不一致。
+func hasWindowsDrivePrefix(rel string) bool {
+	if len(rel) < 2 || rel[1] != ':' {
+		return false
+	}
+	c := rel[0]
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 }
 
 func copyFile(src, dst string) error {
