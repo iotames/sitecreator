@@ -12,8 +12,8 @@
 - P1/STEP1 Executor 适配器与生命周期、P1/STEP2 Session/Event/Checkpoint/Handoff 持久化：`lib/agent`、`internal/agentstore`。
 - P2/STEP2 Web 检查（HTTP + 浏览器采集）与 `lib/analysis` 结构分析初版、P2/STEP5 Jianye 仿站采集与重建基线：`lib/capture`、`lib/analysis`、`lib/rendering`、`tools/mirror/build.py`。
 - Jianye 本地 CMS 闭环与内容运维：镜像模板 + 文本块编辑（64 路由、中英双语）、SQLite 版本历史与恢复、CMS API/WebUI、公开运行时与 `dist/` 同步、`sitecreator export` / `import` 内容快照（`docs/DEPLOY.md`）。
-- CMS 单一工作台、结构化内容 CRUD 与品牌资产套装（2026-12-28）：唯一入口 `/sitecreator/cms`（旧 `/sitecreator/cms/visual` 302）五域标签（页面装修 / 内容管理 / 品牌与全局 / 素材库 / 站点设置），页面装修内可视化/表单/JSON 三模式共用草稿与保存；产品 / 产品分类 / 文章 / 单页四个集合的条目列表、字段编辑、新建与删除，与页面装修共用同一份页面记录并可双向跳转；模板图片槽位扫描与替换、`brand:logo` / `brand:favicon` 品牌套装、素材库上传/去重/引用保护、统一素材选择器（服务端搜索/筛选/排序/分页/键盘/弹窗内上传）；SQLite 组合根 WAL + 单连接 + busy_timeout（`docs/plan/CMS_WORKBENCH_DESIGN_PLAN.md`、`CMS_WORKBENCH_IMPL_PLAN.md`）。集合区块（动态列表收录）：页面装修 → 表单可为产品/产品分类/文章列表页绑定集合，后端自动识别模板列表容器写入成对标记并保留静态回退，渲染时生成卡片，新建/删除条目自动增删列表卡片，可设显示条数、跳转内容管理、取消绑定恢复静态（`apps/cms/collection_blocks.go`、`lib/rendering/collection_block.go`）。
-- 管理后台 Codex 智能助手（2026-12-28）：工作台第六域「智能助手」（`/sitecreator/cms?tab=agent`），本机 `codex` CLI 子进程（`codex exec --json`，`data/` 工作根，`workspace-write`）以自然语言修改 `templates/**`、`static/**` 并通过 `sitecreator export` / `import` 修改 CMS 内容；单并发槽、运行前站点文件与 CMS 快照、变更清单、事件时间线、取消运行与一键回滚；`lib/codexcli`、`internal/agentchatstore`（`sc_chat_*` 三表）、`apps/agentchat`（7 个 API）、`cms/views/agent.js`；真实 Codex 隔离验收文件修改/回滚 10/10、CMS 修改/回滚 10/10（`docs/plan/AGENT_WORKBENCH_DESIGN_PLAN.md`、`AGENT_WORKBENCH_IMPL_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`）。
+- CMS 双入口、结构化内容 CRUD 与品牌资产套装（2026-12-28）：并列菜单“站点装修”`/sitecreator/cms`（旧 `/sitecreator/cms/visual` 302；页面装修 / 品牌与全局 / 素材库 / 站点设置 / 智能助手）与“数据管理”`/sitecreator/data`（产品 / 产品分类 / 文章 / 单页 CRUD，列表缩略图、搜索与 12 条/页正式分页）；页面装修内可视化/表单/JSON 三模式共用草稿与保存，与数据管理共用同一份页面记录并支持深链双向跳转；模板图片槽位扫描与替换、`brand:logo` / `brand:favicon` 品牌套装、素材库上传/去重/引用保护、统一素材选择器（服务端搜索/筛选/排序/分页/键盘/弹窗内上传）；SQLite 组合根 WAL + 单连接 + busy_timeout（`docs/done/CMS_WORKBENCH_DESIGN_PLAN.md`、）。集合区块（动态列表收录）：页面装修 → 表单可为产品/产品分类/文章列表页绑定集合，后端自动识别模板列表容器写入成对标记并保留静态回退，渲染时生成卡片，新建/删除条目自动增删列表卡片，可设显示条数、跳转内容管理、取消绑定恢复静态（`apps/cms/collection_blocks.go`、`lib/rendering/collection_block.go`）。
+- 管理后台 Codex 智能助手（2026-12-28）：站点装修工作台「智能助手」（`/sitecreator/cms?tab=agent`），本机 `codex` CLI 子进程（`codex exec --json`，`data/` 工作根，`workspace-write`）以自然语言修改 `templates/**`、`static/**` 并通过 `sitecreator export` / `import` 修改 CMS 内容；单并发槽、运行前站点文件与 CMS 快照、变更清单、事件时间线、取消运行与一键回滚；`lib/codexcli`、`internal/agentchatstore`（`sc_chat_*` 三表）、`apps/agentchat`（7 个 API）、`cms/views/agent.js`；真实 Codex 隔离验收文件修改/回滚 10/10、CMS 修改/回滚 10/10（`docs/done/AGENT_WORKBENCH_DESIGN_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`）。
 
 ### 在办 STEP
 
@@ -70,7 +70,7 @@
 
 ## §3 Jianye 试点边界
 
-当前可管理 64 条路由（34 个产品、13 个分类、2 个博客索引、5 篇文章、8 个指南/内容页、1 个作者页和首页）、站点设置、镜像文案文本块（页面 3439 条 + 页头/页脚全局 45 条，含中文翻译）、完整 JSON、图片槽位与品牌套装（`brand:logo`、`brand:favicon`）及素材库，并可在唯一入口 `/sitecreator/cms` 的真实预览中点选文案、替换图片槽位做所见即所得编辑（旧 `/sitecreator/cms/visual` 302 跳转）；非镜像页面仍保留区块/卡片/按钮编辑；页面历史支持恢复为新版本。产品、产品分类、文章已在“内容管理”独立 CRUD（按集合检索、结构化字段编辑、新建与删除，单页与导航引用条目受保护），与页面装修共用同一份页面记录并双向跳转；列表页可在页面装修 → 表单 →「集合区块（动态列表）」绑定到集合，绑定后新建/删除条目会自动增删首页、分类或博客列表页上的卡片与链接；未绑定的列表页仍为静态卡片，可一键绑定。当前未实现完整产品目录/询盘领域模型、素材授权流转、自动化无障碍/视觉回归、不可变 Release 和生产发布。
+当前可管理 64 条路由（34 个产品、13 个分类、2 个博客索引、5 篇文章、8 个指南/内容页、1 个作者页和首页）、站点设置、镜像文案文本块（页面 3439 条 + 页头/页脚全局 45 条，含中文翻译）、完整 JSON、图片槽位与品牌套装（`brand:logo`、`brand:favicon`）及素材库，并可在“站点装修”`/sitecreator/cms` 的真实预览中点选文案、替换图片槽位做所见即所得编辑（旧 `/sitecreator/cms/visual` 302 跳转）；非镜像页面仍保留区块/卡片/按钮编辑；页面历史支持恢复为新版本。产品、产品分类、文章已在并列菜单“数据管理”`/sitecreator/data` 独立 CRUD（缩略图、搜索、12 条/页分页、结构化字段编辑、新建与删除，单页与导航引用条目受保护）；集合模板层支持商品详情 34 页共用模板、区块停用/恢复与共享文案（数据字段不进入共享文案）；列表页可在页面装修 → 表单 →「集合区块（动态列表）」绑定到集合，绑定后新建/删除条目会自动增删首页、分类或博客列表页上的卡片与链接；未绑定的列表页仍为静态卡片，可一键绑定。当前未实现完整产品目录/询盘领域模型、素材授权流转、自动化无障碍/视觉回归、不可变 Release 和生产发布。
 
 不得虚构产品单位、证书有效性、测试结果、商业承诺、性能指标或素材使用权。
 

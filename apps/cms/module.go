@@ -71,6 +71,7 @@ func (m *Module) Manifest() module.Manifest {
 		Description: "SiteCreator 页面内容管理与动态站点运行时",
 		Pages: []module.PageMeta{
 			{ID: "sitecreator.cms", Title: "站点装修", Path: "/sitecreator/cms", Menu: "SiteCreator", Order: 10, Perm: PermissionRead},
+			{ID: "sitecreator.data", Title: "数据管理", Path: "/sitecreator/data", Menu: "SiteCreator", Order: 11, Perm: PermissionRead},
 		},
 		Permissions: []module.PermissionMeta{
 			{Code: PermissionRead, Name: "查看 SiteCreator 站点内容"},
@@ -132,13 +133,15 @@ func (m *Module) Register(reg module.Registrar) error {
 		{"DELETE /api/sitecreator/cms/content/entry", PermissionWrite, http.HandlerFunc(m.handleDeleteEntry)},
 		{"POST /api/sitecreator/cms/content/collection-blocks/bind", PermissionWrite, http.HandlerFunc(m.handleBindCollectionBlock)},
 		{"DELETE /api/sitecreator/cms/content/collection-blocks", PermissionWrite, http.HandlerFunc(m.handleUnbindCollectionBlock)},
+		{"GET /api/sitecreator/cms/template-groups", PermissionRead, http.HandlerFunc(m.handleListTemplateGroups)},
+		{"PUT /api/sitecreator/cms/template-group", PermissionWrite, http.HandlerFunc(m.handleUpdateTemplateGroup)},
 	}
 	for _, route := range routes {
 		if err := reg.Handle(route.pattern, m.protected(route.perm, route.handler)); err != nil {
 			return err
 		}
 	}
-	// 旧可视化装修入口迁移到单一工作台（页面装修域），菜单不再保留第二个入口。
+	// 旧可视化装修入口迁移到站点装修工作台（页面装修域）。
 	return reg.Handle("GET /sitecreator/cms/visual", http.HandlerFunc(m.handleLegacyVisualRedirect))
 }
 

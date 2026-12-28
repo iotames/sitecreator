@@ -1,11 +1,11 @@
 # SiteCreator 当前项目状态
 
 **状态日期**：2026-12-28
-**当前基线**：`main` 已包含 CMS 单一工作台（页面装修 / 内容管理 / 品牌与全局 / 素材库 / 站点设置）、结构化内容 CRUD（产品 / 产品分类 / 文章 / 单页）、统一素材选择器、图片槽位与品牌套装（`brand:logo` / `brand:favicon`）、素材库上传/去重/引用保护、镜像文本块与 SEO 可视化装修、内容快照导出/导入与部署运维文档、管理后台 Codex 智能助手（自然语言修改站点模板/静态资源与 CMS 内容，运行前快照、取消与回滚）；SQLite 在组合根统一启用 WAL + 单连接 + `busy_timeout`；远程 CI 只对精确推送提交 SHA 有效，推送后以 `main` CI 结果为准。
+**当前基线**：`main` 已包含并列的站点装修工作台（页面装修 / 品牌与全局 / 素材库 / 站点设置 / 智能助手）、独立数据管理页（产品 / 产品分类 / 文章 / 单页 CRUD，缩略图、搜索与分页）、集合模板层（商品 34 页共用模板、区块停用/恢复、共享文案与单页覆盖）、统一素材选择器、图片槽位与品牌套装（`brand:logo` / `brand:favicon`）、素材库上传/去重/引用保护、镜像文本块与 SEO 可视化装修、内容快照导出/导入与部署运维文档、管理后台 Codex 智能助手（自然语言修改站点模板/静态资源与 CMS 内容，运行前快照、取消与回滚）；SQLite 在组合根统一启用 WAL + 单连接 + `busy_timeout`；远程 CI 只对精确推送提交 SHA 有效，推送后以 `main` CI 结果为准。
 
 ## 一、总体结论
 
-本地 Jianye 仿站与 EasyAdmin CMS 已打通：参考站点镜像采集、页面/站点内容管理、版本历史与恢复、公开站点动态渲染和 `dist/` 静态预览同步均已可用。运行入口为后台 `http://127.0.0.1:19527/`（唯一“站点装修”工作台 `/sitecreator/cms`，旧 `/sitecreator/cms/visual` 302 跳转）和公开仿站 `http://127.0.0.1:19528/`。
+本地 Jianye 仿站与 EasyAdmin CMS 已打通：参考站点镜像采集、页面/站点内容管理、版本历史与恢复、公开站点动态渲染和 `dist/` 静态预览同步均已可用。运行入口为后台 `http://127.0.0.1:19527/`（“站点装修”视图工作台 `/sitecreator/cms` 与“数据管理”数据工作台 `/sitecreator/data` 并列，旧 `/sitecreator/cms/visual` 302 跳转）和公开仿站 `http://127.0.0.1:19528/`。
 
 当前 Jianye 运行实例包含 64 条路由（34 个产品、13 个分类、2 个博客索引、5 篇文章、8 个指南/内容页、1 个作者页和首页），仅启用 `en-US` 与 `zh-CN` 双语；源站默认语言为 `en-US`，可在 CMS 站点设置中切换默认语言，公开站点根路径随默认语言变化，另一语言可通过 `/zh` 或 `/en` 访问。
 
@@ -23,10 +23,11 @@
 - **CMS API**：`apps/cms` 提供站点/页面读取与更新、页面历史与恢复、内容集合/条目列表与详情、条目新建/更新/删除、图片槽位清单与绑定、素材上传/列表/删除接口（素材列表支持 `q` / `usage` / `sort` / `page` / `page_size` 服务端查询），复用 EasyAdmin 会话和权限，写操作校验 `X-Requested-With: fetch` 与同源 `Origin`/`Referer`。
 - **结构化内容管理**：`apps/cms/entries.go` 把站点页面按路由归属到“产品 `/product/*`、产品分类 `/product-category/*`、文章 `/blog/*` 或博客索引模板解析出的文章路由、单页（首页/关于/联系等）”四个集合；条目列表按集合与关键词检索；条目详情提取标题、摘要/SEO 描述、产品名称与 `TH/TD` 成对的产品参数（Composition / Weight / Width 等）作为白名单字段；更新直接写入同一 `sc_cms_page` 记录（保持版本号、修订历史、公开站渲染链路），字段白名单校验、旧版本返回 409；新建条目克隆同集合模板与文本块、重写 key 前缀、生成 `templates/mirror/<slug>.html` 并写入 `runtime-manifest.json`，失败自动回滚；删除条目同时移除页面记录、清单路由与对应镜像模板（多路由共用模板时只移除路由），单页与站点导航引用的条目禁止删除并返回原因。
 - **集合区块（列表页动态收录）**：`apps/cms/collection_blocks.go` 在页面装修绑定集合时自动识别模板中“直接子元素是条目卡片”的列表容器（至少 2 张卡片、覆盖至少 2 个条目），只在原始字节区间插入 `<!--CMS:collection:start:<key>-->` / `<!--CMS:collection:end:<key>-->` 成对标记，不整页重序列化；`mirror.collection_blocks[]` 随页面文档存版本、修订与快照。渲染时 `lib/rendering/collection_block.go` 按集合归属生成卡片（标题、摘要、首个非 SVG 内容图、详情链接，`limit` 默认 12、最大 48，空集合显示空状态），公开站、预览与 `dist/` 共用同一路径；未绑定或取消绑定后只移除标记、保留原静态卡片。页面装修 → 表单提供“集合区块（动态列表）”面板：绑定本页列表、调整显示条数、跳转对应集合的内容管理、取消绑定恢复静态。
-- **单一工作台（WebUI）**：`apps/webui` 在 EasyAdmin 中只注册一个“SiteCreator / 站点装修”页面（`/sitecreator/cms`），顶部六域标签：页面装修（可视化 / 表单 / JSON 三模式共用同一份草稿、脏状态与保存编排）、内容管理、品牌与全局、素材库、站点设置、智能助手；共享状态与保存逻辑集中在 `cms/core.js`，六个域视图各自独立。支持 64 页搜索与切换、镜像文案逐条编辑（英文 + 中文翻译）、页头/页脚全局文案、完整 JSON、版本恢复，以及站点名称、默认语言、启用语言和导航设置。页面装修顶部显示“结构化内容：<集合> →”按钮跳到内容管理并定位当前条目，内容管理顶部提供“在页面装修中编辑排版与正文 / 预览页面 / 打开公开页 / 删除条目”；带 `route`/`collection`/`entry` 的深链在刷新和分享后可还原到对应页面或条目。
+- **双入口 WebUI（视图层与数据层分离）**：`apps/webui` 在 EasyAdmin 中注册两个并列菜单——“站点装修”（`/sitecreator/cms`）顶部五域标签：页面装修（可视化 / 表单 / JSON）、品牌与全局、素材库、站点设置、智能助手；“数据管理”（`/sitecreator/data`）独立复用同一内容 API，产品/分类/文章/单页列表带缩略图、关键词搜索与正式分页（12 条/页，可切 24/48，显示总条数与总页数），条目编辑含标题、摘要、结构化字段、保存并发布、新建/删除与跳回站点装修。页面装修顶部“结构化内容：<集合> →”跳转数据管理并定位条目；带 `project`/`route`/`collection`/`entry` 的深链刷新后还原。共享状态与保存逻辑集中在 `cms/core.js`。
+- **集合模板层（商品/分类/文章共用模板）**：`apps/cms/template_layer.go` 按 Elementor 锚点聚合集合成员页模板为模板组，`lib/rendering/template_layer.go` 在渲染前按停用区块锚点原始字节区间移除元素，并按“单页覆盖 ＞ 模板共享 ＞ 页面原文”解析模板共享文案；商品详情模板当前 34 页共用、34 个可停用区块、108 条共享文案，商品名称/规格等数据字段不进入共享文案；写接口 `PUT /api/sitecreator/cms/template-group` 走站点乐观锁、审计与预览/`dist/` 刷新。
 - **可视化装修（所见即所得）**：用公开站点同一 Renderer 的预览接口（`/api/sitecreator/cms/preview`，带文本块定位注释与 `data-cms-slot` 图片槽位标记、剥离脚本、CSP 与只读静态代理）在三栏编辑器中实时预览；点击文字改页面/全站文案与翻译、SEO 标题摘要，点击图片识别槽位并从素材库替换或恢复原图；草稿即时回显，支持 1440/768/390 视口、滚轮与键盘滚动、内链切页、放弃修改、未保存提醒与 409 冲突提示，保存沿用“先站点后页面”的乐观锁流程并同步公开站点与 `dist/`。当前覆盖镜像页面的文本块、SEO、图片槽位与品牌套装；不含布局拖拽与结构化 Component/Section 编辑。
 - **资产槽位与品牌套装**：模板中的图片引用（`<img src/srcset>`、`<link rel="icon">`、内联 `url()`）自动扫描为槽位；绑定素材后公开站点、预览与 `dist/` 同步生效；`brand:logo` 一次替换 64 页 192 处 Logo（桌面 + 移动），`brand:favicon` 一次替换 64 页 icon，单独槽位优先于品牌槽位。素材库支持 PNG/JPEG/WebP/GIF（≤ 8 MB）上传、SHA-256 内容寻址去重、引用计数与被引用删除保护（409）；页面装修“上传并替换”与素材选择器内上传都会写入 `sc_cms_asset` 进入素材库统一管理；统一素材选择器（页面装修与品牌与全局共用）提供文件名/素材编号搜索、全部/已使用/未使用筛选、最近上传/文件名/大小排序、每页 24 条加载更多、方向键 + Enter 键盘确认与当前素材高亮。
-- **智能助手（Codex 对话）**：`apps/agentchat` 提供 7 个 `/api/sitecreator/agent-chat/*` 接口（状态探测、会话列表/创建/详情、发送消息、取消、回滚），复用 CMS 读写权限与同源校验；服务端以 `lib/codexcli` 子进程调用本机 `codex` CLI（`codex exec --json`，工作根 `data/`，`workspace-write` 沙箱）修改 `templates/**`、`static/**`，CMS 数据经 `sitecreator export` / `import --replace` 修改；进程内单并发槽，`internal/agentchatstore` 用 `sc_chat_session` / `sc_chat_message` / `sc_chat_run` 持久化会话、消息与运行（事件、变更清单、快照目录）；运行前做站点文件与 CMS 快照，可取消、可回滚本次文件与 CMS 改动（`data/agent-chat/snapshots/<runID>/{before,cms.json}`）；未安装 `codex` 时界面给出原因，不影响其余五域。
+- **智能助手（Codex 对话）**：`apps/agentchat` 提供 7 个 `/api/sitecreator/agent-chat/*` 接口（状态探测、会话列表/创建/详情、发送消息、取消、回滚），复用 CMS 读写权限与同源校验；服务端以 `lib/codexcli` 子进程调用本机 `codex` CLI（`codex exec --json`，工作根 `data/`，`workspace-write` 沙箱）修改 `templates/**`、`static/**`，CMS 数据经 `sitecreator export` / `import --replace` 修改；进程内单并发槽，`internal/agentchatstore` 用 `sc_chat_session` / `sc_chat_message` / `sc_chat_run` 持久化会话、消息与运行（事件、变更清单、快照目录）；运行前做站点文件与 CMS 快照，可取消、可回滚本次文件与 CMS 改动（`data/agent-chat/snapshots/<runID>/{before,cms.json}`）；未安装 `codex` 时界面给出原因，不影响其他域。
 - **SQLite 并发安全**：组合根 `cmd/sitecreator` 在打开数据库后统一设置 `journal_mode=WAL`、`synchronous=NORMAL`、连接池单连接与 `busy_timeout=5000`，解决素材上传与素材列表并发读写触发 `SQLITE_BUSY` 的问题（`cmd/sitecreator/sqlite_tune.go` 与并发单测）。
 - **公开站点同步**：保存后先提交数据库，再将内容原子写回站点实例并重建 `dist/`；公开站点直接读取最新数据库内容，无需重启服务。
 
@@ -37,14 +38,14 @@
 - 内容快照往返：真实库导出 64 页（1.34 MB，3439 + 45 条文本块）→ 临时库/临时站点导入生成 128 个 HTML 且无占位残留；未加 `--replace` 被拒且不改库，`--replace` 后站点与 64 页升 v2、修订 128 条；`python tools/mirror/build.py` 可全量重建 64 页模板与 1006 个静态文件。
 - 可视化装修端到端（Edge + Playwright，真实鼠标/键盘，隔离临时实例与临时数据）：64 页列表、定位注释、悬停/点击高亮与实际文字位置一致、输入即时回显、放弃修改恢复、滚轮与 PageDown/方向键滚动、桌面/平板/手机视口缩放、点击产品卡片内链切页、页面 + SEO + 全站文案一次保存后公开 `/` 与 3 个其他页面生效、`/zh` 翻译生效且英文不受影响、外部并发修改触发 409 提示且可放弃恢复；除冲突测试的 409 资源日志外 console error 0、页面异常 0、失败请求 0、破图 0。公开站点 HTML 不含 `<!--cms:` 定位注释。
 - 单一工作台与品牌资产套装端到端（2026-12-28，隔离临时实例与临时数据）：菜单仅一个“站点装修”、旧 `/sitecreator/cms/visual` 302、四域标签、`brand:logo` 一次替换后 64/64 页 192 处 Logo 生效、`brand:favicon` 64/64 页生效、旧 Logo 出现页面数 0、素材上传去重/SVG 422/删除保护 409/未引用删除清理文件、页面单图槽位替换与恢复同步预览和公开站、站点设置保存、并发 409 冲突提示与重新加载/放弃修改、可视化/表单/JSON 三模式切换；除预期 422/409 资源日志外 console error 0、页面异常 0、失败请求 0、破图 0。
-- 结构化内容 CRUD 与统一素材选择器端到端（2026-12-28，隔离临时实例与临时数据，Edge + Playwright）：五域标签；集合计数（产品 34 / 产品分类 13 / 文章 6 / 单页 11）；产品结构化字段编辑保存后公开站与时中文回退同步；内容管理 ↔ 页面装修往返跳转并在 URL 中定位条目；表单模式改文案保存后内容管理显示同一新值；新建产品/文章/产品分类生成独立页面并可访问，删除后公开站 404；原始产品条目可删除（34→33），单页与被导航引用的条目禁止删除（单测 422）；品牌与全局改全局文案保存后公开站生效并可恢复；页面装修与素材选择器上传均入素材库，选择器搜索/筛选/排序/键盘 Enter/当前素材高亮/加载更多/已引用素材删除禁用均通过；除 404 预期资源日志外 console error 0、页面异常 0；SQLite 并发读写单测（`TestTuneSQLiteEnablesWALAndSerializesConcurrentAccess`）通过。集合区块与动态列表收录端到端（2026-12-28，隔离实例 `tmp/accept-col-1`，Edge/Playwright 21/21）：首页绑定 products 写入成对标记并渲染 12 张动态卡片，条数改 2 / 改回 12 即时生效，新建产品自动收录、删除自动移除，取消绑定恢复静态；博客列表绑定 articles 渲染 6 张文章卡片；console error 0、HTTP≥400 为 0。
+- 结构化内容 CRUD 与统一素材选择器端到端（2026-12-28，隔离临时实例与临时数据，Edge + Playwright）：五域标签；集合计数（产品 34 / 产品分类 13 / 文章 6 / 单页 11）；产品结构化字段编辑保存后公开站与时中文回退同步；内容管理 ↔ 页面装修往返跳转并在 URL 中定位条目；表单模式改文案保存后内容管理显示同一新值；新建产品/文章/产品分类生成独立页面并可访问，删除后公开站 404；原始产品条目可删除（34→33），单页与被导航引用的条目禁止删除（单测 422）；品牌与全局改全局文案保存后公开站生效并可恢复；页面装修与素材选择器上传均入素材库，选择器搜索/筛选/排序/键盘 Enter/当前素材高亮/加载更多/已引用素材删除禁用均通过；除 404 预期资源日志外 console error 0、页面异常 0；SQLite 并发读写单测（`TestTuneSQLiteEnablesWALAndSerializesConcurrentAccess`）通过。数据管理层与集合模板层端到端（2026-12-28，隔离实例 `tmp/accept-data-layer-1`，端口 19537/19538，Edge/CDP）：数据管理产品 34 条、12 条/页共 3 页、12/12 缩略图加载且无 404；条目规格字段独立保存仅影响目标商品并恢复；商品 2×2 Rib Knit 模板面板显示“商品详情模板 · 34 页共用”、34 个区块、108 条共享文案，停用/恢复 FAQ 公开页计数 2→1→2，共享文案替换与恢复同步公开页；console error 0。集合区块与动态列表收录端到端（2026-12-28，隔离实例 `tmp/accept-col-1`，Edge/Playwright 21/21）：首页绑定 products 写入成对标记并渲染 12 张动态卡片，条数改 2 / 改回 12 即时生效，新建产品自动收录、删除自动移除，取消绑定恢复静态；博客列表绑定 articles 渲染 6 张文章卡片；console error 0、HTTP≥400 为 0。
 - 管理后台 Codex 智能助手验收（2026-12-28，隔离实例 `tmp/accept-chat-1`，端口 19537/19538，真实 `codex-cli 0.170.0` + Edge/Playwright）：页面显示“已连接 codex-cli 0.170.0”；自然语言创建 `static/agent-accept.txt`（`hello-from-codex`）→ 界面显示变更清单与助手回复“完成”→ 回滚后文件删除、界面显示“本次运行已回滚”（10/10）；自然语言经 `export`/`import` 修改首页文本块 → 数据库与公开首页同步显示新文案（中英）→ 回滚后数据库与公开首页恢复原文（10/10）；两次验收 console error 0、页面异常 0、HTTP≥400 为 0。
 - 逐项测试名、命令与未覆盖边界见 `docs/plan/FEATURE_ACCEPTANCE.md`。
 
 ## 四、未完成事项
 
 - **P1 生产治理**：真实 Project/Resource Permission Policy Adapter、一次性 Approval Verifier、真实 Provider/Executor、认证后的项目级 Run Submit 入口、MCP Adapter 和更完整的任务故障恢复。
-- **P3/P4 内容与素材**：产品/产品分类/文章的独立 CRUD、内容管理界面（不写死进可视化装修）与集合区块动态列表收录已交付（页面装修可为列表页绑定集合，新建或删除条目自动增删卡片，未绑定页面保持静态）；仍缺通用 Content Type 注册与自定义字段；素材权利与来源状态、关系字段、本地化与 Editorial 工作流、Jianye Catalog/Inquiry 领域模型。
+- **P3/P4 内容与素材**：产品/产品分类/文章的独立 CRUD、并列数据管理界面（不写死进可视化装修）、集合区块动态列表收录与集合模板层（商品 34 页共用模板、区块停用/恢复、共享文案、单页覆盖）已交付；仍缺通用 Content Type 注册与自定义字段；素材权利与来源状态、关系字段、本地化与 Editorial 工作流、Jianye Catalog/Inquiry 领域模型。
 - **P5 Runtime/Authoring**：镜像页面的文本块、SEO、图片槽位与品牌套装可视化装修已交付；仍缺独立 Component Registry、结构化 Component/Section 页面组合、主题令牌编辑与完整无障碍验收。
 - **P6 质量与发布**：功能/视觉/无障碍/安全/SEO 自动化门禁、不可变 Release、Build、Deploy 和 Rollback。
 - **P7 Solution Pack**：Pack Registry、Jianye B2B Pack、第二种 Experience 与 Pack Upgrade。
@@ -58,7 +59,7 @@
 - `docs/plan/TODO.md`：下一实施顺序。
 - `docs/plan/FEATURE_ACCEPTANCE.md`：当前验收事实与未覆盖边界。
 - `docs/plan/README.md`、`docs/plan/REVIEW.md`：计划与审查规则。
-- `docs/plan/AGENT_WORKBENCH_DESIGN_PLAN.md`、`docs/plan/AGENT_WORKBENCH_IMPL_PLAN.md`：管理后台 Codex 智能助手的设计、实施与验收。
+- `docs/done/AGENT_WORKBENCH_DESIGN_PLAN.md`：管理后台 Codex 智能助手的设计与验收。
 - `tools/mirror/README.md`：镜像采集脚本的依赖、用法与处理规则。
 
 ## 六、需要人类确认

@@ -306,11 +306,8 @@ func (r *Renderer) renderMirrorRoute(w io.Writer, page PageContent, localized Pa
 	if !ok {
 		return fmt.Errorf("mirror template %q not found", page.Mirror.Template)
 	}
-	body := templateHTML
-	values := ResolveMirrorBlocks(site.MirrorBlocks, locale, defaultLocale)
-	for key, value := range ResolveMirrorBlocks(page.Mirror.TextBlocks, locale, defaultLocale) {
-		values[key] = value
-	}
+	body := applyTemplateBlocks(templateHTML, site.TemplateGroups, page.Collection)
+	values := resolveMirrorValues(site, page, locale, defaultLocale)
 	body = fillMirrorBlocks(body, values, annotateBlocks)
 	body = strings.ReplaceAll(body, cmsMarker("title"), html.EscapeString(localized.Title))
 	body = strings.ReplaceAll(body, cmsMarker("description"), html.EscapeString(localized.Description))

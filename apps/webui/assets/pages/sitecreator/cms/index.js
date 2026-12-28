@@ -1,18 +1,17 @@
 /**
- * 站点装修工作台入口：唯一菜单入口（/sitecreator/cms）。
- * 顶部域标签切换 页面装修 / 内容管理 / 品牌与全局 / 素材库 / 站点设置 / 智能助手；草稿、脏状态、保存与冲突处理由 core 统一编排。
+ * 站点装修工作台入口（/sitecreator/cms）：负责视图模板层、全局品牌、素材与站点设置。
+ * 结构化内容 CRUD 独立在并列菜单“数据管理”（/sitecreator/data）；草稿、脏状态、保存与冲突处理由 core 统一编排。
  */
 import {
   state, isDirty, saveAll, discardAll, reloadFromServer, loadSites, selectSite, renderChrome, syncUrl,
 } from './core.js';
 import * as pagesView from './views/pages.js';
-import * as contentView from './views/content.js';
 import * as brandView from './views/brand.js';
 import * as assetsView from './views/assets.js';
 import * as settingsView from './views/settings.js';
 import * as agentView from './views/agent.js';
 
-const VIEWS = { pages: pagesView, content: contentView, brand: brandView, assets: assetsView, settings: settingsView, agent: agentView };
+const VIEWS = { pages: pagesView, brand: brandView, assets: assetsView, settings: settingsView, agent: agentView };
 
 let viewCleanup = null;
 
@@ -25,7 +24,6 @@ function chromeHTML() {
         </div>
         <nav class="cmsw-tabs" role="tablist" aria-label="工作台域">
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="pages">页面装修</button>
-          <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="content">内容管理</button>
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="brand">品牌与全局</button>
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="assets">素材库</button>
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="settings">站点设置</button>
@@ -110,6 +108,7 @@ export function mount(ctx) {
   state.saving = false;
   state.conflict = '';
   state.slots = [];
+  state.templateGroups = [];
   state.assets = [];
   state.collections = [];
   state.content = { collection: '', route: '' };

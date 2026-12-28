@@ -92,7 +92,7 @@ make build    # 产出 bin/sitecreator（Linux/macOS 与 Windows Git Bash 均为
 ```
 
 3. 在工作目录启动：`./sitecreator`。
-4. 首次访问 `http://127.0.0.1:19527/`，按页面引导创建管理员账号，再从“SiteCreator / 站点装修”（`/sitecreator/cms`）进入唯一工作台：页面装修域支持可视化 / 表单 / JSON 三模式，另有品牌与全局、素材库、站点设置；旧地址 `/sitecreator/cms/visual` 会自动跳转到工作台的页面装修域。对公网开放前必须完成管理员创建并确认管理后台不可匿名写入。
+4. 首次访问 `http://127.0.0.1:19527/`，按页面引导创建管理员账号，再从并列菜单进入：“SiteCreator / 站点装修”（`/sitecreator/cms`）维护视图模板、品牌与全局、素材、站点设置与智能助手；“SiteCreator / 数据管理”（`/sitecreator/data`）维护产品、分类、文章等结构化内容。旧地址 `/sitecreator/cms/visual` 自动跳转到页面装修域。对公网开放前必须完成管理员创建并确认管理后台不可匿名写入。
 5. 检查 `http://127.0.0.1:19527/` 与 `http://127.0.0.1:19528/` 均返回 200。
 
 ### 方式 B：首次由站点内容文件灌库

@@ -1,16 +1,16 @@
 /**
- * 内容管理域：按集合（产品 / 产品分类 / 文章 / 单页）集中管理结构化条目。
- * 条目与页面装修共用同一份页面记录与保存/冲突机制，保存后公开站点立即同步。
+ * 数据管理层：按集合（产品 / 产品分类 / 文章 / 单页）管理结构化条目。
+ * 独立菜单 /sitecreator/data 与站点装修并列；与页面模板共用同一份页面记录与保存/冲突机制。
  */
 import {
   state, esc, formatTime, isWritable, onUiRefresh, emitUiRefresh, loadEntry, loadPage, markEntryDirty,
-  updateDirtyUI, syncUrl, switchTab, errorText,
+  updateDirtyUI, syncUrl, switchTab, errorText, saveAll,
 } from '../core.js';
 
 const view = {
   host: null,
   project: '',
-  list: { items: [], total: 0, page: 0, loading: false, q: '' },
+  list: { items: [], total: 0, page: 1, pageSize: 12, loading: false, q: '' },
   debounce: null,
 };
 
@@ -30,17 +30,22 @@ function collectionDescriptionOf(key) {
   return found ? found.description : '';
 }
 
+function previewStaticURL(raw) {
+  const value = String(raw || '');
+  return value.startsWith('/static/') ? '/api/sitecreator/cms/preview/static/' + value.slice('/static/'.length) : value;
+}
+
 function shellHTML() {
   return `<div class="cmsw-content">
     <aside class="card cmsv-pages cmsw-content-side" aria-label="内容集合与条目">
-      <div class="cmsv-side-head"><strong>内容管理</strong><span class="muted" id="cmsw-content-count"></span></div>
+      <div class="cmsv-side-head"><strong>数据管理</strong><span class="muted" id="cmsw-content-count"></span></div>
       <div id="cmsw-content-collections" class="cmsw-collections" role="tablist" aria-label="内容集合"></div>
       <div class="cmsw-content-tools">
         <input id="cmsw-content-search" class="input" type="search" placeholder="搜索标题或路由" autocomplete="off" aria-label="搜索条目">
         <button type="button" class="btn btn-primary btn-sm" id="cmsw-content-new">新建条目</button>
       </div>
       <div id="cmsw-content-list" class="cmsv-page-list" role="listbox" aria-label="条目列表"></div>
-      <button type="button" class="btn btn-sm cmsw-hidden" id="cmsw-content-more">加载更多</button>
+      <div id="cmsw-content-pager" class="cmsw-content-pager" aria-label="分页"></div>
     </aside>
     <section class="cmsv-stage" aria-label="条目编辑">
       <div class="card cmsv-bar" id="cmsw-content-bar"></div>
@@ -66,7 +71,6 @@ function renderList() {
   if (!host) return;
   const listHost = host.querySelector('#cmsw-content-list');
   const countHost = host.querySelector('#cmsw-content-count');
-  const moreBtn = host.querySelector('#cmsw-content-more');
   if (!listHost) return;
   if (countHost) countHost.textContent = view.list.loading && !view.list.items.length ? '加载中…' : `${view.list.total} 条`;
   if (!view.list.items.length) {
@@ -75,12 +79,27 @@ function renderList() {
     listHost.innerHTML = view.list.items.map((item) => {
       const active = state.entry && state.entry.route === item.route;
       return `<button type="button" class="cmsv-page-item${active ? ' active' : ''}" role="option" aria-selected="${active ? 'true' : 'false'}" data-content-entry="${esc(item.route)}">
-        <span class="cmsv-page-title">${esc(item.title || '未命名条目')}${item.created ? ' <em class="cmsw-tag-new">新建</em>' : ''}</span>
-        <span class="cmsv-page-route">${esc(item.route)} · v${esc(item.version)}${item.updated_at ? ' · ' + esc(formatTime(item.updated_at)) : ''}</span>
+        <span class="cmsw-entry-thumb">${item.thumbnail ? `<img src="${esc(previewStaticURL(item.thumbnail))}" alt="" loading="lazy">` : '<span class="cmsw-entry-thumb-empty" aria-hidden="true">无图</span>'}</span>
+        <span class="cmsw-entry-info">
+          <span class="cmsv-page-title">${esc(item.title || '未命名条目')}${item.created ? ' <em class="cmsw-tag-new">新建</em>' : ''}</span>
+          <span class="cmsv-page-route">${esc(item.route)} · v${esc(item.version)}${item.updated_at ? ' · ' + esc(formatTime(item.updated_at)) : ''}</span>
+        </span>
       </button>`;
     }).join('');
   }
-  if (moreBtn) moreBtn.classList.toggle('cmsw-hidden', view.list.loading || view.list.items.length >= view.list.total);
+  renderPager();
+}
+
+function renderPager() {
+  const host = view.host && view.host.querySelector('#cmsw-content-pager');
+  if (!host) return;
+  const pages = Math.max(1, Math.ceil(view.list.total / view.list.pageSize));
+  const current = Math.min(Math.max(1, view.list.page), pages);
+  const sizes = [12, 24, 48].map((size) => `<option value="${size}"${size === view.list.pageSize ? ' selected' : ''}>${size} 条/页</option>`).join('');
+  host.innerHTML = `<button type="button" class="btn btn-sm" data-action="content-page" data-page="${current - 1}"${view.list.loading || current <= 1 ? ' disabled' : ''}>上一页</button>
+    <span class="muted" id="cmsw-content-pageinfo">第 ${current} / ${pages} 页 · 共 ${view.list.total} 条</span>
+    <button type="button" class="btn btn-sm" data-action="content-page" data-page="${current + 1}"${view.list.loading || current >= pages ? ' disabled' : ''}>下一页</button>
+    <select class="select" id="cmsw-content-pagesize" aria-label="每页条数">${sizes}</select>`;
 }
 
 function renderBar() {
@@ -106,6 +125,7 @@ function renderBar() {
     </div>
     <div class="cmsv-bar-tools">
       <button type="button" class="btn btn-sm" data-action="content-open-visual">在页面装修中编辑排版与正文</button>
+      ${isWritable() ? `<button type="button" class="btn btn-primary btn-sm" data-action="content-save"${state.entryDirty && !state.saving ? '' : ' disabled'}>保存并发布</button>` : ''}
       <a class="btn btn-sm" href="/api/sitecreator/cms/preview?project=${encodeURIComponent(state.project)}&route=${encodeURIComponent(entry.route)}" target="_blank" rel="noopener">预览页面</a>
       ${publicHref ? `<a class="btn btn-sm" href="${esc(publicHref)}" target="_blank" rel="noopener">打开公开页</a>` : ''}
       ${entry.deletable ? '<button type="button" class="btn btn-sm cmsw-danger" data-action="content-delete">删除条目</button>' : (entry.delete_block_reason ? `<span class="cmsv-inline-hint" title="${esc(entry.delete_block_reason)}">不可删除：${esc(entry.delete_block_reason)}</span>` : '')}
@@ -130,7 +150,7 @@ function renderEditor() {
     editor.innerHTML = `<div class="card cmsw-content-empty">
       <h3>${esc(collectionLabelOf(key))}</h3>
       <p class="muted">${esc(collectionDescriptionOf(key) || '集中管理该集合下的结构化条目。')}</p>
-      <p>从左侧选择一个条目进行编辑；如需新增，点击左侧“新建条目”。条目的标题、摘要与结构化字段会同步到页面装修的同一份内容，保存后公开站点立即生效。</p>
+      <p>从左侧选择一个条目进行编辑；如需新增，点击左侧“新建条目”。这里只维护结构化数据（标题、摘要、参数），页面版式与模板由并列的“站点装修”统一管理，保存后公开站点立即生效。</p>
     </div>`;
     return;
   }
@@ -154,13 +174,13 @@ function renderEditor() {
       </div>
     </div>
     <div class="cmsv-divider"></div>
-    <div class="cmsv-panel-head"><strong>结构化字段</strong><span class="muted">${fields.length ? '仅放常用参数；其余文案、图片与排版在页面装修中维护' : ''}</span></div>
+    <div class="cmsv-panel-head"><strong>结构化字段</strong><span class="muted">${fields.length ? '仅放常用参数；其余模板文案、图片与排版在站点装修中维护' : ''}</span></div>
     <div class="cmsw-entry-fields">${fieldsHTML}</div>
     <div class="cmsv-divider"></div>
-    <div class="cmsv-notice">内容与“页面装修”共用同一份页面记录：这里的修改保存后，页面装修、预览与公开站点同步更新；页面上看到的文字与图片不会另存一份。</div>
+    <div class="cmsv-notice">数据层与视图模板层分离：这里的修改只作用于当前条目，保存后站点装修、预览与公开站点同步读取；所有商品共用同一套商品详情模板，不在此处修改版式。</div>
     <div class="cmsw-entry-foot">
       <span class="muted">最后更新：${esc(formatTime(entry.updated_at))}${entry.updated_by ? ' · ' + esc(entry.updated_by) : ''}</span>
-      <button type="button" class="btn btn-sm" data-action="content-open-visual">前往页面装修编辑正文、图片与排版 →</button>
+      <button type="button" class="btn btn-sm" data-action="content-open-visual">在站点装修中打开此页面 →</button>
     </div>
   </div>`;
 }
@@ -177,7 +197,7 @@ function render() {
     const collection = state.collections.some((item) => item.key === requestedCollection) ? requestedCollection : 'products';
     const requestedRoute = pending.route || params.get('entry') || '';
     state.content = { collection, route: '' };
-    view.list = { items: [], total: 0, page: 0, loading: false, q: '' };
+    view.list = { items: [], total: 0, page: 1, pageSize: view.list.pageSize || 12, loading: false, q: '' };
     const search = host.querySelector('#cmsw-content-search');
     if (search) search.value = '';
     void fetchList(true).then(() => {
@@ -193,20 +213,21 @@ function render() {
   updateDirtyUI();
 }
 
-async function fetchList(reset) {
+async function fetchList(reset, targetPage) {
   if (view.list.loading) return;
   view.list.loading = true;
-  if (reset) { view.list.page = 0; view.list.items = []; }
+  if (reset) { view.list.page = 1; view.list.items = []; }
+  const page = reset ? 1 : (targetPage || view.list.page);
   renderList();
   try {
     const data = await state.ctx.api.get('/api/sitecreator/cms/content/entries', {
-      query: { project: state.project, collection: activeCollectionKey(), q: view.list.q, page: view.list.page + 1, page_size: 50 },
+      query: { project: state.project, collection: activeCollectionKey(), q: view.list.q, page, page_size: view.list.pageSize },
       silent: true,
     });
     if (!state.alive) return;
-    view.list.page += 1;
+    view.list.page = Number(data.page || page);
     view.list.total = Number(data.total || 0);
-    view.list.items = view.list.items.concat(Array.isArray(data.items) ? data.items : []);
+    view.list.items = Array.isArray(data.items) ? data.items : [];
     if (Array.isArray(data.collections) && data.collections.length) state.collections = data.collections;
   } catch (err) {
     if (state.alive) state.ctx.notify.error('读取条目列表失败：' + errorText(err));
@@ -231,6 +252,7 @@ async function selectCollection(key) {
   state.entryDirty = false;
   state.entryRoute = '';
   view.list.q = '';
+  view.list.page = 1;
   const search = view.host && view.host.querySelector('#cmsw-content-search');
   if (search) search.value = '';
   syncUrl();
@@ -346,7 +368,7 @@ async function deleteCurrentEntry() {
     state.entryVersion = 0;
     state.entryDirty = false;
     state.content.route = '';
-    view.list = { items: [], total: 0, page: 0, loading: false, q: view.list.q };
+    view.list = { items: [], total: 0, page: 1, pageSize: view.list.pageSize, loading: false, q: view.list.q };
     await fetchList(true);
     if (view.list.items.length) await loadEntry(view.list.items[0].route, { collection: activeCollectionKey() });
     else { syncUrl(); emitUiRefresh(); }
@@ -362,6 +384,11 @@ async function openInVisualEditor() {
     return;
   }
   const route = state.entry.route;
+  if (state.standaloneData) {
+    const params = new URLSearchParams({ project: state.project || '', route, view: 'visual' });
+    window.location.href = '/sitecreator/cms?' + params.toString();
+    return;
+  }
   await loadPage(route, { updateURL: false });
   state.viewMode = 'visual';
   syncUrl();
@@ -375,12 +402,28 @@ function handleClick(event) {
   if (collection) { void selectCollection(collection.dataset.contentCollection || ''); return; }
   const entry = event.target.closest('[data-content-entry]');
   if (entry) { void pickEntry(entry.dataset.contentEntry || ''); return; }
-  if (event.target.closest('#cmsw-content-more')) { void fetchList(false); return; }
   if (event.target.closest('#cmsw-content-new')) { openCreateModal(); return; }
   const action = event.target.closest('[data-action]');
   if (!action || action.disabled) return;
   if (action.dataset.action === 'content-open-visual') { void openInVisualEditor(); return; }
+  if (action.dataset.action === 'content-save') {
+    void saveAll().then((ok) => { if (ok) void fetchList(false, view.list.page); });
+    return;
+  }
+  if (action.dataset.action === 'content-page') {
+    const page = Number(action.dataset.page || 1);
+    if (page >= 1) void fetchList(false, page);
+    return;
+  }
   if (action.dataset.action === 'content-delete') { void deleteCurrentEntry(); }
+}
+
+function handleChange(event) {
+  const target = event.target;
+  if (target && target.id === 'cmsw-content-pagesize') {
+    view.list.pageSize = Number(target.value || 12);
+    void fetchList(true);
+  }
 }
 
 function handleInput(event) {
@@ -415,6 +458,7 @@ export function mount(host) {
   host.innerHTML = shellHTML();
   host.addEventListener('click', handleClick);
   host.addEventListener('input', handleInput);
+  host.addEventListener('change', handleChange);
   const off = onUiRefresh(() => render());
   render();
   return () => {
@@ -422,6 +466,7 @@ export function mount(host) {
     if (view.debounce) clearTimeout(view.debounce);
     host.removeEventListener('click', handleClick);
     host.removeEventListener('input', handleInput);
+    host.removeEventListener('change', handleChange);
     view.host = null;
   };
 }

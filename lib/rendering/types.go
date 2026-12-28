@@ -41,22 +41,23 @@ type RouteRecord struct {
 
 // SiteContent 是站点级设置。
 type SiteContent struct {
-	SchemaVersion string                      `json:"schema_version"`
-	ProjectKey    string                      `json:"project_key"`
-	Name          string                      `json:"name"`
-	Language      string                      `json:"language,omitempty"`
-	DefaultLocale string                      `json:"default_locale,omitempty"`
-	Locales       []LocaleConfig              `json:"locales,omitempty"`
-	Translations  map[string]SiteLocalization `json:"translations,omitempty"`
-	Footer        []FooterColumn              `json:"footer,omitempty"`
-	MirrorBlocks  []TextBlock                 `json:"mirror_blocks,omitempty"`
-	AssetSlots    map[string]string           `json:"asset_slots,omitempty"`
-	SourceURL     string                      `json:"source_url"`
-	GeneratedAt   time.Time                   `json:"generated_at"`
-	Navigation    []analysis.NavItem          `json:"navigation"`
-	DesignTokens  analysis.DesignTokens       `json:"design_tokens"`
-	Constraints   []string                    `json:"constraints,omitempty"`
-	OpenQuestions []string                    `json:"open_questions,omitempty"`
+	SchemaVersion  string                      `json:"schema_version"`
+	ProjectKey     string                      `json:"project_key"`
+	Name           string                      `json:"name"`
+	Language       string                      `json:"language,omitempty"`
+	DefaultLocale  string                      `json:"default_locale,omitempty"`
+	Locales        []LocaleConfig              `json:"locales,omitempty"`
+	Translations   map[string]SiteLocalization `json:"translations,omitempty"`
+	Footer         []FooterColumn              `json:"footer,omitempty"`
+	MirrorBlocks   []TextBlock                 `json:"mirror_blocks,omitempty"`
+	TemplateGroups []TemplateGroup             `json:"template_groups,omitempty"`
+	AssetSlots     map[string]string           `json:"asset_slots,omitempty"`
+	SourceURL      string                      `json:"source_url"`
+	GeneratedAt    time.Time                   `json:"generated_at"`
+	Navigation     []analysis.NavItem          `json:"navigation"`
+	DesignTokens   analysis.DesignTokens       `json:"design_tokens"`
+	Constraints    []string                    `json:"constraints,omitempty"`
+	OpenQuestions  []string                    `json:"open_questions,omitempty"`
 }
 
 // PageContent 是单页的结构化内容与区块。
@@ -96,6 +97,21 @@ type CollectionBlock struct {
 	Collection string `json:"collection"`
 	Limit      int    `json:"limit,omitempty"`
 	Title      string `json:"title,omitempty"`
+}
+
+// TemplateGroup 描述一个集合页模板组的跨页配置：停用区块与模板共享文案。
+// 配置随站点文档版本化；模板文件本身不被改写，渲染时按锚点应用。
+type TemplateGroup struct {
+	Collection string          `json:"collection"`
+	Blocks     []TemplateBlock `json:"blocks,omitempty"`
+	TextBlocks []TextBlock     `json:"text_blocks,omitempty"`
+}
+
+// TemplateBlock 是集合模板中的一个可停用区块；anchors 为模板中的 Elementor 锚点 id。
+type TemplateBlock struct {
+	Key      string   `json:"key"`
+	Anchors  []string `json:"anchors"`
+	Disabled bool     `json:"disabled,omitempty"`
 }
 
 // CollectionRecord 汇总分类页和其卡片条目。

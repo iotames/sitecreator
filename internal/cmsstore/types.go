@@ -3,6 +3,7 @@ package cmsstore
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -137,6 +138,66 @@ func validateTextBlocks(prefix string, blocks []rendering.TextBlock, fields map[
 	}
 }
 
+var (
+	templateAnchorPattern  = regexp.MustCompile(`^[0-9a-f]{6,16}$`)
+	templateAnchorPattern2 = regexp.MustCompile(`^[0-9a-f]+(?:\+[0-9a-f]+)*$`)
+)
+
+func validateTemplateGroups(groups []rendering.TemplateGroup, fields map[string][]string) {
+	if len(groups) > 8 {
+		fields["template_groups"] = []string{"模板组数量不能超过 8"}
+	}
+	seenCollections := make(map[string]bool, len(groups))
+	for index := range groups {
+		group := &groups[index]
+		group.Collection = strings.TrimSpace(group.Collection)
+		prefix := fmt.Sprintf("template_groups[%d]", index)
+		if group.Collection != "products" && group.Collection != "product-categories" && group.Collection != "articles" {
+			fields[prefix+".collection"] = []string{"仅支持产品、产品分类或文章模板组"}
+		} else if seenCollections[group.Collection] {
+			fields[prefix+".collection"] = []string{"模板组集合不能重复"}
+		}
+		seenCollections[group.Collection] = true
+		if len(group.Blocks) > 200 {
+			fields[prefix+".blocks"] = []string{"停用区块数量不能超过 200"}
+		}
+		seenBlocks := make(map[string]bool, len(group.Blocks))
+		for blockIndex := range group.Blocks {
+			block := &group.Blocks[blockIndex]
+			block.Key = strings.TrimSpace(block.Key)
+			blockFields := fmt.Sprintf("%s.blocks[%d]", prefix, blockIndex)
+			if block.Key == "" || !templateAnchorPattern2.MatchString(block.Key) {
+				fields[blockFields+".key"] = []string{"区块 key 格式不合法"}
+			} else if seenBlocks[block.Key] {
+				fields[blockFields+".key"] = []string{"区块 key 不能重复"}
+			}
+			seenBlocks[block.Key] = true
+			if len(block.Anchors) == 0 || len(block.Anchors) > 16 {
+				fields[blockFields+".anchors"] = []string{"锚点数量必须为 1 到 16 个"}
+			}
+			for anchorIndex := range block.Anchors {
+				anchor := strings.TrimSpace(block.Anchors[anchorIndex])
+				block.Anchors[anchorIndex] = anchor
+				if !templateAnchorPattern.MatchString(anchor) {
+					fields[blockFields+".anchors"] = []string{"锚点必须为 6 到 16 位小写十六进制"}
+					break
+				}
+			}
+		}
+		if len(group.TextBlocks) > 5000 {
+			fields[prefix+".text_blocks"] = []string{"模板共享文案数量不能超过 5000"}
+		}
+		validateTextBlocks(prefix+".text_blocks", group.TextBlocks, fields)
+		for textIndex := range group.TextBlocks {
+			key := strings.TrimSpace(group.TextBlocks[textIndex].Key)
+			group.TextBlocks[textIndex].Key = key
+			if !templateAnchorPattern.MatchString(key) {
+				fields[fmt.Sprintf("%s.text_blocks[%d].key", prefix, textIndex)] = []string{"共享文案 key 必须为 10 位摘要"}
+			}
+		}
+	}
+}
+
 func validateSite(site *rendering.SiteContent) error {
 	fields := map[string][]string{}
 	site.ProjectKey = strings.TrimSpace(site.ProjectKey)
@@ -167,6 +228,9 @@ func validateSite(site *rendering.SiteContent) error {
 	}
 	if len(site.MirrorBlocks) > 0 {
 		validateTextBlocks("mirror_blocks", site.MirrorBlocks, fields)
+	}
+	if len(site.TemplateGroups) > 0 {
+		validateTemplateGroups(site.TemplateGroups, fields)
 	}
 	if err := validateAssetSlots(site.AssetSlots); err != nil {
 		fields["asset_slots"] = []string{err.Error()}

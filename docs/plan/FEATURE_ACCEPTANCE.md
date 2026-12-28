@@ -1,7 +1,7 @@
 # SiteCreator 功能验收台账
 
 **状态日期**：2026-12-28
-**适用基线**：`main` 已包含 CMS 单一工作台、图片槽位与品牌套装、素材库、内容快照导出/导入、部署文档、CMS 可视化装修改动与管理后台 Codex 智能助手；远程 CI 只对精确提交 SHA 有效。
+**适用基线**：`main` 已包含 CMS 双入口（站点装修 / 数据管理）与集合模板层、图片槽位与品牌套装、素材库、内容快照导出/导入、部署文档、CMS 可视化装修改动与管理后台 Codex 智能助手；远程 CI 只对精确提交 SHA 有效。
 
 本台账只记录当前可验证事实。单元测试、真实依赖集成测试、浏览器验收和生产验收分别记录，不把 CI 通过等同于完整产品交付。
 
@@ -9,6 +9,7 @@
 
 | 能力 | 主要实现 | 验证证据 | 结论 | 未覆盖边界 |
 |---|---|---|---|---|
+| 数据管理与集合模板层 | `apps/cms/entries.go`、`apps/cms/template_layer.go`、`lib/rendering/template_layer.go`、`apps/webui/assets/pages/sitecreator/cms/data.js`、`views/content.js`、`views/pages.js` | `go test ./internal/cmsstore ./apps/cms`、`lib/rendering` 独立测试、新增缩略图/共享文案数据隔离单测；隔离实例 `tmp/accept-data-layer-1`（19537/19538，Edge/CDP）：产品 34 条、12 条/页 3 页、12/12 缩略图加载；条目字段独立保存仅影响目标商品；商品模板 34 页共用、34 区块、108 共享文案；FAQ 停用/恢复公开页 2→1→2；共享文案替换/恢复同步公开页；console error 0 | 自动化 + 浏览器验收通过 | 模板区块管理依赖 Elementor 锚点；不做区块拖拽排序与单页隐藏模板区块 |
 | Factory 与平台只读接口 | `apps/factory`、`apps/agent`、`apps/experience` | 现有 Go 单测 | 自动化通过 | 不代表所有 Runtime/Tool 已装配 |
 | Agent Runtime 基础 | `lib/agent`、`internal/agentstore`、`internal/tooldispatch`、`internal/agenttask` | 现有 Registry、Dispatcher、SQLite 与 PersistedCenter 集成测试 | 自动化/集成通过 | Executor 为 Test Double；真实 Policy/Approval/Provider/MCP 未接入 |
 | 参考站点采集 | `lib/capture`、`capture` 子命令 | 单元测试与 Jianye 基线实采（20 页、600 资源） | 已实跑 | 只作为不可信参考输入，不认定素材权利 |
@@ -37,6 +38,7 @@
 - 端到端实跑（上一轮既有基线）：128 个双语页面 0 异常；10 个关键页 × 1440/390 视口 0 破图、0 控制台错误；后台编辑保存即时生效并返回 `preview_updated=true`；内容快照导出 64 页（1.34 MB）→ 临时库导入生成 128 个 HTML、`--replace` 后升 v2（修订 128 条）。
 - 单一工作台与资产套装浏览器验收（2026-12-28）：隔离临时实例（非默认端口、临时数据库、临时站点目录），Edge/Playwright 真实交互。验证：登录后菜单仅一个“站点装修”、`/sitecreator/cms/visual` 302 到新入口、64 页加载、四域标签切换、可视化点选首页文案并保存后公开站生效、品牌 `brand:logo` 替换后 64/64 页共 192 处 Logo 生效、`brand:favicon` 64/64 页生效、旧 Logo 出现页面数为 0、恢复原图后引用归零；素材库重复上传去重、SVG 上传 422 并显示字段错误、未引用素材删除清理磁盘文件、被引用素材按钮禁用且 API 返回 409；页面单个图片槽位替换/恢复后预览与公开站同步；站点设置保存、并发 409 冲突提示（banner 文案“保存冲突：内容已被其他人更新，当前修改尚未保存。请重新加载最新内容后再编辑。”且无重复）、重新加载与放弃修改、可视化/表单/JSON 三模式切换；除故意触发的 422/409 预期资源日志外 console error 0、页面异常 0、失败请求 0、破图 0；未触碰真实站点数据目录。
 - 结构化内容 CRUD 与统一素材选择器浏览器验收（2026-12-28，隔离临时实例 `tmp/accept-092520`，非默认端口 19537/19538，Edge/Playwright 真实交互）：五域标签“页面装修 | 内容管理 | 品牌与全局 | 素材库 | 站点设置”；集合计数“产品 34 / 产品分类 13 / 文章 6 / 单页 11”；搜索 `waffle` 命中 5 条并定位 `/product/waffle-knit`；修改 Composition 保存后公开站 200 且包含新值、页面版本 v1→v2、恢复后公开站还原；内容管理 → 页面装修 → 返回内容管理 URL 带 `collection=products&entry=/product/waffle-knit` 并定位同一条目；页面装修表单改 Composition 保存后内容管理显示同一新值并可恢复；新建 `/product/accept-test-knit`、`/blog/accept-article`、`/product-category/accept-category` 均公开 200，删除后 404；删除原始产品 `/product/2x2-rib-knit` 后公开 404、产品数 34→33；素材选择器搜索、已使用/未使用筛选、文件名排序、方向键 + Enter 选择、关闭后重新打开当前素材高亮 1 条均通过；页面装修上传与选择器内上传均进入素材库并可检索；素材库已引用素材删除按钮禁用、未引用素材删除后计数归零；品牌与全局修改全局文案保存后公开站出现标记并恢复；除测试主动请求 404 外 console error 0、页面异常 0。修复的缺陷：SQLite 并发读写 `SQLITE_BUSY`（组合根 WAL + 单连接 + `busy_timeout`）；`openTab` 调 `syncUrl()` 清除 `route` 导致深链总落首页；表单模式镜像文案输入不触发草稿与保存（缺 `id` 被提前拦截）；内容管理首次进入时 `mount` 与 `render` 重复初始化导致回跳到列表首项。
+- 数据管理与集合模板层浏览器验收（2026-12-28，隔离临时实例 `tmp/accept-data-layer-1`，非默认端口 19537/19538，Edge/CDP 真实交互）：EasyAdmin 并列菜单“站点装修 / 数据管理”；数据管理产品列表 34 条、12 条/页、共 3 页，12/12 缩略图加载（预览静态代理）且无 404；翻页条目不重复；编辑 2×2 Rib Knit HTTPS 规格字段保存后仅该商品公开页变化、其他商品不变；商品详情模板面板显示“商品详情模板 · 34 页共用”、34 个区块、108 条共享文案，FAQ 区块停用/恢复公开页 FAQ 计数 2→1→2，模板共享文案 Request a Free Swatch→Get a Free Swatch→恢复后公开页同步且还原；数据页“保存并发布”脏状态刷新与“产品名称”改后标题前缀同步已修复；console error 0。
 - 集合区块与动态列表收录浏览器验收（2026-12-28，隔离临时实例 `tmp/accept-col-1`，非默认端口 19537/19538，Edge/Playwright 真实交互）：21/21 检查通过——首页表单出现“集合区块（动态列表）”面板；绑定 products 后 `home.html` 在 `jy-grid` 容器内写入 `<!--CMS:collection:start:products-1-->` / `end` 标记（不整页重序列化）；公开首页渲染 12 张动态卡片（`data-site-collection="products"`），原静态产品卡片被替换、另一组分类网格仍保留；显示条数改为 2 保存后公开首页只剩 2 张，改回 12 恢复；点击“管理产品条目 →”跳到内容管理且 URL 带 `collection=products`；新建 `/product/collection-test-knit` 后首页自动出现该卡片、详情页 200；删除后首页自动移除；取消绑定后模板标记清零、静态卡片回归、公开首页不再渲染动态区块；博客列表绑定 articles 后公开 `/blog` 渲染 6 张文章卡片。console error 0、页面异常 0、HTTP≥400 为 0。修复：卡片配图改为按宽高面积取最大内容图并跳过 SVG 与头像，避免文章列表卡片误用 22px 作者头像。
 - 管理后台 Codex 智能助手文件修改验收（2026-12-28，隔离实例 `tmp/accept-chat-1`，端口 19537/19538，真实 `codex-cli 0.170.0` + Edge/Playwright，10/10）：工作台第六标签「智能助手」显示“已连接 codex-cli 0.170.0”；发送自然语言请求后 Codex 创建 `static/agent-accept.txt`（内容 `hello-from-codex`），界面显示新增改动清单与助手回复“完成”；点击回滚（请求超时 180 秒）后文件被删除、界面显示绿色“本次运行已回滚”提示；无 console error、无页面异常、无 HTTP≥400。修复：`cms.Module.Store()` 共享同一 `cmsstore.Store` 解决 SQLite 源重复注册；新建对话后立即发送的会话竞态；回滚后改动卡片重复渲染。
 - 管理后台 Codex 智能助手 CMS 内容修改验收（2026-12-28，隔离实例 `tmp/accept-chat-1`，真实 `codex-cli 0.170.0` + Edge/Playwright，10/10）：自然语言请求触发 Codex 通过 `sitecreator export` / `import --replace` 修改首页文本块 `p:home:f125e2e5b9`，数据库值变为 `Codex-CMS-Accept-2026`、中文变为 `Codex-CMS-验收-2026`，公开首页同步显示新文案；回滚后数据库与公开首页恢复原文案，界面显示已回滚；无 console error、无页面异常、无 HTTP≥400。修复：仅 CMS 修改（文件变更清单为空）时按 `cms_rollback_ready` 显示回滚入口。

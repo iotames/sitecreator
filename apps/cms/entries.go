@@ -37,6 +37,8 @@ var contentCollections = []contentCollection{
 
 var entrySlugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 var hrefPattern = regexp.MustCompile(`href="(/[^"#?]+)"`)
+var entryThumbImgTagExpr = regexp.MustCompile(`(?is)<img\b[^>]*>`)
+var entryThumbImgSrcExpr = regexp.MustCompile(`(?i)\ssrc\s*=\s*"([^"]*)"`)
 
 func collectionByKey(key string) (contentCollection, bool) {
 	for _, item := range contentCollections {
@@ -284,6 +286,40 @@ func queryInt(r *http.Request, name string, fallback int) int {
 	return value
 }
 
+// thumbnailForTemplate 取集合模板中的首个内容图片作为列表缩略图，并应用素材槽位绑定。
+func thumbnailForTemplate(siteDir string, manifest rendering.Manifest, template string, bindings map[string]string, cache map[string]string) string {
+	relative := manifest.MirrorTemplates[template]
+	if relative == "" {
+		return ""
+	}
+	body, ok := cache[template]
+	if !ok {
+		raw, err := os.ReadFile(filepath.Join(siteDir, filepath.FromSlash(relative)))
+		if err == nil {
+			body = string(raw)
+		}
+		cache[template] = body
+	}
+	for _, tag := range entryThumbImgTagExpr.FindAllString(body, -1) {
+		match := entryThumbImgSrcExpr.FindStringSubmatch(tag)
+		if len(match) != 2 {
+			continue
+		}
+		src := strings.TrimSpace(html.UnescapeString(match[1]))
+		lower := strings.ToLower(src)
+		if !strings.HasPrefix(src, "/static/") || strings.HasSuffix(lower, ".svg") ||
+			strings.Contains(lower, "logo") || strings.Contains(lower, "favicon") ||
+			strings.Contains(strings.ToLower(tag), "logo") {
+			continue
+		}
+		if bound := strings.TrimSpace(bindings[src]); bound != "" {
+			return bound
+		}
+		return src
+	}
+	return ""
+}
+
 func (m *Module) handleListEntries(w http.ResponseWriter, r *http.Request) {
 	projectKey := m.projectFromQuery(r)
 	pages, err := m.store.ListPages(r.Context(), projectKey)
@@ -297,6 +333,12 @@ func (m *Module) handleListEntries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	articles := m.articleRoutes(r.Context(), projectKey)
+	manifest, _ := rendering.LoadManifest(m.siteDirValue())
+	bindings := map[string]string{}
+	if site, siteErr := m.store.GetSite(r.Context(), projectKey); siteErr == nil {
+		bindings = site.Document.AssetSlots
+	}
+	thumbCache := map[string]string{}
 	counts := map[string]int{}
 	collection := strings.TrimSpace(httpapi.Query(r, "collection"))
 	if collection != "" {
@@ -350,6 +392,7 @@ func (m *Module) handleListEntries(w http.ResponseWriter, r *http.Request) {
 			"route": summary.Route, "title": summary.Title, "template": summary.Template, "version": summary.Version,
 			"updated_at": summary.UpdatedAt, "updated_by": summary.UpdatedBy,
 			"collection": key, "collection_label": collectionLabel(key), "created": created[summary.Route],
+			"thumbnail": thumbnailForTemplate(m.siteDirValue(), manifest, summary.Template, bindings, thumbCache),
 		})
 	}
 	collections := make([]map[string]any, 0, len(contentCollections))
@@ -434,10 +477,13 @@ func (m *Module) handleUpdateEntry(w http.ResponseWriter, r *http.Request) {
 	blocks := make([]rendering.TextBlock, len(document.Mirror.TextBlocks))
 	copy(blocks, document.Mirror.TextBlocks)
 	allowed := map[string]bool{}
+	allowedLabels := map[string]string{}
 	for _, field := range entryFieldsFor(collection, document) {
 		allowed[field.Key] = true
+		allowedLabels[field.Key] = field.Label
 	}
 	fieldErrors := map[string][]string{}
+	nameValue := ""
 	for key, value := range request.Fields {
 		if !allowed[key] {
 			fieldErrors["fields"] = []string{"字段不存在或已变更，请刷新后重试"}
@@ -454,6 +500,9 @@ func (m *Module) handleUpdateEntry(w http.ResponseWriter, r *http.Request) {
 			oldValue := blocks[index].Value
 			blocks[index].Value = value
 			blocks[index].Translations = syncMatchingTranslations(blocks[index].Translations, oldValue, value)
+			if allowedLabels[key] == "产品名称" || allowedLabels[key] == "分类名称" {
+				nameValue = value
+			}
 			break
 		}
 	}
@@ -465,6 +514,15 @@ func (m *Module) handleUpdateEntry(w http.ResponseWriter, r *http.Request) {
 	oldDescription := document.Description
 	document.Title = request.Title
 	document.Description = request.Description
+	// 名称字段是页面标题的数据源：仅改名称时同步标题前缀，避免下次读取时名称字段失配消失。
+	if nameValue != "" && strings.TrimSpace(request.Title) == strings.TrimSpace(oldTitle) {
+		oldShort := shortPageTitle(oldTitle)
+		if oldShort != "" && strings.HasPrefix(oldTitle, oldShort) {
+			document.Title = nameValue + oldTitle[len(oldShort):]
+		} else {
+			document.Title = nameValue
+		}
+	}
 	if len(document.Translations) > 0 {
 		translations := make(map[string]rendering.PageLocalization, len(document.Translations))
 		for locale, item := range document.Translations {

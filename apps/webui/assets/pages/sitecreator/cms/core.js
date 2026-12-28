@@ -29,6 +29,7 @@ export const state = {
   blockSearch: '',
   slotSearch: '',
   slots: [],
+  templateGroups: [],
   assets: [],
   assetsTotal: 0,
   collections: [],
@@ -41,6 +42,8 @@ export const state = {
   pendingContent: null,
   urlIntent: { project: '', route: '', locale: '' },
   switchTabImpl: null,
+  basePath: '/sitecreator/cms',
+  standaloneData: false,
   canvasNonce: 0,
   revisions: [],
 };
@@ -134,6 +137,38 @@ export function blockEntries() {
   return entries;
 }
 
+export function mirrorTextDigest(key) {
+  const raw = String(key || '');
+  const index = raw.lastIndexOf(':');
+  if (index < 0) return '';
+  const digest = raw.slice(index + 1);
+  return /^[0-9a-f]{10}$/.test(digest) ? digest : '';
+}
+
+export function pageBlockOverridden(block) {
+  if (!block) return false;
+  if (String(block.value == null ? '' : block.value) !== String(block.original == null ? '' : block.original)) return true;
+  const translations = block.translations && typeof block.translations === 'object' ? block.translations : {};
+  return Object.values(translations).some((value) => {
+    const text = String(value == null ? '' : value);
+    return text.trim() !== '' && text !== String(block.original == null ? '' : block.original);
+  });
+}
+
+export function templateGroupForCurrentPage() {
+  const summary = state.page ? pageByRoute(state.page.route) : null;
+  const collection = (state.draft && state.draft.collection) || (state.page && state.page.collection) || (summary && summary.collection) || '';
+  if (!collection) return null;
+  return (state.templateGroups || []).find((group) => group.collection === collection) || null;
+}
+
+export function templateTextForBlock(block) {
+  const group = templateGroupForCurrentPage();
+  const digest = mirrorTextDigest(block && block.key);
+  if (!group || !digest) return null;
+  return (group.text_blocks || []).find((item) => item.key === digest) || null;
+}
+
 export function findBlock(key) {
   if (!key) return null;
   const pageIndex = pageBlocks().findIndex((block) => block.key === key);
@@ -154,6 +189,16 @@ export function resolvedBlockValue(block) {
   if (state.locale && state.locale !== defaultLocale()) {
     const translated = translationOf(block, state.locale);
     if (translated.trim() !== '') return translated;
+  }
+  if (!pageBlockOverridden(block)) {
+    const shared = templateTextForBlock(block);
+    if (shared) {
+      if (state.locale && state.locale !== defaultLocale()) {
+        const translated = shared.translations && shared.translations[state.locale];
+        if (typeof translated === 'string' && translated.trim() !== '') return translated;
+      }
+      return typeof shared.value === 'string' ? shared.value : '';
+    }
   }
   return typeof block.value === 'string' ? block.value : '';
 }
@@ -197,13 +242,18 @@ export function switchTab(tab) {
 
 export function openContentEntry(route) {
   const summary = pageByRoute(route);
-  state.pendingContent = { collection: summary ? (summary.collection || '') : '', route };
-  switchTab('content');
+  const params = new URLSearchParams();
+  if (state.project) params.set('project', state.project);
+  if (summary && summary.collection) params.set('collection', summary.collection);
+  if (route) params.set('entry', route);
+  window.location.href = '/sitecreator/data' + (params.toString() ? '?' + params.toString() : '');
 }
 
 export function openContentCollection(collection) {
-  state.pendingContent = { collection: collection || '', route: '' };
-  switchTab('content');
+  const params = new URLSearchParams();
+  if (state.project) params.set('project', state.project);
+  if (collection) params.set('collection', collection);
+  window.location.href = '/sitecreator/data' + (params.toString() ? '?' + params.toString() : '');
 }
 
 export function updateDirtyUI() {
@@ -213,6 +263,8 @@ export function updateDirtyUI() {
   if (flag) flag.classList.toggle('cmsw-hidden', !isDirty());
   const save = ctx.el.querySelector('#cmsw-save');
   if (save) save.disabled = !isWritable() || state.saving || !isDirty();
+  const contentSave = ctx.el.querySelector('[data-action="content-save"]');
+  if (contentSave) contentSave.disabled = !isWritable() || state.saving || !state.entryDirty;
   const discard = ctx.el.querySelector('#cmsw-discard');
   if (discard) discard.disabled = state.saving || !isDirty();
   const banner = ctx.el.querySelector('#cmsw-banner');
@@ -266,7 +318,7 @@ export function syncUrl() {
     if (state.content.route) params.set('entry', state.content.route);
   }
   const query = params.toString();
-  window.history.replaceState(null, '', '/sitecreator/cms' + (query ? '?' + query : ''));
+  window.history.replaceState(null, '', (state.basePath || '/sitecreator/cms') + (query ? '?' + query : ''));
 }
 
 function handleError(err, fallback) {
@@ -370,6 +422,16 @@ export async function loadAssets() {
     state.assetsTotal = Number(data.total || state.assets.length);
   } catch (err) {
     if (state.alive) state.ctx.notify.error('读取素材库失败：' + errorText(err));
+  }
+}
+
+export async function loadTemplateGroups() {
+  try {
+    const data = await state.ctx.api.get('/api/sitecreator/cms/template-groups', { query: { project: state.project }, silent: true });
+    if (!state.alive) return;
+    state.templateGroups = Array.isArray(data.items) ? data.items : [];
+  } catch (err) {
+    if (state.alive) state.ctx.notify.error('读取模板组失败：' + errorText(err));
   }
 }
 
@@ -522,7 +584,7 @@ export async function selectSite(project, options) {
     let route = opts.route && pageByRoute(opts.route) ? opts.route : '';
     if (!route) route = pageByRoute('/') ? '/' : (state.pages[0] ? state.pages[0].route : '');
     if (route) await loadPage(route, { updateURL: false });
-    await Promise.all([loadSlots(), loadAssets()]);
+    await Promise.all([loadSlots(), loadAssets(), loadTemplateGroups()]);
     syncUrl();
     renderChrome();
     emitUiRefresh();
@@ -581,7 +643,7 @@ export async function reloadFromServer() {
     state.selectedKey = '';
     state.selectedSlotKey = '';
     state.canvasNonce += 1;
-    await Promise.all([loadSlots(), loadAssets()]);
+    await Promise.all([loadSlots(), loadAssets(), loadTemplateGroups()]);
     renderChrome();
     emitUiRefresh();
     state.ctx.notify.success('已重新加载最新内容');

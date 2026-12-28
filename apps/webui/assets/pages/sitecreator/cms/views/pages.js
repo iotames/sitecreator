@@ -4,6 +4,7 @@
   import {
     state, esc, clone, errorText, formatTime, isWritable, defaultLocale, localeOptions, localeLabel,
       pageByRoute, pageBlocks, findBlock, translationOf, resolvedBlockValue,
+	        templateGroupForCurrentPage, templateTextForBlock, pageBlockOverridden,
         markPageDirty, markSiteDirty, updateDirtyUI, onUiRefresh, loadPage, loadRevisions, restorePageRevision,
           blockEntries, applySlotBinding, uploadAsset, syncUrl, VIEWPORT_WIDTHS,
           openAssetPicker, openContentEntry, openContentCollection, isDirty, saveAll, updatePageSummary,
@@ -21,6 +22,8 @@ const view = {
                   renderedMode: '',
                     blockSearch: '',
                       slotSearch: '',
+	                      templateTextSearch: '',
+	                      templateSaving: false,
                       };
 
 const PREVIEW_STATIC_PREFIX = '/api/sitecreator/cms/preview/static/';
@@ -173,13 +176,28 @@ function selectedCardHTML(selected, disabled) {
   const block = selected.block;
   const isDefault = state.locale === defaultLocale();
   const isSite = selected.scope === 'site';
-  const currentValue = isDefault ? (block.value || '') : translationOf(block, state.locale);
-  const placeholder = isDefault ? (block.original || '') : (block.value || block.original || '');
+  const shared = templateTextForBlock(block);
+  const overridden = pageBlockOverridden(block);
+  const sharedValue = shared ? (
+    state.locale !== defaultLocale()
+      ? ((shared.translations && shared.translations[state.locale]) || shared.value || '')
+      : (shared.value || '')
+  ) : '';
+  const fallback = shared ? sharedValue : (block.value || block.original || '');
+  const currentValue = isDefault
+    ? (overridden || !shared ? (block.value || '') : (shared.value || ''))
+    : translationOf(block, state.locale);
+  const placeholder = fallback || block.original || '';
   const fieldLabel = isDefault ? '基础文案（默认语言）' : `翻译文案（${localeLabel(state.locale)}）`;
-  const fieldHint = isDefault ? '当前编辑的是默认语言的基础文案。' : '留空时会回退到基础文案。';
+  const fieldHint = shared && !overridden
+    ? '当前跟随模板共享值；修改后仅覆盖当前页面，恢复原文后重新跟随模板。'
+    : (isDefault ? '当前编辑的是默认语言的基础文案。' : '留空时会回退到基础文案。');
+  const scopeBadge = isSite
+    ? '全站通用（页头/页脚）'
+    : (shared ? (overridden ? '本页已覆盖模板' : '模板共享文案') : '当前页面');
   return `<div class="cmsv-selected-card" data-cmsv-block="${esc(block.key)}">
     <div class="cmsv-selected-top">
-      <span class="badge">${isSite ? '全站通用（页头/页脚）' : '当前页面'}</span>
+      <span class="badge">${scopeBadge}</span>
       <button type="button" class="btn btn-sm" data-action="locate-block">在预览中定位</button>
     </div>
     <div class="cmsv-selected-name">${esc(block.label || '未命名文本块')}</div>
@@ -213,8 +231,10 @@ function renderBlockList() {
   });
   host.innerHTML = filtered.map(({ block, scope }) => {
     const active = block.key === state.selectedKey;
+    const shared = scope === 'page' ? templateTextForBlock(block) : null;
+    const scopeLabel = scope === 'site' ? '全站' : (shared ? (pageBlockOverridden(block) ? '本页覆盖' : '模板') : '页面');
     return `<button type="button" class="cmsv-block-item${active ? ' active' : ''}" data-action="select-block" data-key="${esc(block.key)}" title="${esc(block.key)}">
-      <span class="cmsv-block-label"><span class="cmsv-scope">${scope === 'site' ? '全站' : '页面'}</span>${esc(block.label || block.original || block.key)}</span>
+      <span class="cmsv-block-label"><span class="cmsv-scope">${scopeLabel}</span>${esc(block.label || block.original || block.key)}</span>
       <span class="cmsv-block-current">${esc(blockCurrentValue(block))}</span>
     </button>`;
   }).join('') || '<div class="cmsv-empty">没有匹配的文案</div>';
@@ -233,6 +253,7 @@ function renderVisualPanel() {
   const selected = state.selectedKey ? findBlock(state.selectedKey) : null;
   const imageSlots = state.slots.filter((slot) => slot.kind !== 'favicon' && !String(slot.key || '').startsWith('brand:'));
   host.innerHTML = `
+    ${templatePanelHTML()}
     <div class="cmsv-panel-head"><strong>内容属性</strong><span class="muted">点击预览文字/图片即可编辑</span></div>
     ${isMirrorPage() ? '' : '<div class="cmsv-notice">当前页面不是镜像模板页面，无法在预览中直接点选文案；请切换到“表单”使用结构化编辑。</div>'}
     <label class="form-field"><span>页面标题（SEO）</span><input class="input" id="cmsv-meta-title" value="${esc(state.draft.title || '')}"${disabled}></label>
@@ -250,6 +271,154 @@ function renderVisualPanel() {
   renderBlockList();
   renderSlotList();
   syncEditableFields();
+}
+
+function templateTextDisplay(text) {
+  if (state.locale !== defaultLocale()) {
+    const translated = text.translations && text.translations[state.locale];
+    return typeof translated === 'string' ? translated : '';
+  }
+  return text.value || text.original || '';
+}
+
+function templatePanelHTML() {
+  const group = templateGroupForCurrentPage();
+  if (!group || Number(group.member_count || 0) < 2) return '';
+  const locked = !isWritable() || state.saving || view.templateSaving;
+  const disabled = locked ? ' disabled' : '';
+  const keyword = view.templateTextSearch.trim().toLowerCase();
+  const texts = (group.text_blocks || []).filter((text) => !keyword ||
+    `${text.label} ${text.original} ${text.value}`.toLowerCase().includes(keyword));
+  const dataHref = '/sitecreator/data?project=' + encodeURIComponent(state.project || '') + '&collection=' + encodeURIComponent(group.collection || '');
+  const blocks = (group.blocks || []).map((block) => {
+    const depth = Math.min(Math.max(Number(block.depth || 0), 0), 4);
+    return `<div class="cmsv-template-block${block.disabled ? ' is-off' : ''}" style="--depth:${depth}">
+      <span class="cmsv-template-block-main"><strong>${esc(block.label || block.key)}</strong>
+        <span class="cmsv-scope">${esc(block.page_count || group.member_count)} / ${esc(group.member_count)} 页</span>
+        ${block.disabled ? '<em class="cmsw-tag-off">已停用</em>' : ''}</span>
+      <button type="button" class="btn btn-sm" data-action="template-toggle-block" data-key="${esc(block.key)}"${disabled}>${block.disabled ? '恢复显示' : '停用区块'}</button>
+    </div>`;
+  }).join('') || '<div class="cmsv-empty">该模板没有可停用的共享区块</div>';
+  const textRows = texts.map((text) => `<div class="cmsv-template-text">
+      <div class="cmsv-template-text-head"><strong>${esc(text.label || text.original)}</strong>
+        <span class="cmsv-scope">${esc(text.page_count)} 页共用${Number(text.override_count || 0) > 0 ? ' · ' + esc(text.override_count) + ' 页独立覆盖' : ''}</span></div>
+      <textarea class="input" rows="2" data-template-text="${esc(text.key)}" placeholder="${esc(text.original || '')}"${disabled}>${esc(templateTextDisplay(text))}</textarea>
+      <div class="cmsv-template-text-foot"><span class="cmsv-original">原文：${esc(text.original || '')}</span>
+        <button type="button" class="btn btn-sm" data-action="template-text-reset" data-key="${esc(text.key)}"${disabled}>恢复跟随原文</button></div>
+    </div>`).join('') || '<div class="cmsv-empty">没有匹配的模板共享文案</div>';
+  return `<details class="cmsv-template-panel" open>
+    <summary><strong>${esc(group.name || '集合模板')}</strong><span class="badge">${esc(group.member_count)} 页共用</span></summary>
+    <div class="cmsv-inline-hint">所有${esc(group.collection_label || group.collection)}页面套用同一模板；停用区块或修改模板文案后，全部成员页同步生效。单个条目的产品名称、规格等数据请到数据管理维护。</div>
+    <div class="cmsv-template-actions">
+      <a class="btn btn-sm" href="${esc(dataHref)}">管理 ${esc(group.member_count)} 个${esc(group.collection_label || group.collection)}条目 →</a>
+    </div>
+    <div class="cmsv-divider"></div>
+    <div class="cmsv-block-head"><strong>模板区块</strong><span class="muted">${(group.blocks || []).length} 个</span></div>
+    <div class="cmsv-template-blocks">${blocks}</div>
+    <div class="cmsv-divider"></div>
+    <div class="cmsv-block-head"><strong>模板共享文案</strong><span class="muted">共 ${(group.text_blocks || []).length} 条</span></div>
+    <input class="input" id="cmsv-template-text-search" type="search" placeholder="搜索模板文案" value="${esc(view.templateTextSearch)}" autocomplete="off"${disabled}>
+    <div class="cmsv-template-texts">${textRows}</div>
+    <div class="cmsv-template-save">
+      <span class="cmsv-inline-hint">${state.locale === defaultLocale() ? '正在编辑默认语言共享文案' : '正在编辑 ' + esc(localeLabel(state.locale)) + ' 共享翻译'}</span>
+      <button type="button" class="btn btn-primary btn-sm" data-action="template-save"${disabled}>保存模板设置</button>
+    </div>
+  </details>`;
+}
+
+function syncTemplatePanelValues() {
+  const group = templateGroupForCurrentPage();
+  if (!group) return;
+  const host = view.host && view.host.querySelector('.cmsv-template-panel');
+  if (!host) return;
+  host.querySelectorAll('[data-template-text]').forEach((field) => {
+    const text = (group.text_blocks || []).find((item) => item.key === field.dataset.templateText);
+    if (text) field.value = templateTextDisplay(text);
+  });
+}
+
+function onTemplateTextInput(key, value) {
+  const group = templateGroupForCurrentPage();
+  if (!group) return;
+  const text = (group.text_blocks || []).find((item) => item.key === key);
+  if (!text) return;
+  if (state.locale === defaultLocale()) {
+    text.value = value;
+  } else {
+    if (!text.translations || typeof text.translations !== 'object') text.translations = {};
+    text.translations[state.locale] = value;
+  }
+  view.templateDirty = true;
+}
+
+function resetTemplateText(key) {
+  const group = templateGroupForCurrentPage();
+  if (!group) return;
+  const text = (group.text_blocks || []).find((item) => item.key === key);
+  if (!text) return;
+  if (state.locale === defaultLocale()) text.value = text.original || '';
+  else if (text.translations) delete text.translations[state.locale];
+  view.templateDirty = true;
+  renderVisualPanel();
+}
+
+function templateTextPayload(group) {
+  return (group.text_blocks || []).filter((text) => {
+    if ((text.value || '') !== (text.original || '')) return true;
+    return Object.values(text.translations || {}).some((value) => String(value || '').trim() !== '' && String(value) !== String(text.original || ''));
+  }).map((text) => ({
+    key: text.key, label: text.label, original: text.original, value: text.value || text.original || '', translations: text.translations || {},
+  }));
+}
+
+async function saveTemplateGroup() {
+  const group = templateGroupForCurrentPage();
+  if (!group || !isWritable() || view.templateSaving) return false;
+  if (state.siteDirty) {
+    state.ctx.notify.error('请先保存或放弃“品牌与全局”的未保存修改，再保存模板设置');
+    return false;
+  }
+  view.templateSaving = true;
+  renderVisualPanel();
+  try {
+    const data = await state.ctx.api.put('/api/sitecreator/cms/template-group', {
+      base_version: state.siteVersion,
+      collection: group.collection,
+      disabled_blocks: (group.blocks || []).filter((block) => block.disabled).map((block) => block.key),
+      text_blocks: templateTextPayload(group),
+    }, { query: { project: state.project }, loadingText: '保存模板设置…' });
+    if (!state.alive) return false;
+    state.siteData = data.item;
+    state.siteVersion = data.item.version;
+    state.siteDraft = clone(data.item.document);
+    state.templateGroups = Array.isArray(data.groups) ? data.groups : state.templateGroups;
+    view.templateDirty = false;
+    state.ctx.notify.success(`${group.name || '集合模板'}已保存，${group.member_count} 个页面同步生效`);
+    state.canvasNonce += 1;
+    renderVisualPanel();
+    if (state.viewMode === 'visual') loadFrame(true);
+    return true;
+  } catch (err) {
+    if (state.alive) state.ctx.notify.error('保存模板设置失败：' + errorText(err));
+    return false;
+  } finally {
+    view.templateSaving = false;
+    if (state.alive) renderVisualPanel();
+  }
+}
+
+async function toggleTemplateBlock(key) {
+  const group = templateGroupForCurrentPage();
+  if (!group || !isWritable()) return;
+  const block = (group.blocks || []).find((item) => item.key === key);
+  if (!block) return;
+  if (!block.disabled && !window.confirm(`停用区块“${block.label || key}”？\n\n将对该模板全部 ${group.member_count} 个页面生效，其他集合页不受影响；之后可随时恢复。`)) return;
+  block.disabled = !block.disabled;
+  const saved = await saveTemplateGroup();
+  if (!saved) {
+    block.disabled = !block.disabled;
+    renderVisualPanel();
+  }
 }
 
 function renderSlotList() {
@@ -1078,6 +1247,9 @@ function handleClick(event) {
   if (action === 'viewport') { setViewport(button.dataset.viewport || 'desktop'); return; }
   if (action === 'select-block') { selectBlock(button.dataset.key || '', { scrollFrame: true }); return; }
   if (action === 'select-slot') { selectSlot(button.dataset.slot || ''); return; }
+  if (action === 'template-toggle-block') { void toggleTemplateBlock(button.dataset.key || ''); return; }
+  if (action === 'template-save') { void saveTemplateGroup(); return; }
+  if (action === 'template-text-reset') { resetTemplateText(button.dataset.key || ''); return; }
   if (action === 'locate-block') { locateSelectedBlock(); return; }
   if (action === 'restore-original' || action === 'clear-translation') { restoreSelectedBlock(); return; }
   if (action === 'slot-reset') { void applySlotBinding(button.dataset.slot || '', 0); return; }
@@ -1181,6 +1353,10 @@ function applyJson() {
 function handleInput(event) {
   const target = event.target;
   if (!target) return;
+  if (target.dataset && target.dataset.templateText) {
+    onTemplateTextInput(target.dataset.templateText, target.value);
+    return;
+  }
   if (target.closest && target.closest('#cmsw-form-sections, #cmsw-form-blocks, #cmsw-collection-blocks, .cms-editor-head, #cmsw-form-title, #cmsw-form-desc')) {
     syncFormDraft();
     markPageDirty();
@@ -1200,6 +1376,13 @@ function handleInput(event) {
   if (target.id === 'cmsv-slot-search') {
     view.slotSearch = target.value || '';
     renderSlotList();
+    return;
+  }
+  if (target.id === 'cmsv-template-text-search') {
+    view.templateTextSearch = target.value || '';
+    renderVisualPanel();
+    const search = view.host && view.host.querySelector('#cmsv-template-text-search');
+    if (search) { search.focus(); const len = search.value.length; try { search.setSelectionRange(len, len); } catch (err) { /* 忽略 */ } }
     return;
   }
   if (target.id === 'cmsv-block-value') { onBlockValueInput(target.value); return; }
@@ -1269,6 +1452,9 @@ export function mount(host) {
   view.renderedMode = '';
   view.blockSearch = '';
   view.slotSearch = '';
+  view.templateTextSearch = '';
+  view.templateSaving = false;
+  view.templateDirty = false;
 
   host.innerHTML = shellHTML();
   host.addEventListener('click', handleClick);

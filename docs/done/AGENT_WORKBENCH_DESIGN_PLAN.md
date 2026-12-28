@@ -1,3 +1,5 @@
+状态：已归档（2026-12-28；现行实现见 docs/done/SITE_TEMPLATE_LAYER_DESIGN_PLAN.md 与 docs/STATUS.md）
+
 # 管理后台 Codex 智能助手设计方案
 
 状态：设计已确认并实施（2026-12-28）。本文与 `AGENT_WORKBENCH_IMPL_PLAN.md` 成对；执行状态汇入 `docs/plan/TODO.md`，验收事实见 `docs/plan/FEATURE_ACCEPTANCE.md`。
