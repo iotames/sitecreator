@@ -51,6 +51,7 @@ func (m *Module) refreshPreviewFiles(ctx context.Context, projectKey string) (bo
 	if err != nil {
 		return false, err
 	}
+	m.annotateCollections(ctx, projectKey, pages)
 	siteDir := m.siteDirValue()
 	if err := rendering.ExportContent(siteDir, site.Document, pages); err != nil {
 		return false, err
@@ -70,6 +71,7 @@ func (m *Module) rendererFor(ctx context.Context, projectKey string) (*rendering
 	if err != nil {
 		return nil, err
 	}
+	m.annotateCollections(ctx, projectKey, pages)
 	summaries, err := m.store.ListPages(ctx, projectKey)
 	if err != nil {
 		return nil, err

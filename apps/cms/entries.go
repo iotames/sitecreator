@@ -570,6 +570,10 @@ func clonePageDocument(page rendering.PageContent) (rendering.PageContent, error
 	if err := json.Unmarshal(raw, &cloned); err != nil {
 		return renderedZero(), err
 	}
+	cloned.Collection = ""
+	if cloned.Mirror != nil {
+		cloned.Mirror.CollectionBlocks = nil
+	}
 	return cloned, nil
 }
 

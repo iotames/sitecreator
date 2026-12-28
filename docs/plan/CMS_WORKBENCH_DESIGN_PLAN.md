@@ -1,6 +1,6 @@
 # CMS 单一工作台与品牌资产套装设计方案
 
-状态：P1 单一工作台 + P2 资产槽位/品牌套装 + 素材库 + P3 结构化内容管理（产品/产品分类/文章的独立 CRUD、内容管理域、统一素材选择器）已于 2026-12-28 实施并通过自动化与浏览器验收；集合区块（列表页动态收录）留待下一阶段。
+状态：P1 单一工作台 + P2 资产槽位/品牌套装 + 素材库 + P3 结构化内容管理与集合区块（产品/产品分类/文章的独立 CRUD、内容管理域、统一素材选择器、列表页动态收录）已于 2026-12-28 实施并通过自动化与浏览器验收。
 
 ## 一、现状与问题（证据）
 
@@ -18,7 +18,7 @@
   - 品牌套装聚合两类品牌槽位：`brand:logo`（覆盖全部 Logo 图片槽位，桌面 + 移动）与 `brand:favicon`（覆盖 `<link rel="icon">`）。
   - 素材库支持上传（PNG/JPEG/WebP/GIF，≤ 8 MB）、去重（SHA-256 内容寻址）、按引用防护删除、查看引用页面数。
   - 可视化预览中点击图片即可识别槽位，在右侧面板替换或恢复原图。
-- **P3 范围（已增量交付，见第六节）**：产品 / 产品分类 / 文章的独立 CRUD 与“内容管理”域；仍为非目标的是集合区块（列表页动态收录）与通用 Content Type 注册。
+- **P3 范围（已增量交付，见第六、七节）**：产品 / 产品分类 / 文章的独立 CRUD 与“内容管理”域，以及把列表页绑定到集合的集合区块（列表页动态收录）；仍为非目标的是通用 Content Type 注册。
 
 ## 三、设计决策
 
@@ -107,7 +107,7 @@ ON sc_cms_asset (project_key, created_at DESC);
 | 保存入口 | 共用 `cms/core.js` 的 `saveAll()`、脏状态与 409 乐观锁；`PUT /content/entry` 复用 `UpdatePage` | 单一保存编排，避免两套状态机 |
 | 新建条目 | 从同集合已有页面克隆模板与文本块、重写 key 前缀（`p:<route-slug>:<hash>`）、写入 `templates/mirror/<slug>.html` 与 `runtime-manifest.json`，失败回滚 | 新条目立即拥有与既有页面一致的版式与公开 URL；不改动列表页模板 |
 | 删除条目 | 允许删除产品/产品分类/文章条目（含原始镜像条目），同步删除页面记录、清单路由与对应模板；`pages` 集合与站点导航引用的条目禁止删除并返回原因 | 满足 CRUD；单页承载站点固定结构、导航引用删除会造成坏链，二者保护 |
-| 列表页收录 | 不在本轮实现动态列表：新建/删除条目不会自动增删首页、分类、博客列表页上的卡片与链接 | 镜像模板中的卡片是静态 HTML，不是文本块；动态收录需要集合查询渲染能力（集合区块），列为下一阶段并在新建弹窗、删除确认与文档中明示 |
+| 列表页收录 | 集合区块：页面文档 `mirror.collection_blocks[]` 声明 `{key, collection, limit, title}`，模板以 `<!--CMS:collection:start:<key>-->…<!--CMS:collection:end:<key>-->` 包裹原有静态卡片作为回退；渲染时按集合归属生成卡片 | 列表卡片是静态 HTML 不是文本块，动态收录需要集合查询渲染；标记 + 回退内容让未绑定/取消绑定后页面恢复原样，且不改写整页 HTML |
 | 导航交互 | 页面装修顶部“结构化内容：<集合> →”跳到内容管理并定位当前条目（先检查脏状态）；内容管理顶部“在页面装修中编辑排版与正文 / 预览页面 / 打开公开页 / 删除条目”；`tab`/`collection`/`entry`/`route` 支持深链还原 | 单一工作台内双向可达，用户不必记 URL |
 | 素材选择器 | 页面装修、品牌与全局共用 `openAssetPicker`：服务端 `q`/`usage`/`sort`/`page_size`，24 条分页 + 加载更多、方向键 + Enter、当前素材高亮、弹窗内上传自动入素材库并选中 | 数百上千素材时避免前端全量渲染与滚动查找 |
 | SQLite 并发 | 组合根统一 `journal_mode=WAL`、`synchronous=NORMAL`、单连接池、`busy_timeout=5000` | 素材上传与素材列表并发读写触发 `SQLITE_BUSY` 的根因是默认回滚日志模式；从连接层一次解决，不靠业务重试 |
@@ -125,3 +125,13 @@ ON sc_cms_asset (project_key, created_at DESC);
 4. 内容管理 ↔ 页面装修双向跳转并在 URL 中保留 `collection`/`entry`/`route`；带参数深链刷新后还原到对应条目或页面。
 5. 素材选择器在数百素材规模下通过服务端搜索/筛选/排序/分页定位；键盘可选择；当前素材高亮；选择器内上传的图片进入素材库并自动选中；已引用素材不可删除。
 6. 素材上传与素材列表并发请求不出现 `SQLITE_BUSY`；相关路径有自动化并发测试。
+
+## 七、集合区块（P3.5，列表页动态收录）
+
+1. **数据**：`PageContent.mirror.collection_blocks[]`（`lib/rendering/types.go` 的 `CollectionBlock`）字段为 `key`（模板内唯一）、`collection`（`products` / `product-categories` / `articles`）、`limit`（默认 12，0 表示不限制，最大 48）、`title`（可选区块标题）。不新增表，随页面文档走 `sc_cms_page` 版本、修订与快照。
+2. **模板标记**：`<!--CMS:collection:start:<key>-->` 原静态卡片 `<!--CMS:collection:end:<key>-->`。未绑定或取消绑定时只移除标记、保留静态内容；已绑定时用集合条目卡片替换标记之间内容，集合为空时显示“暂无内容”提示，避免残留指向已删除条目的死链。
+3. **条目归属**：渲染前由 `apps/cms` 用与内容管理相同的 `collectionKeyForRoute` 为页面标注 `collection`（运行时字段，不落库）；`lib/rendering` 只按 `PageContent.Collection` 过滤，不感知业务前缀。
+4. **渲染**：`lib/rendering/collection_block.go` 生成无反义的 `site-collection-*` 卡片（标题、摘要、首个非 SVG 内容图、详情链接），按 `Limit` 截断；区块容器带 `grid-column:1/-1` 以适配宿主列表的 CSS Grid，并注入一段自包含样式，不改站点样式表。公开站、Staging 预览与 `dist/` 静态导出共用同一渲染路径（`renderMirrorRoute`）。
+5. **绑定入口**：页面装修 → 表单 →「集合区块（动态列表）」。`POST /content/collection-blocks/bind` 由后端在模板中自动识别“直接子元素是条目卡片”的列表容器（以直接卡片数为主要依据，避免误选包住侧边栏的整块布局），在原始 HTML 字节区间插入标记，不整页重序列化；`DELETE /content/collection-blocks` 取消绑定并移除标记。已绑定区块可逐条调整显示条数（随页面保存生效）或一键跳转对应集合的内容管理。
+6. **与内容管理的关系**：新建/删除条目（`POST/DELETE /content/entries|entry`）后页面列表与渲染签名变化，已绑定的列表页立即增删卡片；未绑定集合区块的页面仍是静态卡片，由页面装修手工维护，界面文案会引导用户一键绑定。
+7. **验收**：新建 `POST /content/entries` 后绑定页面公开 HTML 出现新卡片，删除后消失；取消绑定后模板恢复静态内容且不再带标记；`go test ./lib/rendering ./apps/cms` 覆盖渲染、空集合、限条、本地化与绑定/解绑全链路。

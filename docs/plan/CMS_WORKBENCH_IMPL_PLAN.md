@@ -1,6 +1,6 @@
 # CMS 单一工作台与品牌资产套装实施计划
 
-状态：S1–S4 与 P3 切片（S5–S8）已实施并通过自动化与浏览器验收（2026-12-28）。受设计文档指导，冲突时设计文档优先；执行状态汇入 `docs/plan/TODO.md`。
+状态：S1–S4 与 P3 切片（S5–S9）已实施并通过自动化与浏览器验收（2026-12-28）。受设计文档指导，冲突时设计文档优先；执行状态汇入 `docs/plan/TODO.md`。
 
 ## 一、实施切片
 
@@ -14,6 +14,7 @@
 | S6 内容管理 API | `apps/cms/entries.go`：集合归属、字段提取、列表/详情/更新（白名单 + 409）、新建（克隆模板/清单/回滚）、删除（单页与导航引用保护、共用模板不误删）；`GET /pages` 增加 `collection`；`GET /assets` 增加服务端查询 | `go test ./apps/cms`（`entries_test.go` 全链路 + 公开站同步 + 删除保护 + 素材查询） |
 | S7 内容管理域与统一素材选择器 | `cms/views/content.js`、`cms/core.js`（`openAssetPicker` 重写 + `saveAll` 条目分支 + 深链 `urlIntent`）、`views/pages.js`（“结构化内容 →”跳转、表单输入脏标记修复）、`views/brand.js`、`views/assets.js`、`index.js`（五域标签）、CSS | `node --check`；Edge/Playwright 隔离实例两轮验收 |
 | S8 并发与文档 | `cmd/sitecreator/sqlite_tune.go`（WAL + 单连接 + busy_timeout）与并发单测；README、STATUS、API、DATA_MODEL、TODO、FEATURE_ACCEPTANCE、本计划 | `go test ./cmd/sitecreator`；完整 `make ci` + `golangci-lint`；文档与代码一致 |
+| S9 集合区块与动态列表 | `lib/rendering/collection_block.go`（标记、卡片渲染、空集合、样式注入）、`apps/cms/collection_blocks.go`（集合标注、列表区域识别与标记写入、绑定/解绑 API）、`views/pages.js`（表单“集合区块（动态列表）”面板、条数编辑、跳转内容管理）、`core.js`（`openContentCollection`） | `go test ./lib/rendering`（渲染/回退/空集合/本地化）、`go test ./apps/cms`（绑定→新建→公开收录→删除→解绑全链路）；`node --check`；Edge/Playwright 验收 |
 
 ## 二、红线摘录
 

@@ -64,6 +64,7 @@ type PageContent struct {
 	SchemaVersion string                      `json:"schema_version"`
 	Route         string                      `json:"route"`
 	Template      string                      `json:"template"`
+	Collection    string                      `json:"collection,omitempty"`
 	Title         string                      `json:"title"`
 	Description   string                      `json:"description,omitempty"`
 	Translations  map[string]PageLocalization `json:"translations,omitempty"`
@@ -82,8 +83,19 @@ type TextBlock struct {
 }
 
 type MirrorPage struct {
-	Template   string      `json:"template"`
-	TextBlocks []TextBlock `json:"text_blocks"`
+	Template         string            `json:"template"`
+	TextBlocks       []TextBlock       `json:"text_blocks"`
+	CollectionBlocks []CollectionBlock `json:"collection_blocks,omitempty"`
+}
+
+// CollectionBlock 把页面模板中的一个列表区域绑定到结构化内容集合。
+// 模板以 <!--CMS:collection:start:<key>--> 与 <!--CMS:collection:end:<key>--> 成对标记定位，
+// 标记之间的静态卡片作为未绑定或集合为空时的回退内容。
+type CollectionBlock struct {
+	Key        string `json:"key"`
+	Collection string `json:"collection"`
+	Limit      int    `json:"limit,omitempty"`
+	Title      string `json:"title,omitempty"`
 }
 
 // CollectionRecord 汇总分类页和其卡片条目。

@@ -201,6 +201,11 @@ export function openContentEntry(route) {
   switchTab('content');
 }
 
+export function openContentCollection(collection) {
+  state.pendingContent = { collection: collection || '', route: '' };
+  switchTab('content');
+}
+
 export function updateDirtyUI() {
   const ctx = state.ctx;
   if (!ctx || !ctx.el) return;

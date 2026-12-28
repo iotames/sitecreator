@@ -322,6 +322,11 @@ func (r *Renderer) renderMirrorRoute(w io.Writer, page PageContent, localized Pa
 	if NormalizeLocaleCode(locale) != NormalizeLocaleCode(defaultLocale) {
 		body = localizeMirrorHrefs(body, locale, defaultLocale)
 	}
+	if page.Mirror != nil {
+		body = applyCollectionBlocks(body, page.Mirror.CollectionBlocks, r.pages, r.mirrorTemplates, locale, defaultLocale)
+	} else {
+		body = regexpCollectionMarker.ReplaceAllString(body, "")
+	}
 	body = strings.ReplaceAll(body, cmsMarker("locale-switcher"), localeSwitcherHTML(page.Route, locale, site))
 	body = regexpLeftoverMark.ReplaceAllString(body, "")
 	_, err := io.WriteString(w, body)

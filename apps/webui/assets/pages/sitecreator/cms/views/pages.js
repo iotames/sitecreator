@@ -6,7 +6,7 @@
       pageByRoute, pageBlocks, findBlock, translationOf, resolvedBlockValue,
         markPageDirty, markSiteDirty, updateDirtyUI, onUiRefresh, loadPage, loadRevisions, restorePageRevision,
           blockEntries, applySlotBinding, uploadAsset, syncUrl, VIEWPORT_WIDTHS,
-          openAssetPicker, openContentEntry, isDirty,
+          openAssetPicker, openContentEntry, openContentCollection, isDirty, saveAll, updatePageSummary,
           } from '../core.js';
 
 const view = {
@@ -840,6 +840,10 @@ function formHTML() {
       <div class="cms-panel-head"><strong>结构化区块</strong><button type="button" class="btn btn-sm" data-action="add-section"${disabled}>新增区块</button></div>
       <div id="cmsw-form-sections">${sectionsHTML}</div>
     </div>
+    <div class="cms-subgrid" style="margin-top:14px">
+      <div class="cms-panel-head"><strong>集合区块（动态列表）</strong><span class="muted">绑定后新建/删除条目自动更新本页列表</span></div>
+      <div id="cmsw-collection-blocks">${collectionBlocksHTML(disabled)}</div>
+    </div>
     <details class="cms-advanced">
       <summary>高级 JSON（完整页面文档：sections / mirror / translations）</summary>
       <div class="cms-inline-hint">修改后点击“应用 JSON”，再点击顶部“保存并发布”。</div>
@@ -851,6 +855,79 @@ function formHTML() {
       <div>${revisions}</div>
     </div>
   </div>`;
+}
+
+function collectionBlockLabel(key) {
+  const found = (state.collections || []).find((item) => item.key === key);
+  return found ? found.label : key;
+}
+
+function collectionBlocksHTML(disabled) {
+  const blocks = state.draft && state.draft.mirror && Array.isArray(state.draft.mirror.collection_blocks)
+    ? state.draft.mirror.collection_blocks : [];
+  const rows = blocks.map((block) => `<div class="cms-row cms-collection-row" data-collection-key="${esc(block.key)}">
+      <div class="cms-mirror-meta"><strong>${esc(collectionBlockLabel(block.collection))}动态列表</strong><code>${esc(block.key)}</code></div>
+      <label class="form-field"><span>最多显示条数（0 = 不限制）</span><input class="input" type="number" min="0" max="48" data-collection-limit="${esc(block.key)}" value="${esc(block.limit || 0)}"${disabled}></label>
+      <div class="cmsv-selected-actions">
+        <button type="button" class="btn btn-sm" data-action="collection-open-content" data-collection="${esc(block.collection)}"${disabled}>管理${esc(collectionBlockLabel(block.collection))}条目 →</button>
+        <button type="button" class="btn btn-sm" data-action="collection-unbind" data-key="${esc(block.key)}"${disabled}>取消动态收录（恢复静态）</button>
+      </div>
+    </div>`).join('') || '<div class="cms-inline-hint">本页还没有绑定集合区块。绑定后，列表卡片由内容管理中的条目自动生成；新建或删除条目会同步到本页。</div>';
+  const options = (state.collections || []).filter((item) => ['products', 'product-categories', 'articles'].includes(item.key))
+    .map((item) => `<option value="${esc(item.key)}">${esc(item.label)}（${esc(item.count)} 条）</option>`).join('');
+  return `${rows}
+    <div class="cms-mirror-tools">
+      <select class="select" id="cmsw-collection-select" aria-label="选择要绑定的集合">${options}</select>
+      <button type="button" class="btn btn-sm" data-action="collection-bind"${disabled}>绑定本页列表</button>
+    </div>`;
+}
+
+async function bindCollectionBlock(collection) {
+  if (!state.page || !state.draft || !isWritable() || !collection) return;
+  if (state.pageDirty && !(await saveAll())) return;
+  try {
+    const data = await state.ctx.api.post('/api/sitecreator/cms/content/collection-blocks/bind', {
+      collection, limit: 12, base_version: state.pageVersion,
+    }, { query: { project: state.project, route: state.page.route }, loadingText: '绑定集合区块中…' });
+    if (!state.alive) return;
+    state.page = data.item;
+    state.pageVersion = data.item.version;
+    state.draft = clone(data.item.document);
+    state.pageDirty = false;
+    updatePageSummary(data.item);
+    state.canvasNonce += 1;
+    state.ctx.notify.success('已绑定' + collectionBlockLabel(collection) + '动态列表：新建或删除条目会自动更新本页列表');
+    renderStage(true);
+    if (state.viewMode === 'visual') loadFrame(true);
+    updateDirtyUI();
+  } catch (err) {
+    if (state.alive) state.ctx.notify.error('绑定失败：' + errorText(err));
+  }
+}
+
+async function unbindCollectionBlock(key) {
+  if (!state.page || !isWritable() || !key) return;
+  if (!window.confirm('取消后本页恢复为静态卡片，之后新建或删除条目不会再自动更新本页。确定取消“' + key + '”的动态收录吗？')) return;
+  if (state.pageDirty && !(await saveAll())) return;
+  try {
+    const data = await state.ctx.api.del('/api/sitecreator/cms/content/collection-blocks', {
+      query: { project: state.project, route: state.page.route, key, base_version: state.pageVersion },
+      loadingText: '取消绑定中…',
+    });
+    if (!state.alive) return;
+    state.page = data.item;
+    state.pageVersion = data.item.version;
+    state.draft = clone(data.item.document);
+    state.pageDirty = false;
+    updatePageSummary(data.item);
+    state.canvasNonce += 1;
+    state.ctx.notify.success('已取消动态收录，本页恢复静态卡片');
+    renderStage(true);
+    if (state.viewMode === 'visual') loadFrame(true);
+    updateDirtyUI();
+  } catch (err) {
+    if (state.alive) state.ctx.notify.error('取消绑定失败：' + errorText(err));
+  }
 }
 
 function splitLines(value) {
@@ -905,6 +982,12 @@ function syncFormDraft() {
       }
     });
   }
+  const collectionBlocks = state.draft.mirror && Array.isArray(state.draft.mirror.collection_blocks) ? state.draft.mirror.collection_blocks : [];
+  view.host.querySelectorAll('[data-collection-limit]').forEach((input) => {
+    const block = collectionBlocks.find((item) => item.key === input.dataset.collectionLimit);
+    if (!block) return;
+    block.limit = Math.max(0, Math.min(48, Number(input.value) || 0));
+  });
 }
 function renderStage(force) {
   const stage = view.host && view.host.querySelector('#cmsw-pages-stage');
@@ -1014,6 +1097,20 @@ function handleClick(event) {
     openContentEntry(button.dataset.route || (state.page && state.page.route) || '');
     return;
   }
+  if (action === 'collection-bind') {
+    const select = view.host.querySelector('#cmsw-collection-select');
+    void bindCollectionBlock(select ? select.value : '');
+    return;
+  }
+  if (action === 'collection-unbind') { void unbindCollectionBlock(button.dataset.key || ''); return; }
+  if (action === 'collection-open-content') {
+    if (isDirty()) {
+      state.ctx.notify.error('请先保存或放弃当前修改，再前往内容管理');
+      return;
+    }
+    openContentCollection(button.dataset.collection || '');
+    return;
+  }
   if (action === 'apply-json') { applyJson(); return; }
   if (action === 'reload-revisions') { void loadRevisions().then(() => renderStage(true)); return; }
   if (action === 'restore-revision') { void restorePageRevision(Number(button.dataset.version)); return; }
@@ -1084,7 +1181,7 @@ function applyJson() {
 function handleInput(event) {
   const target = event.target;
   if (!target) return;
-  if (target.closest && target.closest('#cmsw-form-sections, #cmsw-form-blocks, .cms-editor-head, #cmsw-form-title, #cmsw-form-desc')) {
+  if (target.closest && target.closest('#cmsw-form-sections, #cmsw-form-blocks, #cmsw-collection-blocks, .cms-editor-head, #cmsw-form-title, #cmsw-form-desc')) {
     syncFormDraft();
     markPageDirty();
     return;

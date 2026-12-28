@@ -122,6 +122,8 @@ func (m *Module) Register(reg module.Registrar) error {
 		{"GET /api/sitecreator/cms/content/entry", PermissionRead, http.HandlerFunc(m.handleGetEntry)},
 		{"PUT /api/sitecreator/cms/content/entry", PermissionWrite, http.HandlerFunc(m.handleUpdateEntry)},
 		{"DELETE /api/sitecreator/cms/content/entry", PermissionWrite, http.HandlerFunc(m.handleDeleteEntry)},
+		{"POST /api/sitecreator/cms/content/collection-blocks/bind", PermissionWrite, http.HandlerFunc(m.handleBindCollectionBlock)},
+		{"DELETE /api/sitecreator/cms/content/collection-blocks", PermissionWrite, http.HandlerFunc(m.handleUnbindCollectionBlock)},
 	}
 	for _, route := range routes {
 		if err := reg.Handle(route.pattern, m.protected(route.perm, route.handler)); err != nil {

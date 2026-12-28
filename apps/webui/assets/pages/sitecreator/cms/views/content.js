@@ -268,7 +268,7 @@ function openCreateModal() {
       <input class="input" id="cmsw-create-slug" type="text" maxlength="60" placeholder="例如：new-jacquard-knit" autocomplete="off">
       <span class="cmsv-inline-hint" id="cmsw-create-route">访问路径：${esc(routePrefix)}…</span>
     </div>
-    <div class="cmsv-notice">新条目会基于同集合中已有页面复制一份模板与文案，生成独立访问页面并立即上线；创建后可在此修改结构化字段，并前往页面装修完善正文与图片。如需让它出现在首页、分类或博客列表页，请在页面装修中编辑对应列表页添加入口。</div>
+    <div class="cmsv-notice">新条目会基于同集合中已有页面复制一份模板与文案，生成独立访问页面并立即上线；创建后可在此修改结构化字段，并前往页面装修完善正文与图片。已在页面装修中绑定集合区块的列表页（如首页产品区、博客列表）会自动收录新条目，无需手工加卡片；未绑定的静态列表可在页面装修 → 表单 →「集合区块（动态列表）」一键绑定。</div>
     <div class="cmsw-create-foot">
       <button type="button" class="btn btn-sm" data-create-close>取消</button>
       <button type="button" class="btn btn-primary btn-sm" id="cmsw-create-submit">创建条目</button>
@@ -336,7 +336,7 @@ function openCreateModal() {
 async function deleteCurrentEntry() {
   const entry = state.entry;
   if (!entry || !entry.deletable) return;
-  if (!window.confirm(`确认删除条目“${entry.title}”？\n\n该条目的页面模板与内容将被移除，公开站点对应页面将下线；其它页面（首页、分类、博客列表等）中指向它的链接需在页面装修中同步调整。该操作不可恢复。`)) return;
+  if (!window.confirm(`确认删除条目“${entry.title}”？\n\n该条目的页面模板与内容将被移除，公开站点对应页面将下线；已绑定集合区块的列表页会自动移除其卡片，静态页面中手工添加的链接需在页面装修中同步调整。该操作不可恢复。`)) return;
   try {
     await state.ctx.api.del('/api/sitecreator/cms/content/entry', { query: { project: state.project, route: entry.route } });
     if (!state.alive) return;
