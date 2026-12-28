@@ -86,7 +86,7 @@ Page Composition 与复用内容分离：Page 有序引用 Section，Section 引
 
 ### 当前已落地的 Jianye CMS 表
 
-当前 CMS 闭环使用 SQLite 的五个显式表，DDL 位于 `internal/cmsstore/sqlite/sitecreator/`：
+当前 CMS 闭环使用 SQLite 的六个显式表，DDL 位于 `internal/cmsstore/sqlite/sitecreator/`：
 
 | 表 | 字段与约束 | 说明 |
 |---|---|---|
@@ -128,6 +128,23 @@ CMS 版本与流转规则：
 `lib/agent` 只包含领域模型和 Repository Port；SQLite SQL Adapter 位于 `internal/agentstore`。Session 状态与生命周期 Event 必须事务原子提交。Event 在 Session 内按唯一、单调 Sequence 追加；Checkpoint 不得超出已提交序列，Replay 必须拒绝事件缺口和错误 Scope。
 
 EasyAdmin 是唯一通用 Task Engine；SiteCreator 只持有 AgentTaskLink 和业务状态，不另建 Scheduler。
+
+### 管理后台智能助手对话表
+
+`internal/agentchatstore` 在同一个 SQLite 数据库上幂等创建三张表（DDL 位于 `internal/agentchatstore/sqlite/sitecreator/`），与 `sc_agent_*` 通用 Agent 表相互独立：
+
+| 表 | 字段与约束 | 说明 |
+|---|---|---|
+| `sc_chat_session` | `id TEXT PRIMARY KEY`、`project_key`、`title`、`created_by`、`created_at`、`updated_at`；索引 `(project_key, updated_at DESC)` | 一次智能助手对话会话；标题为空时默认“新的对话”，首条消息会截断更新标题。 |
+| `sc_chat_message` | `id TEXT PRIMARY KEY`、`session_id`、`seq INTEGER`、`role CHECK IN ('user','assistant')`、`content`、`run_id`、`created_at`；唯一索引 `(session_id, seq)` | 会话消息流，按 `seq` 升序；保存用户消息、助手最终回复与回滚提示。 |
+| `sc_chat_run` | `id TEXT PRIMARY KEY`、`session_id`、`status CHECK IN ('running','succeeded','failed','cancelled')`、`prompt`、`context_json`、`thread_id`、`events_json`、`changes_json`、`reply`、`error`、`snapshot_dir`、`rollback_ready INTEGER`、`rollback_reason`、`created_by`、`started_at`、`finished_at`；索引 `(session_id, started_at DESC)` | 一次 Codex 执行记录：`events_json` 是事件时间线（最多 500 条），`changes_json` 是文件变更清单（`{path, action: add\|modify\|delete, size, backup}`），`snapshot_dir` 指向 `data/agent-chat/snapshots/<runID>/`。`cms_rollback_ready` 不落库，读取会话详情时按同目录 `cms.json` 是否存在计算。 |
+
+智能助手快照与回滚语义：
+
+- 运行前对 `templates/**`、`static/**`（备份排除大体积 `static/source/**`）与 `runtime-manifest.json` 生成指纹清单，并把可回滚文件复制到 `data/agent-chat/snapshots/<runID>/before/`；同时用 `sitecreator export` 导出 CMS 快照到同目录 `cms.json`。
+- 运行结束后按前后清单计算 `changes_json`；若有改动或删除位于 `static/source/**`、缺少运行前备份、单文件超过 20 MB 或本次改动总量超过 200 MB，则该次运行仍可查看，但 `rollback_ready=false` 且回滚返回 409 并给出原因。
+- 回滚先按变更清单恢复/删除文件（`modify`/`delete` 写回备份，`add` 删除新增文件），再通过 `sitecreator import --replace` 恢复 CMS 并重建 `dist/`、同步站点内容文件；路径一律经 `safeJoin` 校验不得越出站点目录。
+- 服务启动时 `FailInterruptedRuns` 把残留的 `running` 记录标记为 `failed`（“服务重启，运行已中断”），避免界面永久等待。
 
 ### Runtime、Quality、Release 与 Integration
 

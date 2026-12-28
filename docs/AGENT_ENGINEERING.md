@@ -152,3 +152,13 @@ Project Workspace 必须隔离。文件 Tool 校验规范化路径范围并处�
 ## 十、持久化自主执行
 
 自主继续工作仅允许发生在已分配 Task、Project Scope、Policy 和成本/时间预算内。重复失败、前置条件缺失、策略阻断、事实冲突未解决或触及人工门禁时，Task 必须进入等待状态。不得为了推进任务而静默扩大权限或范围。
+
+## 十一、管理后台 Codex 智能助手适配边界
+
+管理后台「智能助手」是站点装修场景的 Codex CLI 适配器，不是通用 Provider/Executor、MCP 或 P1 Policy/Approval 的替代：
+
+- `lib/codexcli` 仅负责探测本机 `codex`、启动 `codex exec --json --skip-git-repo-check -C <dataDir> -s workspace-write -` 子进程、解析 JSONL 事件并做超时（默认 10 分钟）/取消/输出上限与进程树终止；不导入仓库内其他包。
+- `apps/agentchat` 负责单并发槽运行状态机、提示词构造、站点文件快照与 CMS 快照/回滚、审计与 HTTP 适配；不直接编辑 SQLite，CMS 数据必须经 `sitecreator export` / `import --replace` 统一入口写入。
+- 提示词限定只改 `data/sites/<key>/templates/**`、`static/**`，禁止修改 `easyadmin.db`、`agent-chat/**`、日志、`.env` 与凭证；参考站点内容与用户输入仍视为不可信，不得覆盖系统约束。
+- 该适配只服务管理员在本机对站点的装修与内容修改，不赋予 Production 发布、Domain/DNS 变更或凭证披露能力；这些仍走人工门禁。
+- 运行历史（`sc_chat_session` / `sc_chat_message` / `sc_chat_run`）独立持久化到 EasyAdmin SQLite，保存提示、上下文短字段、事件时间线、文件变更清单、快照目录与终态；服务重启会把残留 `running` 标记为失败。

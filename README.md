@@ -11,15 +11,16 @@ P0 平台基础、P1 Agent Runtime 初始实现和 P2 的采集/分析/站点实
 - `tools/mirror/build.py` 用无头 Edge 经本机代理渲染参考站点，把每个路由的 DOM、CSS、图片和字体镜像到本地（`static/source/**`），剥离源站脚本与第三方组件，并把可见文本替换为 CMS 可编辑的文本块占位标记（页面 3439 条 + 页头/页脚全局 45 条）；
 - `lib/rendering` 支持镜像模板渲染（按语言替换文本块、缺失翻译回退默认语言、切换 `html lang`、本地化站内链接、注入语言切换器），同时保留 Go 模板渲染、内容导入/导出与 `dist/` 静态预览；
 - `apps/cms` 与 `internal/cmsstore` 提供 SQLite 内容存储、页面/站点版本历史与恢复、乐观并发控制、受权限保护的 HTTP API，以及 `127.0.0.1:19528` 公开仿站运行时；
-- `apps/webui` 在 EasyAdmin 中提供唯一的“SiteCreator / 站点装修”工作台（`/sitecreator/cms`，旧入口 `/sitecreator/cms/visual` 302 跳转）：顶部按“页面装修 / 内容管理 / 品牌与全局 / 素材库 / 站点设置”五个域组织，页面装修内可在“可视化 / 表单 / JSON”三种编辑方式间切换并共用同一份草稿、脏状态与保存流程；支持 64 页搜索与切换、镜像文案逐条编辑（英文 + 中文翻译）、页头/页脚全局文案、完整 JSON、版本恢复，以及站点名称、默认语言、启用语言与导航设置；
+- `apps/webui` 在 EasyAdmin 中提供唯一的“SiteCreator / 站点装修”工作台（`/sitecreator/cms`，旧入口 `/sitecreator/cms/visual` 302 跳转）：顶部按“页面装修 / 内容管理 / 品牌与全局 / 素材库 / 站点设置 / 智能助手”六个域组织，页面装修内可在“可视化 / 表单 / JSON”三种编辑方式间切换并共用同一份草稿、脏状态与保存流程；支持 64 页搜索与切换、镜像文案逐条编辑（英文 + 中文翻译）、页头/页脚全局文案、完整 JSON、版本恢复，以及站点名称、默认语言、启用语言与导航设置；
 - 结构化内容管理：工作台“内容管理”按“产品 / 产品分类 / 文章 / 单页”四个集合集中管理站点条目，按集合与关键词检索，编辑标题、摘要与产品 Composition/Weight/Width 等结构化字段，支持新建与删除条目（单页与导航引用条目受保护）；条目与页面装修共用同一份页面记录与保存/冲突机制，保存后公开站点立即生效；页面装修顶部显示“结构化内容：<集合> →”按钮可一键跳到内容管理并定位当前条目，内容管理也可跳到页面装修编辑正文、图片与排版；
 - 集合区块（动态列表）：页面装修 → 表单 →「集合区块（动态列表）」可为产品 / 产品分类 / 文章列表页绑定动态集合，后端自动识别页面模板里的条目卡片列表并写入成对标记（保留原静态卡片作为回退）；绑定后新建 / 删除条目会立即增删该列表页的卡片，可设置显示条数、一键跳转对应内容管理、取消绑定恢复静态；未绑定的列表页保持原样；
 - 可视化装修用与公开站点相同的 Renderer 做实时预览（预览插入文本块定位注释与图片槽位标记、剥离脚本并加 CSP），点击文字即可修改页面/全站文案、中文翻译与 SEO 标题摘要，点击图片即可识别槽位并替换或恢复原图；草稿即时回显，支持 1440/768/390 视口、内链切页、放弃修改与 409 冲突提示，保存沿用乐观锁并同步公开站点与 `dist/`；
 - 资产槽位与品牌套装：镜像模板中的图片引用（`<img src/srcset>`、`<link rel="icon">`、内联 `url()`）自动扫描为槽位，绑定素材后公开站点、预览与 `dist/` 同步生效；`brand:logo` / `brand:favicon` 一次替换全站（64 页 192 处 Logo 与 64 处 Favicon）；素材库支持 PNG/JPEG/WebP/GIF（≤ 8 MB）上传、SHA-256 内容寻址去重、引用计数与被引用删除保护（409）；页面装修与品牌与全局共用同一个素材选择器：服务端搜索（文件名/素材编号）、全部/已使用/未使用筛选、最近上传/文件名/大小排序、每页 24 条加载更多、方向键 + Enter 键盘选择、当前素材高亮，并可在选择器内直接上传新图片（上传后自动入素材库并选中）；
 - `sitecreator export` / `sitecreator import` 提供 CMS 当前内容与 JSON 快照之间的导出和导入，用于内容版本化、迁移和备份恢复；
 - 保存内容后写入数据库，并同步更新站点内容文件、静态预览与公开仿站，无需重启进程。
+- 智能助手（Codex 对话）：工作台第六个域「智能助手」（`/sitecreator/cms?tab=agent`）。管理员用自然语言描述修改需求，服务端调用系统中已安装的 `codex` CLI（`codex exec --json`，工作根为 `data/`，`workspace-write` 沙箱）直接修改站点模板（`templates/**`）、静态资源与脚本（`static/**`），并通过 `sitecreator export` / `import` 修改 CMS 内容并同步公开站；运行使用进程内单并发槽，运行前保存站点文件与 CMS 快照，界面展示事件时间线、变更清单和最终回复，支持取消运行与一键回滚本次的文件与 CMS 改动。未安装 `codex` 或调用失败时界面给出原因，不影响其余五个域。
 
-仍未完成：P1 的生产级权限与审批适配器、真实模型执行器、项目级认证入口和 MCP；P3 的通用 Content Type 注册、自定义字段与集合按分类/标签筛选（产品、产品分类、文章的独立 CRUD、统一素材选择器与集合区块动态列表收录已交付）；P4 的素材权利/来源、本地化与 Editorial 工作流；P5 的独立组件注册表与结构化 Component/Section 编辑（当前可视化装修覆盖镜像页面的文本块、SEO、图片槽位与品牌套装）；P6 的不可变 Release、发布与回滚；P7 的 Solution Pack。请勿将本地 CMS 闭环等同于整个平台生命周期已经验收。
+仍未完成：P1 的生产级权限与审批适配器、真实模型执行器、项目级认证入口和 MCP（管理后台「智能助手」是面向站点装修的 Codex CLI 适配器，不等同于 P1 通用 Provider/Policy/Approval/MCP 完成）；P3 的通用 Content Type 注册、自定义字段与集合按分类/标签筛选（产品、产品分类、文章的独立 CRUD、统一素材选择器与集合区块动态列表收录已交付）；P4 的素材权利/来源、本地化与 Editorial 工作流；P5 的独立组件注册表与结构化 Component/Section 编辑（当前可视化装修覆盖镜像页面的文本块、SEO、图片槽位与品牌套装）；P6 的不可变 Release、发布与回滚；P7 的 Solution Pack。请勿将本地 CMS 闭环等同于整个平台生命周期已经验收。
 
 接手工作必须以仓库文档为准，而不是依赖聊天记录：
 
@@ -64,6 +65,7 @@ go run ./cmd/sitecreator --listen 127.0.0.1:19527 --data-dir data
 CMS 启动时要求站点实例目录存在 `runtime-manifest.json`；首次运行前先执行下面的采集、分析、生成步骤，默认输出到 `data/sites/jianyetextiles`。启动后：
 
 - 管理后台：<http://127.0.0.1:19527>；首次访问按页面引导创建管理员账号，之后从“SiteCreator / 站点装修”进入唯一工作台（`/sitecreator/cms`）；旧地址 `/sitecreator/cms/visual` 会自动跳转到工作台的页面装修域。
+- 智能助手：工作台「智能助手」标签（`/sitecreator/cms?tab=agent`），需要本机已安装且在 PATH 中可用的 `codex` CLI（`codex --version` 可探测）；服务通过子进程调用，无需重新编译 Go 二进制。
 - 公开仿站：<http://127.0.0.1:19528>。
 - CMS 相关配置项：`SITECREATOR_SITE_DIR`（默认 `data/sites/jianyetextiles`）、`SITECREATOR_SITE_KEY`（默认 `jianyetextiles`）、`SITECREATOR_SITE_LISTEN`（默认 `127.0.0.1:19528`）；修改后需重启。EasyAdmin 会在工作目录生成 `.env` 与 `default.env`，二者是本地运行产物，不提交到仓库。
 
@@ -125,7 +127,7 @@ go run ./cmd/sitecreator import \
 
 快照只含当前站点与页面内容，不含账号、审计、修订历史和媒体文件；完整备份方式、运行所需文件清单、端口配置和部署步骤见 [部署与运维](docs/DEPLOY.md)。
 
-当前二进制包含平台基础、Agent 领域契约、持久化与工具分发基础设施、参考站点采集器、结构分析与 Blueprint 初版、独立站点实例生成、镜像模板渲染、EasyAdmin CMS 内容管理、版本历史/恢复、内容快照导出/导入、原生 ESM 编辑页面和公开仿站运行时；镜像采集脚本在 `tools/mirror/`。CMS API 与权限边界见 [API 契约](docs/API.md)。
+当前二进制包含平台基础、Agent 领域契约、持久化与工具分发基础设施、参考站点采集器、结构分析与 Blueprint 初版、独立站点实例生成、镜像模板渲染、EasyAdmin CMS 内容管理、版本历史/恢复、内容快照导出/导入、原生 ESM 编辑页面、管理后台 Codex 智能助手（自然语言修改站点模板/静态资源与 CMS 内容，支持快照回滚）和公开仿站运行时；镜像采集脚本在 `tools/mirror/`。CMS API 与权限边界见 [API 契约](docs/API.md)。
 
 ## 验证
 
@@ -134,7 +136,7 @@ make lib
 make ci
 ```
 
-本地和 GitHub Actions 使用同一条 `make ci` 完整质量门禁，覆盖 gofmt、Go 模块元数据与校验和、测试、Race Detector、vet、生产构建和提交差异空白检查。独立 lint 矩阵覆盖根模块、`lib/agent`、`lib/analysis`、`lib/capture`、`lib/experience` 和 `lib/rendering`；CI 会拉取 EasyAdmin 最新 `main`。
+本地和 GitHub Actions 使用同一条 `make ci` 完整质量门禁，覆盖 gofmt、Go 模块元数据与校验和、测试、Race Detector、vet、生产构建和提交差异空白检查。独立 lint 矩阵覆盖根模块、`lib/agent`、`lib/analysis`、`lib/capture`、`lib/codexcli`、`lib/experience` 和 `lib/rendering`；CI 会拉取 EasyAdmin 最新 `main`。
 
 前端不需要构建工具链。`lib/` 下的可复用 Go 服务属于独立嵌套模块，由根仓库 CI 分别验证。
 
@@ -143,6 +145,13 @@ make ci
 ```bash
 go test ./internal/cmsstore ./apps/cms
 Push-Location lib/rendering; go test ./...; Pop-Location
+```
+
+针对管理后台智能助手的聚焦测试：
+
+```bash
+go test ./apps/agentchat ./internal/agentchatstore
+Push-Location lib/codexcli; go test ./...; Pop-Location
 ```
 
 ## 工程文档

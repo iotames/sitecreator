@@ -13,10 +13,13 @@ import (
 	"time"
 
 	"github.com/iotames/easyadmin"
+	"github.com/iotames/easyadmin/infra/conf"
 	"github.com/iotames/easyadmin/kernel/module"
+	"github.com/iotames/sitecreator/apps/agentchat"
 	sitecms "github.com/iotames/sitecreator/apps/cms"
 	"github.com/iotames/sitecreator/apps/factory"
 	appwebui "github.com/iotames/sitecreator/apps/webui"
+	"github.com/iotames/sitecreator/internal/cmsstore"
 	"github.com/iotames/sitecreator/lib/agent"
 	"github.com/iotames/sitecreator/lib/analysis"
 	"github.com/iotames/sitecreator/lib/capture"
@@ -42,6 +45,16 @@ func run(ctx context.Context) (runErr error) {
 		runErr = errors.Join(runErr, supervisor.Stop(shutdownCtx))
 	}()
 
+	// 读取与 EasyAdmin 相同的配置来源（命令行 > 环境变量 > .env），用于确定智能助手的工作目录。
+	dataDir := "data"
+	if cfgManager, cfgErr := conf.Load(os.Args[1:]); cfgErr == nil {
+		if resolved := strings.TrimSpace(cfgManager.Current().DataDir); resolved != "" {
+			dataDir = resolved
+		}
+	}
+
+	var cmsModule *sitecms.Module
+	var cmsStore *cmsstore.Store
 	app := easyadmin.New().
 		UseFactory(func(deps easyadmin.RuntimeDeps) (module.Module, error) {
 			if err := tuneSQLite(deps.DB); err != nil {
@@ -50,7 +63,30 @@ func run(ctx context.Context) (runErr error) {
 			return factory.NewWithRuntime(toolRegistry, executorRegistry, deps.DB, deps.Tasks)
 		}).
 		UseFactory(func(deps easyadmin.RuntimeDeps) (module.Module, error) {
-			return sitecms.New(deps.DB, deps.Logger)
+			m, err := sitecms.New(deps.DB, deps.Logger)
+			if err == nil {
+				cmsModule = m
+				cmsStore = m.Store()
+			}
+			return m, err
+		}).
+		UseFactory(func(deps easyadmin.RuntimeDeps) (module.Module, error) {
+			return agentchat.New(deps.DB, deps.Logger, agentchat.Options{
+				DataDir: dataDir,
+				CMS:     cmsStore,
+				SiteDir: func() string {
+					if cmsModule != nil {
+						return cmsModule.SiteDir()
+					}
+					return ""
+				},
+				ProjectKey: func() string {
+					if cmsModule != nil {
+						return cmsModule.ProjectKey()
+					}
+					return ""
+				},
+			})
 		}).
 		WithWebAssets(appwebui.Assets())
 	return app.Run(ctx)

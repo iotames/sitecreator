@@ -13,12 +13,13 @@
 - P2/STEP2 Web 检查（HTTP + 浏览器采集）与 `lib/analysis` 结构分析初版、P2/STEP5 Jianye 仿站采集与重建基线：`lib/capture`、`lib/analysis`、`lib/rendering`、`tools/mirror/build.py`。
 - Jianye 本地 CMS 闭环与内容运维：镜像模板 + 文本块编辑（64 路由、中英双语）、SQLite 版本历史与恢复、CMS API/WebUI、公开运行时与 `dist/` 同步、`sitecreator export` / `import` 内容快照（`docs/DEPLOY.md`）。
 - CMS 单一工作台、结构化内容 CRUD 与品牌资产套装（2026-12-28）：唯一入口 `/sitecreator/cms`（旧 `/sitecreator/cms/visual` 302）五域标签（页面装修 / 内容管理 / 品牌与全局 / 素材库 / 站点设置），页面装修内可视化/表单/JSON 三模式共用草稿与保存；产品 / 产品分类 / 文章 / 单页四个集合的条目列表、字段编辑、新建与删除，与页面装修共用同一份页面记录并可双向跳转；模板图片槽位扫描与替换、`brand:logo` / `brand:favicon` 品牌套装、素材库上传/去重/引用保护、统一素材选择器（服务端搜索/筛选/排序/分页/键盘/弹窗内上传）；SQLite 组合根 WAL + 单连接 + busy_timeout（`docs/plan/CMS_WORKBENCH_DESIGN_PLAN.md`、`CMS_WORKBENCH_IMPL_PLAN.md`）。集合区块（动态列表收录）：页面装修 → 表单可为产品/产品分类/文章列表页绑定集合，后端自动识别模板列表容器写入成对标记并保留静态回退，渲染时生成卡片，新建/删除条目自动增删列表卡片，可设显示条数、跳转内容管理、取消绑定恢复静态（`apps/cms/collection_blocks.go`、`lib/rendering/collection_block.go`）。
+- 管理后台 Codex 智能助手（2026-12-28）：工作台第六域「智能助手」（`/sitecreator/cms?tab=agent`），本机 `codex` CLI 子进程（`codex exec --json`，`data/` 工作根，`workspace-write`）以自然语言修改 `templates/**`、`static/**` 并通过 `sitecreator export` / `import` 修改 CMS 内容；单并发槽、运行前站点文件与 CMS 快照、变更清单、事件时间线、取消运行与一键回滚；`lib/codexcli`、`internal/agentchatstore`（`sc_chat_*` 三表）、`apps/agentchat`（7 个 API）、`cms/views/agent.js`；真实 Codex 隔离验收文件修改/回滚 10/10、CMS 修改/回滚 10/10（`docs/plan/AGENT_WORKBENCH_DESIGN_PLAN.md`、`AGENT_WORKBENCH_IMPL_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`）。
 
 ### 在办 STEP
 
 | # | STEP | 内容 | 依赖 | 状态 |
 |---|---|---|---|---|
-| 1 | P1_AGENT_RUNTIME/STEP3_TOOL_DISPATCH_POLICY.md | 中央 Tool Dispatcher、Schema 校验与 Policy | STEP1–2 | 实施中(核心路径、严格 JSON Schema、幂等预留、Policy 决定与 ToolExecution 持久化已实现；真实 Policy 适配器、Approval Verifier、ToolExecution 事件流与 fuzz 测试待补) |
+| 1 | P1_AGENT_RUNTIME/STEP3_TOOL_DISPATCH_POLICY.md | 中央 Tool Dispatcher、Schema 校验与 Policy | STEP1–2 | 实施中(核心路径、严格 JSON Schema、幂等预留、Policy 决定与 ToolExecution 持久化已实现；真实 Policy 适配器、Approval Verifier、ToolExecution 事件流与 fuzz 测试待补；管理后台「智能助手」是独立的 Codex CLI 站点装修适配器，不改变本行状态) |
 | 2 | P1_AGENT_RUNTIME/STEP4_TASK_CENTER_HANDOFF.md | EasyAdmin Task Center 交接与恢复 | STEP2–3 | 实施中(适配器已下沉 `internal/agenttask` 并纳入架构测试；真实 PersistedCenter/SQLite 端到端、重启与取消验证待补) |
 | 3 | P1_AGENT_RUNTIME/STEP5_MCP_ADAPTER.md | MCP Adapter 与统一能力入口 | STEP3–4 | 待实施 |
 | 4 | P2_DISCOVERY/STEP1_SOURCE_REGISTRY_SSRF.md | 来源登记与采集范围 | — | 实施中(`lib/capture` 已承载采集参数与范围规则；来源登记持久化待接入) |

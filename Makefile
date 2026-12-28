@@ -1,7 +1,7 @@
 .PHONY: lib fmt fmt-check tidy tidy-check mod-verify test race vet build diff-check ci check
 
-GOFMT_PATHS := cmd apps internal lib/agent lib/analysis lib/capture lib/experience lib/rendering
-GO_MODULES := . lib/agent lib/analysis lib/capture lib/experience lib/rendering
+GOFMT_PATHS := cmd apps internal lib/agent lib/analysis lib/capture lib/codexcli lib/experience lib/rendering
+GO_MODULES := . lib/agent lib/analysis lib/capture lib/codexcli lib/experience lib/rendering
 
 # Pull easyadmin and its nested submodules to the latest main, then record HEAD in lib.lock.
 lib:

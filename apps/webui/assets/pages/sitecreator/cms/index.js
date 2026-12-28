@@ -1,6 +1,6 @@
-﻿/**
+/**
  * 站点装修工作台入口：唯一菜单入口（/sitecreator/cms）。
- * 顶部域标签切换 页面装修 / 品牌与全局 / 素材库 / 站点设置；草稿、脏状态、保存与冲突处理由 core 统一编排。
+ * 顶部域标签切换 页面装修 / 内容管理 / 品牌与全局 / 素材库 / 站点设置 / 智能助手；草稿、脏状态、保存与冲突处理由 core 统一编排。
  */
 import {
   state, isDirty, saveAll, discardAll, reloadFromServer, loadSites, selectSite, renderChrome, syncUrl,
@@ -10,8 +10,9 @@ import * as contentView from './views/content.js';
 import * as brandView from './views/brand.js';
 import * as assetsView from './views/assets.js';
 import * as settingsView from './views/settings.js';
+import * as agentView from './views/agent.js';
 
-const VIEWS = { pages: pagesView, content: contentView, brand: brandView, assets: assetsView, settings: settingsView };
+const VIEWS = { pages: pagesView, content: contentView, brand: brandView, assets: assetsView, settings: settingsView, agent: agentView };
 
 let viewCleanup = null;
 
@@ -28,6 +29,7 @@ function chromeHTML() {
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="brand">品牌与全局</button>
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="assets">素材库</button>
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="settings">站点设置</button>
+          <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="agent">智能助手</button>
         </nav>
         <div class="cmsw-chrome-actions">
           <span id="cmsw-dirty" class="cmsw-dirty cmsw-hidden">有未保存修改</span>

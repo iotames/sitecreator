@@ -52,11 +52,14 @@ SiteCreator 不是网站专用生成器、加 AI Chat 的普通 CMS、万能低�
 cmd/sitecreator                         唯一组合根
   +-- apps/                             平台应用、HTTP Adapter、人工 UI
         +-- cms/                        站点 CMS API 与公开仿站运行时
+        +-- agentchat/                  管理后台 Codex 智能助手（对话 API、运行编排、快照回滚）
         +-- webui/                      EasyAdmin CMS 原生 ESM 页面
   +-- internal/
         +-- cmsstore/                   CMS SQLite Repository
+        +-- agentchatstore/             智能助手对话/消息/运行 SQLite Repository
   +-- lib/
         +-- agent/                      Agent 契约和通用执行服务
+        +-- codexcli/                   本机 Codex CLI 探测与 exec --json 子进程适配器（仅标准库）
         +-- experience/                 Experience Kind 和 Blueprint
         +-- discovery/                  后续多源发现和证据
         +-- capture/                    参考站点采集
@@ -110,7 +113,7 @@ Blueprint 描述目标、Audience、Journey、IA、领域数据、Design System�
 
 开发环境保存后按版本使缓存失效，Preview 无需前端 Build、Go 重编译或通常意义上的进程重启即可看到变化。Production 只读取不可变 Release Snapshot。Visual Editor 修改结构化模型，不执行从参考网站抓取的不可信代码。
 
-当前已落地站点与页面内容的结构化编辑、SQLite 版本历史/恢复、EasyAdmin CMS 页面、CMS API 与公开仿站运行时。Jianye 仿站使用镜像模板：`tools/mirror/build.py` 把参考站点 DOM 离线转换为本地 `templates/mirror/*.html`（源站脚本、内联事件处理器已剥离，资源改写为本地文件，交互由 `static/js/mirror.js` 提供），可见文本替换为 `@@CMS:<key>@@` 文本块占位，由 `lib/rendering` 在渲染时按语言替换并转义。保存页面后数据库版本变化会触发渲染器刷新，并将内容写回站点实例和 `dist/`。独立 Component Registry、完整主题/组件编辑、不可变 Release 与发布回滚仍未实现。
+当前已落地站点与页面内容的结构化编辑、SQLite 版本历史/恢复、EasyAdmin CMS 页面、CMS API 与公开仿站运行时。Jianye 仿站使用镜像模板：`tools/mirror/build.py` 把参考站点 DOM 离线转换为本地 `templates/mirror/*.html`（源站脚本、内联事件处理器已剥离，资源改写为本地文件，交互由 `static/js/mirror.js` 提供），可见文本替换为 `@@CMS:<key>@@` 文本块占位，由 `lib/rendering` 在渲染时按语言替换并转义。保存页面后数据库版本变化会触发渲染器刷新，并将内容写回站点实例和 `dist/`。独立 Component Registry、完整主题/组件编辑、不可变 Release 与发布回滚仍未实现。管理后台另提供「智能助手」域：`apps/agentchat` 通过 `lib/codexcli` 调用本机 Codex CLI 子进程（工作根 `data/`，`workspace-write` 沙箱），以自然语言修改站点模板、静态资源与脚本，并经 `sitecreator export` / `import` 修改 CMS 数据；运行使用单并发槽与运行前文件/CMS 快照，支持取消与回滚。该适配器是站点装修场景的显式窄入口，不替代 P1 通用 Provider/Executor/Policy/Approval/MCP，也不允许直接改数据库或执行参考站不可信脚本。
 
 ## 十、数据归属
 
@@ -128,4 +131,4 @@ Git 保存源码、Template、Component、Manifest、Schema 和 Migration；Data
 
 ## 十二、当前实现状态
 
-P0 平台基础、P1 Agent Runtime 初始实现和 P2 采集/分析/站点实例初版已进入 `main`。当前 `main` 已补齐 Jianye 本地 CMS 闭环：SQLite 内容与版本、EasyAdmin 管理页面、公开仿站动态渲染及 `dist/` 同步。P1 生产 Policy/Approval、真实 Provider Executor、认证任务入口、MCP 与更完整故障恢复仍需完成；P4–P7 的完整内容治理、组件体系、质量发布与 Solution Pack 仍按计划推进。
+P0 平台基础、P1 Agent Runtime 初始实现和 P2 采集/分析/站点实例初版已进入 `main`。当前 `main` 已补齐 Jianye 本地 CMS 闭环：SQLite 内容与版本、EasyAdmin 管理页面、公开仿站动态渲染及 `dist/` 同步。当前 `main` 还包含管理后台 Codex 智能助手（`lib/codexcli`、`internal/agentchatstore`、`apps/agentchat`），作为站点装修的 Codex CLI 适配器。P1 生产 Policy/Approval、真实 Provider Executor、认证任务入口、MCP 与更完整故障恢复仍需完成；P4–P7 的完整内容治理、组件体系、质量发布与 Solution Pack 仍按计划推进。

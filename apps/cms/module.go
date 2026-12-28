@@ -79,6 +79,14 @@ func (m *Module) Manifest() module.Manifest {
 	}
 }
 
+// Store 返回 CMS 模块持有的唯一存储实例，供组合根在同一数据库上显式复用它。
+func (m *Module) Store() *cmsstore.Store {
+	if m == nil {
+		return nil
+	}
+	return m.store
+}
+
 // Declare 登记站点工作目录、项目标识和公开监听地址；变更后需要重启进程。
 func (m *Module) Declare(reg module.ConfigRegistrar) error {
 	if err := reg.Register(m.siteDir, "SITECREATOR_SITE_DIR", *m.siteDir, "站点实例目录",
@@ -153,6 +161,12 @@ func (m *Module) siteDirValue() string {
 	}
 	return filepath.Clean(strings.TrimSpace(*m.siteDir))
 }
+
+// SiteDir 返回当前站点实例目录（配置回填后的最终值），供其他应用模块只读引用。
+func (m *Module) SiteDir() string { return m.siteDirValue() }
+
+// ProjectKey 返回当前站点项目标识。
+func (m *Module) ProjectKey() string { return m.siteKeyValue() }
 
 func (m *Module) siteKeyValue() string {
 	if m != nil && m.siteKey != nil && strings.TrimSpace(*m.siteKey) != "" {

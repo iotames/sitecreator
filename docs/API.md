@@ -40,6 +40,22 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 | GET | /api/sitecreator/cms/content/entry | 按 `route` 读取条目：标题、摘要、白名单结构化字段、`created`、`deletable` / `delete_block_reason` | 已实现 |
 | PUT | /api/sitecreator/cms/content/entry | 更新条目：`{ "base_version": n, "title": "...", "description": "...", "fields": { "<key>": "..." } }`；未知字段 422，旧版本 409 | 已实现 |
 | DELETE | /api/sitecreator/cms/content/entry | 删除产品/产品分类/文章条目（同步页面记录、清单路由与镜像模板，公开站随之下线）；单页与站点导航引用的条目返回 422 | 已实现 |
+| GET | /api/sitecreator/agent-chat/status | 探测本机 `codex` CLI 是否可用及版本（`available`、`version`、`reason`） | 已实现 |
+| GET | /api/sitecreator/agent-chat/sessions | 列出当前项目最近的智能助手会话（`project`、`limit`≤100） | 已实现 |
+| POST | /api/sitecreator/agent-chat/session | 创建会话 `{ "title": "..." }` | 已实现 |
+| GET | /api/sitecreator/agent-chat/session | 读取会话详情（`?id=`）：消息、运行记录（事件时间线、文件变更清单、回滚状态、`cms_rollback_ready`） | 已实现 |
+| POST | /api/sitecreator/agent-chat/message | 发送消息并启动一次运行 `{ "session_id", "text", "context": { "tab", "route", "locale", "page_title", "selected" } }`；已有运行中任务返回 409 | 已实现 |
+| POST | /api/sitecreator/agent-chat/cancel | 取消运行 `{ "run_id" }`（终止 Codex 进程树） | 已实现 |
+| POST | /api/sitecreator/agent-chat/rollback | 回滚运行的站点文件与 CMS 快照 `{ "run_id" }`；快照不可用或运行中返回 409 | 已实现 |
+
+### 智能助手接口规则
+
+- 7 个接口复用 EasyAdmin 会话与 CMS 权限：只读接口需要 `sitecreator.cms.read`，写接口需要 `sitecreator.cms.write`；未认证返回 401，无权限返回 403。
+- 写接口校验 `X-Requested-With: fetch` 与同源 `Origin`/`Referer`（失败 403 `AUTH_CSRF_INVALID`）；运行、取消与回滚写入 EasyAdmin 审计（`sitecreator.agentchat.message` / `.cancel` / `.rollback` / `.session.create`）。
+- 进程内单并发槽：已有 `running` 运行（跨会话）时 `POST /message` 返回 409 `SITECREATOR_CHAT_RUN_ACTIVE`；运行中执行回滚同样返回 409。`message` 立即返回 `{session, run}`，执行在后台继续，界面通过 `GET /session` 轮询运行状态、事件与变更。
+- `context` 只保留 `tab`、`route`、`locale`、`page_title`、`selected` 五个短字符串字段（各截断到 200 字符），不把页面正文或凭证写入提示词。
+- 运行前对站点做文件快照与 `sitecreator export` CMS 快照（`data/agent-chat/snapshots/<runID>/`）；`rollback_ready=false` 或运行中时回滚返回 409 `SITECREATOR_CHAT_ROLLBACK_UNAVAILABLE`（`error.details.reason` 说明原因）。回滚会恢复本次变更文件并导入 CMS 快照、重建 `dist/`，耗时可达 20–30 秒，前端请求超时设为 180 秒。
+- 会话或运行不存在返回 404 `SITECREATOR_CHAT_NOT_FOUND`；字段校验失败返回 422。`status` 仅探测本机 `codex --version`，`available=false` 时 `reason` 给出原因；`codex login status` 在自定义 provider 配置下可能显示未登录，不作为可用性判据。
 
 ### CMS 接口规则
 
@@ -53,7 +69,8 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 - 图片槽位与素材库：普通槽位 `key` 为模板中的原始图片路径（如 `/static/source/cc/cc0843….svg`），品牌聚合槽位为 `brand:logo` 与 `brand:favicon`；槽位绑定存于站点文档 `asset_slots: { <slot_key>: <素材 URL> }`，随站点版本、修订、快照与静态导出同步，绑定走站点乐观锁并返回新站点记录。`GET /api/sitecreator/cms/asset-slots` 返回 `key`、`kind`（`logo`/`favicon`/`image`/`background`）、`label`、`uses`、`page_count`、`pages[]`、`current_url`、`asset`（绑定到素材库时）。`PUT` 请求体 `{ "slot_key": "...", "asset_id": <id 或 0> }`。上传限 8 MB，`http.DetectContentType` 仅接受 `image/png`、`image/jpeg`、`image/webp`、`image/gif`，不接受 SVG；文件写入 `<siteDir>/static/uploads/<sha256>.<ext>`，同项目同内容重复上传复用已有记录（`created=false`），非法类型/大小返回 422 且 `error.details.fields.file` 给出原因；删除被引用素材返回 409 `SITECREATOR_CMS_ASSET_IN_USE` 并附 `details.slots`。写接口审计事件为 `sitecreator.cms.slot.update`、`sitecreator.cms.asset.upload`、`sitecreator.cms.asset.delete`。
 - 内容集合与条目：条目就是 `sc_cms_page` 页面记录，不另存第二份事实源；路由归属为产品 `/product/*`、产品分类 `/product-category/*`、文章 `/blog/*`（或博客索引模板解析出的文章路由）、其余为单页。`GET /content/entries` 支持 `collection`（`products` / `product-categories` / `articles` / `pages`）与 `q`（标题或路由）。`PUT /content/entry` 只允许修改标题、摘要/SEO 描述与 `fields` 白名单 key（`fields` 键来自条目详情），同步旧值相同的翻译文本；保存走 `sc_cms_page` 乐观锁并触发公开站与 `dist/` 同步。`POST /content/entries` 校验 `slug`（小写字母、数字、连字符），从同集合已有页面克隆模板与文本块、重写文本块 key 前缀并写入 `runtime-manifest.json`，失败回滚模板与清单；`DELETE /content/entry` 同时移除页面记录、清单路由和 `templates/mirror/` 下对应模板（多路由共用模板时只移除路由，不删模板文件），并清理 `sc_cms_created_page` 标记；`pages` 集合（首页、关于、联系等）与站点导航引用的条目禁止删除并返回 422 及 `fields.route` 原因。写接口审计事件为 `sitecreator.cms.content.create`、`sitecreator.cms.content.update`、`sitecreator.cms.content.delete`。
 - 集合区块（列表页动态收录）：页面文档 `mirror.collection_blocks[]` 声明 `{key, collection, limit, title}`；模板以 `<!--CMS:collection:start:<key>-->` 与 `<!--CMS:collection:end:<key>-->` 包裹原静态卡片作为回退。`POST /api/sitecreator/cms/content/collection-blocks/bind?project=&route=` 请求体 `{collection, limit, base_version}`：校验集合为 `products` / `product-categories` / `articles`，在后端自动识别该页模板中“直接子元素为条目卡片”的列表容器（至少 2 个直接卡片、覆盖至少 2 个条目），只在该容器原始字节区间插入成对标记并写入 `collection_blocks`，不整页重序列化；重复绑定同一集合返回 422，模板中找不到列表返回 422。`DELETE /api/sitecreator/cms/content/collection-blocks?project=&route=&key=&base_version=` 移除区块声明与模板标记（保留静态回退内容）。绑定/解绑走页面乐观锁、写审计 `sitecreator.cms.collection.bind|unbind` 并同步预览与 `dist/`。渲染时按集合归属生成卡片：`limit` 0 表示不限制，最大 48；集合为空显示空状态提示；取消绑定后页面恢复静态卡片。新建或删除条目后，已绑定的列表页立即收录或移除卡片；未绑定的列表页仍为静态内容。
-- WebUI 唯一工作台 `/sitecreator/cms`（菜单“SiteCreator / 站点装修”）以五个域标签组织：页面装修（可视化 / 表单 / JSON 三模式共用同一份草稿、脏状态与保存编排）、内容管理、品牌与全局、素材库、站点设置；旧入口 `/sitecreator/cms/visual` 以 302 跳转到 `/sitecreator/cms?tab=pages&view=visual`。可视化预览用无脚本沙箱 iframe 加载上述预览，不执行参考站点 JavaScript，点击文字编辑页面/全站文案与翻译、点击图片识别槽位并替换/恢复；编辑草稿只存在于浏览器内，点击“保存并发布”才通过 `PUT /api/sitecreator/cms/site`（有全局文案或槽位改动时先）与 `PUT /api/sitecreator/cms/page` 提交，并沿用版本乐观锁。页面装修顶部“结构化内容：<集合> →”跳到内容管理并定位当前条目，内容管理“在页面装修中编辑排版与正文”跳回页面装修；带 `route` / `collection` / `entry` 的深链可刷新还原；素材选择器为页面装修与品牌与全局共用的原生弹窗。
+- WebUI 唯一工作台 `/sitecreator/cms`（菜单“SiteCreator / 站点装修”）以六个域标签组织：页面装修（可视化 / 表单 / JSON 三模式共用同一份草稿、脏状态与保存编排）、内容管理、品牌与全局、素材库、站点设置、智能助手；旧入口 `/sitecreator/cms/visual` 以 302 跳转到 `/sitecreator/cms?tab=pages&view=visual`。可视化预览用无脚本沙箱 iframe 加载上述预览，不执行参考站点 JavaScript，点击文字编辑页面/全站文案与翻译、点击图片识别槽位并替换/恢复；编辑草稿只存在于浏览器内，点击“保存并发布”才通过 `PUT /api/sitecreator/cms/site`（有全局文案或槽位改动时先）与 `PUT /api/sitecreator/cms/page` 提交，并沿用版本乐观锁。页面装修顶部“结构化内容：<集合> →”跳到内容管理并定位当前条目，内容管理“在页面装修中编辑排版与正文”跳回页面装修；带 `route` / `collection` / `entry` 的深链可刷新还原；素材选择器为页面装修与品牌与全局共用的原生弹窗。
+「智能助手」标签（`?tab=agent`）提供会话列表、消息流、运行事件时间线、变更清单与最终回复、取消运行、回滚本次改动；改动清单为空但存在 CMS 快照时显示“CMS 内容已修改（可回滚）”，已回滚运行显示绿色“本次运行已回滚”提示并隐藏回滚按钮。
 
 ## 三、规划中的 API 分组
 
