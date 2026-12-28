@@ -26,6 +26,7 @@
 | 资产槽位、品牌套装与素材库 | `apps/cms/assets.go`、`internal/cmsstore/asset.go`、`lib/rendering/slots.go`、`apps/webui/assets/pages/sitecreator/cms/views/{brand,assets}.js` | 单测 `slots_test.go`、`asset_test.go`、`assets_test.go`；隔离临时实例浏览器验收：上传并替换 `brand:logo` 后 64/64 页 192 处 Logo 生效、`brand:favicon` 64/64 页生效、旧 Logo 出现页面数为 0；恢复原图后引用归零；重复上传 `created=false` 去重；SVG 上传 422 且前端显示字段错误；未引用素材删除清理磁盘文件；被引用素材按钮禁用且 API 返回 409；页面单个图片槽位替换/恢复后预览与公开站同步 | 自动化 + 浏览器验收通过 | 不含素材权利/来源流转、图片裁剪/缩放、跨环境媒体文件随快照迁移 |
 | CMS 预览接口安全边界 | `apps/cms/preview.go`、`lib/rendering/slots.go` | `preview_test.go`：401、定位注释（属性内不插）、双语与 `html lang`、meta 标签、CSP 与 `no-store`/`nosniff`、脚本剥离、静态 CSS/图片代理、路径穿越拒绝、公开渲染无注释且保留脚本；`slots_test.go`：预览 `data-cms-slot` 标注与公开渲染不标注 | 自动化通过 | 仅本机回环实测，未做公网反向代理场景验证 |
 | EasyAdmin 基础库 | `lib/easyadmin`（`a1a25c6`） | `go test -count=1 ./...` 全部通过；`//go:embed all:assets` 修复构建内嵌资源 | 自动化通过 | 生产部署环境未验证 |
+| 结构化内容 CRUD 与统一素材选择器 | `apps/cms/entries.go`、`internal/cmsstore/page_ops.go`、`apps/webui/assets/pages/sitecreator/cms/views/content.js`、`cms/core.js`（素材选择器）、`cmd/sitecreator/sqlite_tune.go` | 单测 `entries_test.go`（集合归属、条目检索、字段提取、公开站同步与中文回退、409 版本冲突、未知字段 422、新建产品克隆模板/清单/公开访问、重复 slug 422、原始产品删除、单页与导航引用删除保护、素材查询参数）、`page_ops_test.go`（页面新建/冲突/修订/删除/创建标记）、`sqlite_tune_test.go`（WAL、busy_timeout、并发读写下无 SQLITE_BUSY）；隔离临时实例 Edge/Playwright 浏览器验收：五域标签、集合计数 34/13/6/11、产品字段编辑保存后公开站同步并恢复、内容管理 ↔ 页面装修往返定位、表单改文案 → 内容管理同一值、新建产品/文章/分类公开访问与删除 404、原始产品删除 34→33、品牌全局文案修改公开生效并恢复、上传入素材库、选择器搜索/筛选/排序/键盘 Enter/当前高亮、已引用素材删除禁用、删除未引用素材 | 自动化 + 浏览器验收通过 | 无集合区块动态列表收录（列表页卡片/链接仍由页面装修静态维护）；无通用 Content Type 注册与自定义字段；无批量操作 |
 
 ## 二、最近一次完整门禁结论
 
@@ -33,11 +34,12 @@
 - 自动化覆盖：`TestSnapshotExportImportAndReplace`、`TestSnapshotValidationAndDecode`、`TestSQLiteCLIDSN`、`TestSnapshotFileRoundTrip`、`TestResetPreviewDir`、`lib/rendering` 槽位扫描/替换/品牌聚合/预览标注单测、`internal/cmsstore` 素材生命周期与槽位绑定单测、`apps/cms` 资产上传/去重/拒绝 SVG/引用删除保护/旧入口 302 单测，以及既有 CMS/渲染/镜像测试。
 - 端到端实跑（上一轮既有基线）：128 个双语页面 0 异常；10 个关键页 × 1440/390 视口 0 破图、0 控制台错误；后台编辑保存即时生效并返回 `preview_updated=true`；内容快照导出 64 页（1.34 MB）→ 临时库导入生成 128 个 HTML、`--replace` 后升 v2（修订 128 条）。
 - 单一工作台与资产套装浏览器验收（2026-12-28）：隔离临时实例（非默认端口、临时数据库、临时站点目录），Edge/Playwright 真实交互。验证：登录后菜单仅一个“站点装修”、`/sitecreator/cms/visual` 302 到新入口、64 页加载、四域标签切换、可视化点选首页文案并保存后公开站生效、品牌 `brand:logo` 替换后 64/64 页共 192 处 Logo 生效、`brand:favicon` 64/64 页生效、旧 Logo 出现页面数为 0、恢复原图后引用归零；素材库重复上传去重、SVG 上传 422 并显示字段错误、未引用素材删除清理磁盘文件、被引用素材按钮禁用且 API 返回 409；页面单个图片槽位替换/恢复后预览与公开站同步；站点设置保存、并发 409 冲突提示（banner 文案“保存冲突：内容已被其他人更新，当前修改尚未保存。请重新加载最新内容后再编辑。”且无重复）、重新加载与放弃修改、可视化/表单/JSON 三模式切换；除故意触发的 422/409 预期资源日志外 console error 0、页面异常 0、失败请求 0、破图 0；未触碰真实站点数据目录。
+- 结构化内容 CRUD 与统一素材选择器浏览器验收（2026-12-28，隔离临时实例 `tmp/accept-092520`，非默认端口 19537/19538，Edge/Playwright 真实交互）：五域标签“页面装修 | 内容管理 | 品牌与全局 | 素材库 | 站点设置”；集合计数“产品 34 / 产品分类 13 / 文章 6 / 单页 11”；搜索 `waffle` 命中 5 条并定位 `/product/waffle-knit`；修改 Composition 保存后公开站 200 且包含新值、页面版本 v1→v2、恢复后公开站还原；内容管理 → 页面装修 → 返回内容管理 URL 带 `collection=products&entry=/product/waffle-knit` 并定位同一条目；页面装修表单改 Composition 保存后内容管理显示同一新值并可恢复；新建 `/product/accept-test-knit`、`/blog/accept-article`、`/product-category/accept-category` 均公开 200，删除后 404；删除原始产品 `/product/2x2-rib-knit` 后公开 404、产品数 34→33；素材选择器搜索、已使用/未使用筛选、文件名排序、方向键 + Enter 选择、关闭后重新打开当前素材高亮 1 条均通过；页面装修上传与选择器内上传均进入素材库并可检索；素材库已引用素材删除按钮禁用、未引用素材删除后计数归零；品牌与全局修改全局文案保存后公开站出现标记并恢复；除测试主动请求 404 外 console error 0、页面异常 0。修复的缺陷：SQLite 并发读写 `SQLITE_BUSY`（组合根 WAL + 单连接 + `busy_timeout`）；`openTab` 调 `syncUrl()` 清除 `route` 导致深链总落首页；表单模式镜像文案输入不触发草稿与保存（缺 `id` 被提前拦截）；内容管理首次进入时 `mount` 与 `render` 重复初始化导致回跳到列表首项。
 
 ## 三、尚未验收或未实现
 
 - P1：真实权限策略与审批、真实 Provider/Executor、认证后的项目级 Run Submit、MCP、故障窗口与重启恢复。
-- P3：内容类型/条目 CRUD（新闻、产品等独立实体）、集合区块与路由绑定；这类结构化实体不写死进可视化装修。
+- P3：集合区块与动态列表收录（产品/产品分类/文章的独立 CRUD 已交付；列表页卡片与链接仍由页面装修静态维护）、通用 Content Type 注册与自定义字段、批量操作。
 - P4：通用 Content Type/Entry/Revision/关系、Asset 权利与来源、本地化、Editorial、Jianye Catalog/Inquiry。
 - P5：独立 Component Registry、主题令牌、结构化 Component/Section 编辑（当前可视化装修覆盖镜像文本块、SEO、图片槽位与品牌套装）、完整无障碍验收与 Preview/QA/Production 共享发布渲染。
 - P6：功能/视觉/无障碍/安全/SEO 自动化质量门禁、不可变 Release、Deploy/Rollback。

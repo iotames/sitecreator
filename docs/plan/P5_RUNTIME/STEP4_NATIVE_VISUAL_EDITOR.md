@@ -8,7 +8,7 @@
 
 ## 已实现（2026-12-26，2026-12-28 收敛为单一工作台）
 
-- 入口：EasyAdmin 唯一菜单“SiteCreator / 站点装修” → `/sitecreator/cms`，顶部四域标签（页面装修 / 品牌与全局 / 素材库 / 站点设置）；页面装修内“可视化 / 表单 / JSON”三模式共用同一份草稿与保存编排；旧 `/sitecreator/cms/visual` 由 HTTP 302 跳转到 `/sitecreator/cms?tab=pages&view=visual`。
+- 入口：EasyAdmin 唯一菜单“SiteCreator / 站点装修” → `/sitecreator/cms`，顶部五域标签（页面装修 / 内容管理 / 品牌与全局 / 素材库 / 站点设置）；页面装修内“可视化 / 表单 / JSON”三模式共用同一份草稿与保存编排；旧 `/sitecreator/cms/visual` 由 HTTP 302 跳转到 `/sitecreator/cms?tab=pages&view=visual`。
 - 预览：`GET /api/sitecreator/cms/preview` 复用公开站点同一 Renderer，在文本块前插入 `<!--cms:<hex(key)>-->` 定位注释（属性值内不插）；预览响应剥离 `<script>` 并带 CSP，`/static/` 引用经 `/api/sitecreator/cms/preview/static/{path}` 只读同源代理。
 - 交互：三栏布局（页面列表 / 实时预览 / 内容属性）。预览 iframe 上覆盖父页面透明交互层，鼠标坐标按舞台缩放换算为 iframe 逻辑坐标；悬停与选中以父页面高亮框显示，滚轮与键盘（PageUp/PageDown/方向键/Home/End）滚动预览。
 - 编辑范围：镜像页面文本块（默认语言 + `zh-CN` 翻译，翻译留空回退默认语言）、全站页头/页脚文本块、页面 SEO 标题与摘要、图片槽位替换/恢复（`data-cms-slot` 标注，支持 `brand:logo` / `brand:favicon` 全站品牌套装与素材库上传/去重/引用保护）；支持恢复原文、清空翻译、放弃修改、未保存离开提醒与 409 冲突提示。

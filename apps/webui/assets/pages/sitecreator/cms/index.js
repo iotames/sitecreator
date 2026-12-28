@@ -6,11 +6,12 @@ import {
   state, isDirty, saveAll, discardAll, reloadFromServer, loadSites, selectSite, renderChrome, syncUrl,
 } from './core.js';
 import * as pagesView from './views/pages.js';
+import * as contentView from './views/content.js';
 import * as brandView from './views/brand.js';
 import * as assetsView from './views/assets.js';
 import * as settingsView from './views/settings.js';
 
-const VIEWS = { pages: pagesView, brand: brandView, assets: assetsView, settings: settingsView };
+const VIEWS = { pages: pagesView, content: contentView, brand: brandView, assets: assetsView, settings: settingsView };
 
 let viewCleanup = null;
 
@@ -23,6 +24,7 @@ function chromeHTML() {
         </div>
         <nav class="cmsw-tabs" role="tablist" aria-label="工作台域">
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="pages">页面装修</button>
+          <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="content">内容管理</button>
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="brand">品牌与全局</button>
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="assets">素材库</button>
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="settings">站点设置</button>
@@ -107,14 +109,33 @@ export function mount(ctx) {
   state.conflict = '';
   state.slots = [];
   state.assets = [];
+  state.collections = [];
+  state.content = { collection: '', route: '' };
+  state.entry = null;
+  state.entryDraft = null;
+  state.entryVersion = 0;
+  state.entryDirty = false;
+  state.entryRoute = '';
+  state.pendingContent = null;
   state.canvasNonce = 0;
   state.revisions = [];
 
   const params = new URLSearchParams(window.location.search);
+  state.urlIntent = {
+    project: params.get('project') || '',
+    route: params.get('route') || '',
+    locale: params.get('locale') || '',
+  };
   const requestedView = params.get('view');
   state.viewMode = ['visual', 'form', 'json'].includes(requestedView) ? requestedView : 'visual';
   const requestedTab = params.get('tab');
   state.tab = VIEWS[requestedTab] ? requestedTab : 'pages';
+  const requestedCollection = params.get('collection');
+  const requestedEntry = params.get('entry');
+  if (requestedCollection || requestedEntry) {
+    state.pendingContent = { collection: requestedCollection || '', route: requestedEntry || '' };
+  }
+  state.switchTabImpl = openTab;
 
   ctx.setTitle('站点装修');
   ctx.setDescription('单入口完成页面所见即所得装修、品牌图片、素材与站点设置；保存后公开站点立即生效');
@@ -124,6 +145,7 @@ export function mount(ctx) {
   window.addEventListener('beforeunload', onBeforeUnload);
   ctx.onCleanup(() => {
     state.alive = false;
+    state.switchTabImpl = null;
     window.removeEventListener('beforeunload', onBeforeUnload);
     ctx.el.removeEventListener('click', handleChromeClick);
     ctx.el.removeEventListener('change', handleChromeChange);

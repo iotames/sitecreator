@@ -30,6 +30,17 @@ export const state = {
   slotSearch: '',
   slots: [],
   assets: [],
+  assetsTotal: 0,
+  collections: [],
+  content: { collection: '', route: '' },
+  entry: null,
+  entryDraft: null,
+  entryVersion: 0,
+  entryDirty: false,
+  entryRoute: '',
+  pendingContent: null,
+  urlIntent: { project: '', route: '', locale: '' },
+  switchTabImpl: null,
   canvasNonce: 0,
   revisions: [],
 };
@@ -148,7 +159,7 @@ export function resolvedBlockValue(block) {
 }
 
 export function isDirty() {
-  return state.pageDirty || state.siteDirty;
+  return state.pageDirty || state.siteDirty || state.entryDirty;
 }
 
 const refreshHooks = new Set();
@@ -173,6 +184,21 @@ export function markPageDirty() {
 export function markSiteDirty() {
   state.siteDirty = true;
   updateDirtyUI();
+}
+
+export function markEntryDirty() {
+  state.entryDirty = true;
+  updateDirtyUI();
+}
+
+export function switchTab(tab) {
+  if (typeof state.switchTabImpl === 'function') state.switchTabImpl(tab);
+}
+
+export function openContentEntry(route) {
+  const summary = pageByRoute(route);
+  state.pendingContent = { collection: summary ? (summary.collection || '') : '', route };
+  switchTab('content');
 }
 
 export function updateDirtyUI() {
@@ -230,6 +256,10 @@ export function syncUrl() {
   if (state.tab === 'assets' || state.tab === 'brand') {
     if (state.locale && state.locale !== defaultLocale()) params.set('locale', state.locale);
   }
+  if (state.tab === 'content') {
+    if (state.content.collection) params.set('collection', state.content.collection);
+    if (state.content.route) params.set('entry', state.content.route);
+  }
   const query = params.toString();
   window.history.replaceState(null, '', '/sitecreator/cms' + (query ? '?' + query : ''));
 }
@@ -279,6 +309,19 @@ export async function saveAll() {
       updatePageSummary(data.item);
       saved.push(data.preview_updated ? '页面已保存，公开站点与静态预览已同步' : '页面已保存，公开站点已更新');
     }
+    if (state.entryDirty && state.entry && state.entryDraft) {
+      const data = await state.ctx.api.put('/api/sitecreator/cms/content/entry', {
+        base_version: state.entryVersion,
+        title: state.entryDraft.title,
+        description: state.entryDraft.description,
+        fields: state.entryDraft.fields || {},
+      }, { query: { project: state.project, route: state.entry.route } });
+      if (!state.alive) return false;
+      applyEntryPayload(data.item);
+      state.entryDirty = false;
+      updatePageSummary(data.item);
+      saved.push(data.preview_updated ? '内容条目已保存并同步公开站点' : '内容条目已保存');
+    }
     state.ctx.notify.success(saved.join('；') || '已保存');
     state.canvasNonce += 1;
     return true;
@@ -316,11 +359,43 @@ export async function loadSlots() {
 
 export async function loadAssets() {
   try {
-    const data = await state.ctx.api.get('/api/sitecreator/cms/assets', { query: { project: state.project }, silent: true });
+    const data = await state.ctx.api.get('/api/sitecreator/cms/assets', { query: { project: state.project, page: 1, page_size: 60 }, silent: true });
     if (!state.alive) return;
     state.assets = Array.isArray(data.items) ? data.items : [];
+    state.assetsTotal = Number(data.total || state.assets.length);
   } catch (err) {
     if (state.alive) state.ctx.notify.error('读取素材库失败：' + errorText(err));
+  }
+}
+
+function applyEntryPayload(item) {
+  state.entry = item;
+  state.entryVersion = item.version;
+  state.entryRoute = item.route;
+  state.entryCollection = item.collection || '';
+  const fields = {};
+  (Array.isArray(item.fields) ? item.fields : []).forEach((field) => { fields[field.key] = field.value || ''; });
+  state.entryDraft = { title: item.title || '', description: item.description || '', fields };
+  state.content = { collection: item.collection || '', route: item.route };
+}
+
+export async function loadEntry(route, options) {
+  const opts = options || {};
+  if (!route) return null;
+  try {
+    const data = await state.ctx.api.get('/api/sitecreator/cms/content/entry', {
+      query: { project: state.project, route }, loadingText: '读取内容条目…',
+    });
+    if (!state.alive) return null;
+    applyEntryPayload(data.item);
+    state.entryDirty = false;
+    if (opts.collection) state.content.collection = opts.collection;
+    if (opts.updateURL !== false) syncUrl();
+    emitUiRefresh();
+    return data.item;
+  } catch (err) {
+    if (state.alive) state.ctx.notify.error('读取内容条目失败：' + errorText(err));
+    return null;
   }
 }
 
@@ -413,9 +488,10 @@ export async function selectSite(project, options) {
   const opts = options || {};
   state.project = project;
   try {
-    const [siteData, pagesData] = await Promise.all([
+    const [siteData, pagesData, collectionsData] = await Promise.all([
       state.ctx.api.get('/api/sitecreator/cms/site', { query: { project }, loadingText: '读取站点内容…' }),
       state.ctx.api.get('/api/sitecreator/cms/pages', { query: { project } }),
+      state.ctx.api.get('/api/sitecreator/cms/content/collections', { query: { project }, silent: true }),
     ]);
     if (!state.alive) return;
     state.siteData = siteData;
@@ -424,8 +500,15 @@ export async function selectSite(project, options) {
     state.siteDirty = false;
     state.conflict = '';
     state.pages = Array.isArray(pagesData.items) ? pagesData.items : [];
+    state.collections = Array.isArray(collectionsData.items) ? collectionsData.items : [];
+    state.entry = null;
+    state.entryDraft = null;
+    state.entryVersion = 0;
+    state.entryDirty = false;
+    state.entryRoute = '';
+    state.content = { collection: '', route: '' };
     const options2 = localeOptions();
-    const requestedLocale = opts.locale || new URLSearchParams(window.location.search).get('locale') || '';
+    const requestedLocale = opts.locale || state.urlIntent.locale || new URLSearchParams(window.location.search).get('locale') || '';
     state.locale = options2.some((item) => item.code === requestedLocale) ? requestedLocale : defaultLocale();
     if (!options2.some((item) => item.code === state.locale)) state.locale = options2[0] ? options2[0].code : 'en-US';
     state.page = null;
@@ -454,9 +537,9 @@ export async function loadSites() {
       return;
     }
     const params = new URLSearchParams(window.location.search);
-    const requested = params.get('project');
+    const requested = state.urlIntent.project || params.get('project');
     const selected = state.sites.find((item) => item.project_key === requested) || state.sites[0];
-    await selectSite(selected.project_key, { route: params.get('route') || '' });
+    await selectSite(selected.project_key, { route: state.urlIntent.route || params.get('route') || '' });
   } catch (err) {
     if (state.alive) state.ctx.notify.error('加载站点列表失败：' + errorText(err));
   }
@@ -464,10 +547,14 @@ export async function loadSites() {
 
 export async function reloadFromServer() {
   try {
-    const [siteData, pageData] = await Promise.all([
+    const entryRoute = state.entry ? state.entry.route : '';
+    const [siteData, pageData, entryData] = await Promise.all([
       state.ctx.api.get('/api/sitecreator/cms/site', { query: { project: state.project } }),
       state.page
         ? state.ctx.api.get('/api/sitecreator/cms/page', { query: { project: state.project, route: state.page.route } })
+        : Promise.resolve(null),
+      entryRoute
+        ? state.ctx.api.get('/api/sitecreator/cms/content/entry', { query: { project: state.project, route: entryRoute } })
         : Promise.resolve(null),
     ]);
     if (!state.alive) return;
@@ -480,6 +567,10 @@ export async function reloadFromServer() {
       state.pageVersion = pageData.version;
       state.draft = clone(pageData.document);
       state.pageDirty = false;
+    }
+    if (entryData && entryData.item) {
+      applyEntryPayload(entryData.item);
+      state.entryDirty = false;
     }
     state.conflict = '';
     state.selectedKey = '';
@@ -535,38 +626,153 @@ export async function loadRevisions() {
   }
 }
 
-/** 打开素材库选择弹层，返回选中的素材 ID（取消返回 null）。 */
-export function openAssetPicker() {
+/**
+ * 统一素材选择器：服务端搜索、引用筛选、排序、分页加载、键盘导航与弹窗内上传。
+ * 返回选中的素材 ID（取消返回 null）；options.currentAssetId 标记当前已绑定素材。
+ */
+export function openAssetPicker(options) {
+  const opts = options || {};
+  const currentId = Number(opts.currentAssetId || 0);
   return new Promise((resolve) => {
     const modal = document.createElement('div');
     modal.className = 'cmsw-modal-mask';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-label', '从素材库选择图片');
-    const items = state.assets.map((asset) => {
-      const preview = String(asset.url || '').replace('/static/', '/api/sitecreator/cms/preview/static/');
-      return `<button type="button" class="cmsw-asset-pick" data-asset-id="${esc(asset.id)}">
-        <img src="${esc(preview)}" alt="${esc(asset.filename)}">
-        <span>${esc(asset.filename)}</span>
-        <small>${esc(asset.width)}×${esc(asset.height)} · ${Math.max(1, Math.round(asset.size / 1024))} KB</small>
-      </button>`;
-    }).join('');
-    modal.innerHTML = `<div class="card cmsw-modal">
-      <div class="cms-panel-head"><strong>从素材库选择图片</strong><button type="button" class="btn btn-sm" data-pick-close>关闭</button></div>
-      ${items || '<div class="cmsv-empty">素材库还是空的，请先在“素材库”中上传图片。</div>'}
+    modal.innerHTML = `<div class="card cmsw-modal cmsw-picker">
+      <div class="cms-panel-head cmsw-picker-head">
+        <strong>从素材库选择图片</strong>
+        <span id="cmsw-picker-count" class="muted"></span>
+        <button type="button" class="btn btn-sm" data-pick-close>关闭</button>
+      </div>
+      <div class="cmsw-picker-toolbar">
+        <input id="cmsw-picker-search" class="input" type="search" placeholder="搜索文件名或素材编号…" autocomplete="off" aria-label="搜索素材">
+        <select id="cmsw-picker-usage" class="select" aria-label="按使用情况筛选">
+          <option value="">全部素材</option>
+          <option value="used">已被页面使用</option>
+          <option value="unused">未被使用</option>
+        </select>
+        <select id="cmsw-picker-sort" class="select" aria-label="排序方式">
+          <option value="recent">最近上传</option>
+          <option value="name">按文件名</option>
+          <option value="size">按文件大小</option>
+        </select>
+        <label class="btn btn-primary btn-sm cmsw-upload-btn">上传新图片
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" id="cmsw-picker-upload">
+        </label>
+      </div>
+      <div id="cmsw-picker-grid" class="cmsw-asset-grid cmsw-picker-grid" role="listbox" aria-label="素材列表"></div>
+      <div class="cmsw-picker-foot">
+        <span id="cmsw-picker-status" class="muted" role="status"></span>
+        <button type="button" class="btn btn-sm" id="cmsw-picker-more">加载更多</button>
+      </div>
     </div>`;
+    const $ = (selector) => modal.querySelector(selector);
+    const grid = $('#cmsw-picker-grid');
+    const searchInput = $('#cmsw-picker-search');
+    const usageSelect = $('#cmsw-picker-usage');
+    const sortSelect = $('#cmsw-picker-sort');
+    const statusEl = $('#cmsw-picker-status');
+    const moreBtn = $('#cmsw-picker-more');
+    const countEl = $('#cmsw-picker-count');
+    const pageSize = 24;
+    const picker = { items: [], total: 0, page: 0, loading: false, keyword: '', usage: '', sort: 'recent', activeIndex: -1 };
+    let debounce = null;
+    let closed = false;
     const close = (value) => {
+      if (closed) return;
+      closed = true;
+      if (debounce) clearTimeout(debounce);
       modal.remove();
       document.removeEventListener('keydown', onKey);
       resolve(value);
     };
-    const onKey = (event) => { if (event.key === 'Escape') close(null); };
+    const previewURL = (asset) => String(asset.url || '').replace('/static/', '/api/sitecreator/cms/preview/static/');
+    const hasMore = () => picker.items.length < picker.total;
+    const cardHTML = (asset, index) => {
+      const used = Number(asset.slot_count || 0);
+      const selected = Number(asset.id) === currentId;
+      return `<button type="button" class="cmsw-asset-pick${selected ? ' is-current' : ''}${index === picker.activeIndex ? ' is-active' : ''}" role="option" aria-selected="${index === picker.activeIndex ? 'true' : 'false'}" data-asset-id="${esc(asset.id)}" data-pick-index="${index}">
+        <img src="${esc(previewURL(asset))}" alt="${esc(asset.filename)}" loading="lazy">
+        <span>${esc(asset.filename)}</span>
+        <small>${esc(asset.width)}×${esc(asset.height)} · ${Math.max(1, Math.round(asset.size / 1024))} KB${used ? ' · 已用 ' + used + ' 处' : ''}${selected ? ' · 当前使用' : ''}</small>
+      </button>`;
+    };
+    const renderGrid = () => {
+      grid.innerHTML = picker.items.length
+        ? picker.items.map(cardHTML).join('')
+        : `<div class="cmsv-empty">${picker.keyword || picker.usage ? '没有匹配的素材，试试其他关键词或筛选条件。' : '素材库还是空的，可直接点击“上传新图片”，上传后会自动纳入素材库并选中。'}</div>`;
+      countEl.textContent = picker.total ? `共 ${picker.total} 个素材` : '';
+      statusEl.textContent = picker.loading ? '加载中…' : (picker.items.length ? `已显示 ${picker.items.length} / ${picker.total} · 鼠标点击或方向键选择，Enter 确认` : '');
+      moreBtn.classList.toggle('cmsw-hidden', picker.loading || !hasMore());
+    };
+    const fetchPage = async (reset) => {
+      if (picker.loading) return;
+      picker.loading = true;
+      if (reset) { picker.page = 0; picker.items = []; picker.activeIndex = -1; }
+      renderGrid();
+      try {
+        const data = await state.ctx.api.get('/api/sitecreator/cms/assets', {
+          query: { project: state.project, q: picker.keyword, usage: picker.usage, sort: picker.sort, page: picker.page + 1, page_size: pageSize },
+          silent: true,
+        });
+        if (closed) return;
+        picker.page += 1;
+        picker.total = Number(data.total || 0);
+        picker.items = picker.items.concat(Array.isArray(data.items) ? data.items : []);
+      } catch (err) {
+        if (!closed && state.ctx.notify) state.ctx.notify.error('读取素材失败：' + errorText(err));
+      } finally {
+        picker.loading = false;
+        if (!closed) renderGrid();
+      }
+    };
+    const moveActive = (delta) => {
+      if (!picker.items.length) return;
+      picker.activeIndex = Math.max(0, Math.min(picker.items.length - 1, picker.activeIndex + delta));
+      renderGrid();
+      const card = grid.querySelector(`[data-pick-index="${picker.activeIndex}"]`);
+      if (card && card.scrollIntoView) card.scrollIntoView({ block: 'nearest' });
+    };
+    const confirmActive = () => {
+      const asset = picker.items[picker.activeIndex] || picker.items[0];
+      if (asset) close(Number(asset.id));
+    };
+    const onKey = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); close(null); return; }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); moveActive(1); return; }
+      if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') { event.preventDefault(); moveActive(-1); return; }
+      if (event.key === 'Enter' && document.activeElement !== moreBtn) {
+        event.preventDefault();
+        confirmActive();
+      }
+    };
     modal.addEventListener('click', (event) => {
       if (event.target === modal || event.target.closest('[data-pick-close]')) { close(null); return; }
+      if (event.target.closest('#cmsw-picker-more')) { void fetchPage(false); return; }
       const pick = event.target.closest('[data-asset-id]');
       if (pick) close(Number(pick.dataset.assetId));
     });
+    searchInput.addEventListener('input', () => {
+      if (debounce) clearTimeout(debounce);
+      debounce = setTimeout(() => { picker.keyword = searchInput.value.trim(); void fetchPage(true); }, 220);
+    });
+    usageSelect.addEventListener('change', () => { picker.usage = usageSelect.value; void fetchPage(true); });
+    sortSelect.addEventListener('change', () => { picker.sort = sortSelect.value; void fetchPage(true); });
+    const uploadInput = $('#cmsw-picker-upload');
+    uploadInput.addEventListener('change', () => {
+      const file = uploadInput.files && uploadInput.files[0];
+      uploadInput.value = '';
+      if (!file) return;
+      statusEl.textContent = '上传中…';
+      void uploadAsset(file).then((asset) => {
+        if (asset) close(Number(asset.id));
+        else if (!closed) statusEl.textContent = '';
+      });
+    });
     document.addEventListener('keydown', onKey);
     document.body.appendChild(modal);
+    void fetchPage(true);
+    setTimeout(() => { try { searchInput.focus(); } catch (err) { /* 忽略聚焦失败 */ } }, 0);
   });
 }

@@ -199,15 +199,31 @@ func (m *Module) handleListAssets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	usage := m.assetUsage(r.Context(), projectKey)
+	query := parseAssetQuery(r)
 	items := make([]map[string]any, 0, len(assets))
 	for _, asset := range assets {
 		payload := m.assetPayload(asset)
 		slots := usage[asset.URL]
 		payload["slot_count"] = len(slots)
 		payload["slots"] = slots
-		items = append(items, payload)
+		if assetMatchesQuery(payload, query) {
+			items = append(items, payload)
+		}
 	}
-	httpapi.WriteOK(w, r, map[string]any{"items": items})
+	sortAssetItems(items, query.Sort)
+	total := len(items)
+	if query.PageSize > 0 {
+		start := (query.Page - 1) * query.PageSize
+		if start > total {
+			start = total
+		}
+		end := start + query.PageSize
+		if end > total {
+			end = total
+		}
+		items = items[start:end]
+	}
+	httpapi.WriteOK(w, r, map[string]any{"items": items, "total": total, "page": query.Page, "page_size": query.PageSize})
 }
 
 func (m *Module) assetUsage(ctx context.Context, projectKey string) map[string][]string {

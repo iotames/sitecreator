@@ -12,7 +12,7 @@
 - P1/STEP1 Executor 适配器与生命周期、P1/STEP2 Session/Event/Checkpoint/Handoff 持久化：`lib/agent`、`internal/agentstore`。
 - P2/STEP2 Web 检查（HTTP + 浏览器采集）与 `lib/analysis` 结构分析初版、P2/STEP5 Jianye 仿站采集与重建基线：`lib/capture`、`lib/analysis`、`lib/rendering`、`tools/mirror/build.py`。
 - Jianye 本地 CMS 闭环与内容运维：镜像模板 + 文本块编辑（64 路由、中英双语）、SQLite 版本历史与恢复、CMS API/WebUI、公开运行时与 `dist/` 同步、`sitecreator export` / `import` 内容快照（`docs/DEPLOY.md`）。
-- CMS 单一工作台与品牌资产套装（2026-12-28）：唯一入口 `/sitecreator/cms`（旧 `/sitecreator/cms/visual` 302）四域标签（页面装修 / 品牌与全局 / 素材库 / 站点设置），页面装修内可视化/表单/JSON 三模式共用草稿与保存；模板图片槽位扫描与替换、`brand:logo` / `brand:favicon` 品牌套装、素材库上传/去重/引用保护（`docs/plan/CMS_WORKBENCH_DESIGN_PLAN.md`、`CMS_WORKBENCH_IMPL_PLAN.md`；P1 + P2 已交付，P3 内容类型/条目 CRUD 与集合区块未开始）。
+- CMS 单一工作台、结构化内容 CRUD 与品牌资产套装（2026-12-28）：唯一入口 `/sitecreator/cms`（旧 `/sitecreator/cms/visual` 302）五域标签（页面装修 / 内容管理 / 品牌与全局 / 素材库 / 站点设置），页面装修内可视化/表单/JSON 三模式共用草稿与保存；产品 / 产品分类 / 文章 / 单页四个集合的条目列表、字段编辑、新建与删除，与页面装修共用同一份页面记录并可双向跳转；模板图片槽位扫描与替换、`brand:logo` / `brand:favicon` 品牌套装、素材库上传/去重/引用保护、统一素材选择器（服务端搜索/筛选/排序/分页/键盘/弹窗内上传）；SQLite 组合根 WAL + 单连接 + busy_timeout（`docs/plan/CMS_WORKBENCH_DESIGN_PLAN.md`、`CMS_WORKBENCH_IMPL_PLAN.md`；内容集合动态列表收录（集合区块）待后续实施）。
 
 ### 在办 STEP
 
@@ -69,7 +69,7 @@
 
 ## §3 Jianye 试点边界
 
-当前可管理 64 条路由（34 个产品、13 个分类、2 个博客索引、5 篇文章、8 个指南/内容页、1 个作者页和首页）、站点设置、镜像文案文本块（页面 3439 条 + 页头/页脚全局 45 条，含中文翻译）、完整 JSON、图片槽位与品牌套装（`brand:logo`、`brand:favicon`）及素材库，并可在唯一入口 `/sitecreator/cms` 的真实预览中点选文案、替换图片槽位做所见即所得编辑（旧 `/sitecreator/cms/visual` 302 跳转）；非镜像页面仍保留区块/卡片/按钮编辑；页面历史支持恢复为新版本。新闻、产品等需要独立增删改查的实体尚未建内容类型/条目 CRUD（P3），不写死进可视化装修；当前未实现完整产品目录/询盘领域模型、素材授权流转、自动化无障碍/视觉回归、不可变 Release 和生产发布。
+当前可管理 64 条路由（34 个产品、13 个分类、2 个博客索引、5 篇文章、8 个指南/内容页、1 个作者页和首页）、站点设置、镜像文案文本块（页面 3439 条 + 页头/页脚全局 45 条，含中文翻译）、完整 JSON、图片槽位与品牌套装（`brand:logo`、`brand:favicon`）及素材库，并可在唯一入口 `/sitecreator/cms` 的真实预览中点选文案、替换图片槽位做所见即所得编辑（旧 `/sitecreator/cms/visual` 302 跳转）；非镜像页面仍保留区块/卡片/按钮编辑；页面历史支持恢复为新版本。产品、产品分类、文章已在“内容管理”独立 CRUD（按集合检索、结构化字段编辑、新建与删除，单页与导航引用条目受保护），与页面装修共用同一份页面记录并双向跳转；新建/删除条目不会自动增删首页、分类或博客列表页上的卡片与链接（列表页由页面装修静态维护），集合区块的动态列表收录待后续实施。当前未实现完整产品目录/询盘领域模型、素材授权流转、自动化无障碍/视觉回归、不可变 Release 和生产发布。
 
 不得虚构产品单位、证书有效性、测试结果、商业承诺、性能指标或素材使用权。
 

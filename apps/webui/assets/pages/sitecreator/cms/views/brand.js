@@ -154,7 +154,10 @@ function handleClick(event) {
   const action = button.dataset.action;
   if (action === 'slot-pick') {
     const slotKey = button.dataset.slot || '';
-    void openAssetPicker().then((assetId) => { if (assetId) void applySlotBinding(slotKey, assetId); });
+    const slot = state.slots.find((item) => item.key === slotKey);
+    void openAssetPicker({ currentAssetId: slot && slot.asset ? slot.asset.id : 0 }).then((assetId) => {
+      if (assetId) void applySlotBinding(slotKey, assetId);
+    });
     return;
   }
   if (action === 'slot-reset') { void applySlotBinding(button.dataset.slot || '', 0); }

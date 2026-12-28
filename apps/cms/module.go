@@ -39,6 +39,7 @@ type Module struct {
 	renderer        *rendering.Renderer
 	renderSignature string
 	previewMu       sync.Mutex
+	entryMu         sync.Mutex
 	siteServer      *publicSiteServer
 }
 
@@ -115,6 +116,12 @@ func (m *Module) Register(reg module.Registrar) error {
 		{"GET /api/sitecreator/cms/assets", PermissionRead, http.HandlerFunc(m.handleListAssets)},
 		{"POST /api/sitecreator/cms/assets", PermissionWrite, http.HandlerFunc(m.handleUploadAsset)},
 		{"DELETE /api/sitecreator/cms/assets/{id}", PermissionWrite, http.HandlerFunc(m.handleDeleteAsset)},
+		{"GET /api/sitecreator/cms/content/collections", PermissionRead, http.HandlerFunc(m.handleListContentCollections)},
+		{"GET /api/sitecreator/cms/content/entries", PermissionRead, http.HandlerFunc(m.handleListEntries)},
+		{"POST /api/sitecreator/cms/content/entries", PermissionWrite, http.HandlerFunc(m.handleCreateEntry)},
+		{"GET /api/sitecreator/cms/content/entry", PermissionRead, http.HandlerFunc(m.handleGetEntry)},
+		{"PUT /api/sitecreator/cms/content/entry", PermissionWrite, http.HandlerFunc(m.handleUpdateEntry)},
+		{"DELETE /api/sitecreator/cms/content/entry", PermissionWrite, http.HandlerFunc(m.handleDeleteEntry)},
 	}
 	for _, route := range routes {
 		if err := reg.Handle(route.pattern, m.protected(route.perm, route.handler)); err != nil {

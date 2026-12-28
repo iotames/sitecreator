@@ -31,9 +31,15 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 | GET | /api/sitecreator/cms/preview/static/{path} | 预览只读静态资源代理（限定在站点 `static/` 目录） | 已实现 |
 | GET | /api/sitecreator/cms/asset-slots | 扫描模板与站点绑定合并后的图片槽位清单（含品牌聚合槽位） | 已实现 |
 | PUT | /api/sitecreator/cms/asset-slots | 绑定槽位到素材（`asset_id=0` 恢复原图），写入站点文档并递增站点版本 | 已实现 |
-| GET | /api/sitecreator/cms/assets | 列出素材库（含 `slot_count` 与引用槽位 `slots`） | 已实现 |
+| GET | /api/sitecreator/cms/assets | 列出素材库（含 `slot_count` 与引用槽位 `slots`）；支持 `q`（文件名/素材编号）、`usage=used\|unused`、`sort=recent\|name\|size`、`page`、`page_size`（≤100）服务端查询；未传 `page_size` 时返回全部以兼容旧调用 | 已实现 |
 | POST | /api/sitecreator/cms/assets | 上传图片素材（multipart `file`，≤ 8 MB，PNG/JPEG/WebP/GIF，SHA-256 去重） | 已实现 |
 | DELETE | /api/sitecreator/cms/assets/{id} | 删除未被槽位引用的素材并清理磁盘文件；被引用返回 409 | 已实现 |
+| GET | /api/sitecreator/cms/content/collections | 列出内容集合（产品 / 产品分类 / 文章 / 单页）及条目数量 | 已实现 |
+| GET | /api/sitecreator/cms/content/entries | 按 `collection`、`q`、`page`、`page_size` 列出内容条目，并返回集合计数 | 已实现 |
+| POST | /api/sitecreator/cms/content/entries | 新建条目：`{ "collection": "products\|product-categories\|articles", "title": "...", "slug": "..." }`；克隆同集合模板并上线公开页面 | 已实现 |
+| GET | /api/sitecreator/cms/content/entry | 按 `route` 读取条目：标题、摘要、白名单结构化字段、`created`、`deletable` / `delete_block_reason` | 已实现 |
+| PUT | /api/sitecreator/cms/content/entry | 更新条目：`{ "base_version": n, "title": "...", "description": "...", "fields": { "<key>": "..." } }`；未知字段 422，旧版本 409 | 已实现 |
+| DELETE | /api/sitecreator/cms/content/entry | 删除产品/产品分类/文章条目（同步页面记录、清单路由与镜像模板，公开站随之下线）；单页与站点导航引用的条目返回 422 | 已实现 |
 
 ### CMS 接口规则
 
@@ -45,7 +51,8 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 - 页面摘要字段包括 `route`、`title`、`template`、`version`、`updated_at`、`updated_by`；完整页面文档包含标题、摘要、模板、有序 `sections`；镜像页面另带 `mirror: { template, text_blocks[] }`（文本块字段 `key`、`label`、`original`、`value`、`translations`），站点文档可带 `mirror_blocks[]`（页头/页脚全局文案，字段同文本块）。文本块 `key` 必须非空且不重复，单页不超过 5000 条，单条文本不超过 20000 字符，翻译只支持 `en-US` 与 `zh-CN`。
 - 可视化装修预览：`GET /api/sitecreator/cms/preview?project=&route=&locale=` 与公开站点共用同一 Renderer，仅在文本块前插入 `<!--cms:<hex(key)>-->` 定位注释（`key` 的 UTF-8 字节十六进制，不写入属性值）；响应带 `Cache-Control: no-store`、`X-Content-Type-Options: nosniff` 与 CSP `script-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'`，并剥离页面 `<script>`；页面内 `/static/` 引用改写为同源 `/api/sitecreator/cms/preview/static/{path}`。公开站点渲染不插入定位注释。静态代理只读，仅暴露 `<siteDir>/static` 下文件并拒绝路径穿越。`locale` 缺省为站点默认语言，仅接受站点已启用语言。
 - 图片槽位与素材库：普通槽位 `key` 为模板中的原始图片路径（如 `/static/source/cc/cc0843….svg`），品牌聚合槽位为 `brand:logo` 与 `brand:favicon`；槽位绑定存于站点文档 `asset_slots: { <slot_key>: <素材 URL> }`，随站点版本、修订、快照与静态导出同步，绑定走站点乐观锁并返回新站点记录。`GET /api/sitecreator/cms/asset-slots` 返回 `key`、`kind`（`logo`/`favicon`/`image`/`background`）、`label`、`uses`、`page_count`、`pages[]`、`current_url`、`asset`（绑定到素材库时）。`PUT` 请求体 `{ "slot_key": "...", "asset_id": <id 或 0> }`。上传限 8 MB，`http.DetectContentType` 仅接受 `image/png`、`image/jpeg`、`image/webp`、`image/gif`，不接受 SVG；文件写入 `<siteDir>/static/uploads/<sha256>.<ext>`，同项目同内容重复上传复用已有记录（`created=false`），非法类型/大小返回 422 且 `error.details.fields.file` 给出原因；删除被引用素材返回 409 `SITECREATOR_CMS_ASSET_IN_USE` 并附 `details.slots`。写接口审计事件为 `sitecreator.cms.slot.update`、`sitecreator.cms.asset.upload`、`sitecreator.cms.asset.delete`。
-- WebUI 唯一工作台 `/sitecreator/cms`（菜单“SiteCreator / 站点装修”）以四个域标签组织：页面装修（可视化 / 表单 / JSON 三模式共用同一份草稿、脏状态与保存编排）、品牌与全局、素材库、站点设置；旧入口 `/sitecreator/cms/visual` 以 302 跳转到 `/sitecreator/cms?tab=pages&view=visual`。可视化预览用无脚本沙箱 iframe 加载上述预览，不执行参考站点 JavaScript，点击文字编辑页面/全站文案与翻译、点击图片识别槽位并替换/恢复；编辑草稿只存在于浏览器内，点击“保存并发布”才通过 `PUT /api/sitecreator/cms/site`（有全局文案或槽位改动时先）与 `PUT /api/sitecreator/cms/page` 提交，并沿用版本乐观锁。
+- 内容集合与条目：条目就是 `sc_cms_page` 页面记录，不另存第二份事实源；路由归属为产品 `/product/*`、产品分类 `/product-category/*`、文章 `/blog/*`（或博客索引模板解析出的文章路由）、其余为单页。`GET /content/entries` 支持 `collection`（`products` / `product-categories` / `articles` / `pages`）与 `q`（标题或路由）。`PUT /content/entry` 只允许修改标题、摘要/SEO 描述与 `fields` 白名单 key（`fields` 键来自条目详情），同步旧值相同的翻译文本；保存走 `sc_cms_page` 乐观锁并触发公开站与 `dist/` 同步。`POST /content/entries` 校验 `slug`（小写字母、数字、连字符），从同集合已有页面克隆模板与文本块、重写文本块 key 前缀并写入 `runtime-manifest.json`，失败回滚模板与清单；`DELETE /content/entry` 同时移除页面记录、清单路由和 `templates/mirror/` 下对应模板（多路由共用模板时只移除路由，不删模板文件），并清理 `sc_cms_created_page` 标记；`pages` 集合（首页、关于、联系等）与站点导航引用的条目禁止删除并返回 422 及 `fields.route` 原因。写接口审计事件为 `sitecreator.cms.content.create`、`sitecreator.cms.content.update`、`sitecreator.cms.content.delete`。新建或删除条目不会自动改动首页/分类/博客列表页上的卡片与链接，列表页由页面装修静态维护。
+- WebUI 唯一工作台 `/sitecreator/cms`（菜单“SiteCreator / 站点装修”）以五个域标签组织：页面装修（可视化 / 表单 / JSON 三模式共用同一份草稿、脏状态与保存编排）、内容管理、品牌与全局、素材库、站点设置；旧入口 `/sitecreator/cms/visual` 以 302 跳转到 `/sitecreator/cms?tab=pages&view=visual`。可视化预览用无脚本沙箱 iframe 加载上述预览，不执行参考站点 JavaScript，点击文字编辑页面/全站文案与翻译、点击图片识别槽位并替换/恢复；编辑草稿只存在于浏览器内，点击“保存并发布”才通过 `PUT /api/sitecreator/cms/site`（有全局文案或槽位改动时先）与 `PUT /api/sitecreator/cms/page` 提交，并沿用版本乐观锁。页面装修顶部“结构化内容：<集合> →”跳到内容管理并定位当前条目，内容管理“在页面装修中编辑排版与正文”跳回页面装修；带 `route` / `collection` / `entry` 的深链可刷新还原；素材选择器为页面装修与品牌与全局共用的原生弹窗。
 
 ## 三、规划中的 API 分组
 

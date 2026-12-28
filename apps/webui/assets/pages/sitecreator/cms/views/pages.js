@@ -6,6 +6,7 @@
       pageByRoute, pageBlocks, findBlock, translationOf, resolvedBlockValue,
         markPageDirty, markSiteDirty, updateDirtyUI, onUiRefresh, loadPage, loadRevisions, restorePageRevision,
           blockEntries, applySlotBinding, uploadAsset, syncUrl, VIEWPORT_WIDTHS,
+          openAssetPicker, openContentEntry, isDirty,
           } from '../core.js';
 
 const view = {
@@ -86,9 +87,14 @@ function renderBar() {
                                 const viewportButtons = ['desktop', 'tablet', 'mobile'].map((value) =>
                                     `<button type="button" class="btn btn-sm" data-action="viewport" data-viewport="${value}" aria-pressed="${state.viewport === value}">${{ desktop: '桌面', tablet: '平板', mobile: '手机' }[value]}</button>`).join('');
                                       const dirty = state.pageDirty ? '<span class="cmsv-dirty">有未保存修改</span>' : '';
+                                        const pageSummary = pageByRoute(state.page.route);
+                                        const contentLink = pageSummary && pageSummary.collection
+                                            ? `<button type="button" class="btn btn-sm" data-action="open-content" data-route="${esc(state.page.route)}">结构化内容：${esc(pageSummary.collection_label || pageSummary.collection)} →</button>`
+                                            : '';
                                         bar.innerHTML = `
                                             <div class="cmsv-bar-main">
                                                   <div class="cmsv-page-meta"><strong>${esc(state.page.title || '未命名页面')}</strong><code>${esc(state.page.route)}  v${esc(state.page.version)}</code></div>
+                                                        ${contentLink}
                                                         ${dirty}
                                                             </div>
                                                                 <div class="cmsv-bar-tools">
@@ -992,7 +998,22 @@ function handleClick(event) {
   if (action === 'locate-block') { locateSelectedBlock(); return; }
   if (action === 'restore-original' || action === 'clear-translation') { restoreSelectedBlock(); return; }
   if (action === 'slot-reset') { void applySlotBinding(button.dataset.slot || '', 0); return; }
-  if (action === 'slot-pick') { openSlotPicker(button.dataset.slot || ''); return; }
+  if (action === 'slot-pick') {
+    const slotKey = button.dataset.slot || '';
+    const current = slotByKey(slotKey);
+    void openAssetPicker({ currentAssetId: current && current.asset ? current.asset.id : 0 }).then((assetId) => {
+      if (assetId) void applySlotBinding(slotKey, assetId);
+    });
+    return;
+  }
+  if (action === 'open-content') {
+    if (isDirty()) {
+      state.ctx.notify.error('请先保存或放弃当前修改，再前往内容管理');
+      return;
+    }
+    openContentEntry(button.dataset.route || (state.page && state.page.route) || '');
+    return;
+  }
   if (action === 'apply-json') { applyJson(); return; }
   if (action === 'reload-revisions') { void loadRevisions().then(() => renderStage(true)); return; }
   if (action === 'restore-revision') { void restorePageRevision(Number(button.dataset.version)); return; }
@@ -1060,39 +1081,15 @@ function applyJson() {
   }
 }
 
-function openSlotPicker(slotKey) {
-  const modal = document.createElement('div');
-  modal.className = 'cmsw-modal-mask';
-  modal.setAttribute('role', 'dialog');
-  modal.setAttribute('aria-modal', 'true');
-  modal.setAttribute('aria-label', '从素材库选择图片');
-  const items = state.assets.map((asset) =>
-    `<button type="button" class="cmsw-asset-pick" data-asset-id="${esc(asset.id)}">
-      <img src="${esc(String(asset.url || '').replace('/static/', '/api/sitecreator/cms/preview/static/'))}" alt="${esc(asset.filename)}">
-      <span>${esc(asset.filename)}</span>
-      <small>${esc(asset.width)}×${esc(asset.height)} · ${Math.max(1, Math.round(asset.size / 1024))} KB</small>
-    </button>`).join('');
-  modal.innerHTML = `<div class="card cmsw-modal">
-    <div class="cms-panel-head"><strong>从素材库选择图片</strong><button type="button" class="btn btn-sm" data-pick-close>关闭</button></div>
-    ${items || '<div class="cmsv-empty">素材库还是空的，请先上传图片。</div>'}
-  </div>`;
-  const close = () => { modal.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (event) => { if (event.key === 'Escape') close(); };
-  modal.addEventListener('click', (event) => {
-    if (event.target === modal || event.target.closest('[data-pick-close]')) { close(); return; }
-    const pick = event.target.closest('[data-asset-id]');
-    if (pick) {
-      const assetId = Number(pick.dataset.assetId);
-      close();
-      void applySlotBinding(slotKey, assetId);
-    }
-  });
-  document.addEventListener('keydown', onKey);
-  document.body.appendChild(modal);
-}
 function handleInput(event) {
   const target = event.target;
-  if (!target || !target.id) return;
+  if (!target) return;
+  if (target.closest && target.closest('#cmsw-form-sections, #cmsw-form-blocks, .cms-editor-head, #cmsw-form-title, #cmsw-form-desc')) {
+    syncFormDraft();
+    markPageDirty();
+    return;
+  }
+  if (!target.id) return;
   if (target.id === 'cmsw-page-search') {
     state.pageSearch = target.value || '';
     renderPageList();
@@ -1142,10 +1139,6 @@ function handleInput(event) {
     });
     countHost.textContent = keyword ? '匹配 ' + visible + ' / ' + rows.length : rows.length + ' 条';
     return;
-  }
-  if (target.closest && target.closest('#cmsw-form-sections, #cmsw-form-blocks, .cms-editor-head, #cmsw-form-title, #cmsw-form-desc')) {
-    syncFormDraft();
-    markPageDirty();
   }
 }
 

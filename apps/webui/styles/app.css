@@ -393,12 +393,79 @@
 #cmsw-set-nav { display: grid; gap: 8px; }
 .cmsw-settings .cms-row { margin: 0; }
 
+/* 内容管理 */
+.cmsw-content {
+  display: grid;
+  grid-template-columns: 262px minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  height: calc(100vh - 218px);
+  min-height: 600px;
+}
+.cmsw-content > .cmsw-content-side { position: static; max-height: none; height: 100%; display: flex; flex-direction: column; gap: 8px; }
+.cmsw-collections { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cmsw-collection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 1px solid var(--ea-border, #d7dce3);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cmsw-collection small { color: var(--ea-text-muted, #6b7280); font-size: 11px; }
+.cmsw-collection:hover { border-color: var(--ea-primary, #2563eb); }
+.cmsw-collection.active { border-color: var(--ea-primary, #2563eb); background: var(--ea-primary-soft, rgba(37, 99, 235, .1)); color: var(--ea-primary, #2563eb); font-weight: 600; }
+.cmsw-collection.active small { color: var(--ea-primary, #2563eb); }
+.cmsw-content-tools { display: grid; gap: 6px; }
+.cmsw-content-tools .input { width: 100%; }
+.cmsw-content-side .cmsv-page-list { flex: 1; overflow: auto; align-content: start; }
+.cmsw-content-side #cmsw-content-more { align-self: flex-start; }
+.cmsw-tag-new { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: rgba(16, 185, 129, .14); color: #047857; font-size: 11px; font-style: normal; font-weight: 600; }
+.cmsw-content-editor { flex: 1; min-height: 0; overflow: auto; }
+.cmsw-content-empty, .cmsw-entry-card { padding: 18px; }
+.cmsw-content-empty h3 { margin: 0 0 6px; }
+.cmsw-content-empty p { margin: 0 0 10px; line-height: 1.7; }
+.cmsw-entry-grid { display: grid; gap: 14px; }
+.cmsw-entry-field { display: grid; gap: 6px; }
+.cmsw-entry-field > label { font-size: 13px; font-weight: 600; }
+.cmsw-entry-field .input { width: 100%; }
+.cmsw-entry-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
+.cmsw-entry-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.cmsw-danger { color: #b91c1c; border-color: #fecaca; }
+.cmsw-danger:hover { border-color: #ef4444; background: rgba(239, 68, 68, .08); }
+.cmsw-create-modal { width: min(620px, 100%); display: grid; gap: 14px; }
+.cmsw-create-foot { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 素材库工具栏与素材选择器增强 */
+.cmsw-asset-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cmsw-asset-toolbar .input { flex: 1 1 240px; min-width: 200px; }
+.cmsw-asset-toolbar .select { min-width: 140px; }
+.cmsw-asset-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cmsw-picker { display: flex; flex-direction: column; gap: 12px; }
+.cmsw-picker-head { margin: 0; }
+.cmsw-picker-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cmsw-picker-toolbar .input { flex: 1 1 220px; min-width: 180px; }
+.cmsw-picker-toolbar .select { min-width: 132px; }
+.cmsw-picker-grid { max-height: min(52vh, 460px); overflow: auto; padding: 2px; }
+.cmsw-picker-grid .cmsw-asset-pick small { color: var(--ea-text-muted, #6b7280); font-size: 11px; line-height: 1.4; }
+.cmsw-asset-pick.is-current { border-color: var(--ea-primary, #2563eb); background: var(--ea-primary-soft, rgba(37, 99, 235, .08)); }
+.cmsw-asset-pick.is-active, .cmsw-asset-pick:focus-visible { outline: none; border-color: var(--ea-primary, #2563eb); box-shadow: 0 0 0 2px var(--ea-primary-soft, rgba(37, 99, 235, .2)); }
+.cmsw-picker-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
 @media (max-width: 1180px) {
   .cmsw-pages { grid-template-columns: 210px minmax(0, 1fr); }
   .cmsw-visual-grid { grid-template-columns: minmax(0, 1fr) 295px; }
 }
 @media (max-width: 980px) {
   .cmsw-pages { grid-template-columns: 1fr; height: auto; min-height: 0; }
+  .cmsw-content { grid-template-columns: 1fr; height: auto; min-height: 0; }
+  .cmsw-content > .cmsw-content-side { max-height: 340px; }
   .cmsw-pages > .cmsv-pages { max-height: 260px; }
   .cmsw-stage { overflow: visible; }
   .cmsw-visual-grid { grid-template-columns: 1fr; height: auto; }

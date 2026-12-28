@@ -193,12 +193,23 @@ func (m *Module) handleUpdateSite(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Module) handleListPages(w http.ResponseWriter, r *http.Request) {
-	pages, err := m.store.ListPages(r.Context(), m.projectFromQuery(r))
+	projectKey := m.projectFromQuery(r)
+	pages, err := m.store.ListPages(r.Context(), projectKey)
 	if err != nil {
 		m.writeCMSAppError(w, r, err)
 		return
 	}
-	httpapi.WriteOK(w, r, map[string]any{"items": pages})
+	articles := m.articleRoutes(r.Context(), projectKey)
+	items := make([]map[string]any, 0, len(pages))
+	for _, page := range pages {
+		key := collectionKeyForRoute(page.Route, articles)
+		items = append(items, map[string]any{
+			"route": page.Route, "title": page.Title, "template": page.Template, "version": page.Version,
+			"updated_at": page.UpdatedAt, "updated_by": page.UpdatedBy,
+			"collection": key, "collection_label": collectionLabel(key),
+		})
+	}
+	httpapi.WriteOK(w, r, map[string]any{"items": items})
 }
 
 func (m *Module) handleGetPage(w http.ResponseWriter, r *http.Request) {

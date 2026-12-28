@@ -44,6 +44,9 @@ func run(ctx context.Context) (runErr error) {
 
 	app := easyadmin.New().
 		UseFactory(func(deps easyadmin.RuntimeDeps) (module.Module, error) {
+			if err := tuneSQLite(deps.DB); err != nil {
+				return nil, err
+			}
 			return factory.NewWithRuntime(toolRegistry, executorRegistry, deps.DB, deps.Tasks)
 		}).
 		UseFactory(func(deps easyadmin.RuntimeDeps) (module.Module, error) {
