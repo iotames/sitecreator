@@ -29,6 +29,11 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 | POST | /api/sitecreator/cms/page/restore | 将页面恢复到指定历史版本并生成新版本 | 已实现 |
 | GET | /api/sitecreator/cms/preview | 可视化装修预览：用公开站点同一 Renderer 渲染页面并插入文本块定位注释 | 已实现 |
 | GET | /api/sitecreator/cms/preview/static/{path} | 预览只读静态资源代理（限定在站点 `static/` 目录） | 已实现 |
+| GET | /api/sitecreator/cms/asset-slots | 扫描模板与站点绑定合并后的图片槽位清单（含品牌聚合槽位） | 已实现 |
+| PUT | /api/sitecreator/cms/asset-slots | 绑定槽位到素材（`asset_id=0` 恢复原图），写入站点文档并递增站点版本 | 已实现 |
+| GET | /api/sitecreator/cms/assets | 列出素材库（含 `slot_count` 与引用槽位 `slots`） | 已实现 |
+| POST | /api/sitecreator/cms/assets | 上传图片素材（multipart `file`，≤ 8 MB，PNG/JPEG/WebP/GIF，SHA-256 去重） | 已实现 |
+| DELETE | /api/sitecreator/cms/assets/{id} | 删除未被槽位引用的素材并清理磁盘文件；被引用返回 409 | 已实现 |
 
 ### CMS 接口规则
 
@@ -39,7 +44,8 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 - 页面更新和恢复在事务内递增版本并追加不可变历史；响应中的 `preview_updated` 表示内容文件与 `dist/` 静态预览是否同步成功。同步失败不撤销已提交的数据库版本，公开站点仍直接读取数据库内容。
 - 页面摘要字段包括 `route`、`title`、`template`、`version`、`updated_at`、`updated_by`；完整页面文档包含标题、摘要、模板、有序 `sections`；镜像页面另带 `mirror: { template, text_blocks[] }`（文本块字段 `key`、`label`、`original`、`value`、`translations`），站点文档可带 `mirror_blocks[]`（页头/页脚全局文案，字段同文本块）。文本块 `key` 必须非空且不重复，单页不超过 5000 条，单条文本不超过 20000 字符，翻译只支持 `en-US` 与 `zh-CN`。
 - 可视化装修预览：`GET /api/sitecreator/cms/preview?project=&route=&locale=` 与公开站点共用同一 Renderer，仅在文本块前插入 `<!--cms:<hex(key)>-->` 定位注释（`key` 的 UTF-8 字节十六进制，不写入属性值）；响应带 `Cache-Control: no-store`、`X-Content-Type-Options: nosniff` 与 CSP `script-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'`，并剥离页面 `<script>`；页面内 `/static/` 引用改写为同源 `/api/sitecreator/cms/preview/static/{path}`。公开站点渲染不插入定位注释。静态代理只读，仅暴露 `<siteDir>/static` 下文件并拒绝路径穿越。`locale` 缺省为站点默认语言，仅接受站点已启用语言。
-- WebUI 可视化装修页 `/sitecreator/cms/visual` 用无脚本沙箱 iframe 加载上述预览，不执行参考站点 JavaScript；编辑草稿只存在于浏览器内，点击“保存并发布”才通过 `PUT /api/sitecreator/cms/site`（有全局文案改动时先）与 `PUT /api/sitecreator/cms/page` 提交，并沿用版本乐观锁。
+- 图片槽位与素材库：普通槽位 `key` 为模板中的原始图片路径（如 `/static/source/cc/cc0843….svg`），品牌聚合槽位为 `brand:logo` 与 `brand:favicon`；槽位绑定存于站点文档 `asset_slots: { <slot_key>: <素材 URL> }`，随站点版本、修订、快照与静态导出同步，绑定走站点乐观锁并返回新站点记录。`GET /api/sitecreator/cms/asset-slots` 返回 `key`、`kind`（`logo`/`favicon`/`image`/`background`）、`label`、`uses`、`page_count`、`pages[]`、`current_url`、`asset`（绑定到素材库时）。`PUT` 请求体 `{ "slot_key": "...", "asset_id": <id 或 0> }`。上传限 8 MB，`http.DetectContentType` 仅接受 `image/png`、`image/jpeg`、`image/webp`、`image/gif`，不接受 SVG；文件写入 `<siteDir>/static/uploads/<sha256>.<ext>`，同项目同内容重复上传复用已有记录（`created=false`），非法类型/大小返回 422 且 `error.details.fields.file` 给出原因；删除被引用素材返回 409 `SITECREATOR_CMS_ASSET_IN_USE` 并附 `details.slots`。写接口审计事件为 `sitecreator.cms.slot.update`、`sitecreator.cms.asset.upload`、`sitecreator.cms.asset.delete`。
+- WebUI 唯一工作台 `/sitecreator/cms`（菜单“SiteCreator / 站点装修”）以四个域标签组织：页面装修（可视化 / 表单 / JSON 三模式共用同一份草稿、脏状态与保存编排）、品牌与全局、素材库、站点设置；旧入口 `/sitecreator/cms/visual` 以 302 跳转到 `/sitecreator/cms?tab=pages&view=visual`。可视化预览用无脚本沙箱 iframe 加载上述预览，不执行参考站点 JavaScript，点击文字编辑页面/全站文案与翻译、点击图片识别槽位并替换/恢复；编辑草稿只存在于浏览器内，点击“保存并发布”才通过 `PUT /api/sitecreator/cms/site`（有全局文案或槽位改动时先）与 `PUT /api/sitecreator/cms/page` 提交，并沿用版本乐观锁。
 
 ## 三、规划中的 API 分组
 

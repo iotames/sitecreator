@@ -1,43 +1,45 @@
 # SiteCreator 当前项目状态
 
-**状态日期**：2026-12-26
-**当前基线**：`main` 已包含 CMS 内容快照导出/导入、部署运维文档、镜像工具边界说明与 CMS 可视化装修（镜像文案所见即所得编辑）；远程 CI 只对精确推送提交 SHA 有效，推送后以 `main` CI 结果为准。
+**状态日期**：2026-12-28
+**当前基线**：`main` 已包含 CMS 单一工作台（页面装修 / 品牌与全局 / 素材库 / 站点设置）、图片槽位与品牌套装（`brand:logo` / `brand:favicon`）、素材库上传/去重/引用保护、镜像文本块与 SEO 可视化装修、内容快照导出/导入与部署运维文档；远程 CI 只对精确推送提交 SHA 有效，推送后以 `main` CI 结果为准。
 
 ## 一、总体结论
 
-本地 Jianye 仿站与 EasyAdmin CMS 已打通：参考站点镜像采集、页面/站点内容管理、版本历史与恢复、公开站点动态渲染和 `dist/` 静态预览同步均已可用。运行入口为后台 `http://127.0.0.1:19527/`（CMS 页面 `/sitecreator/cms`，可视化装修 `/sitecreator/cms/visual`）和公开仿站 `http://127.0.0.1:19528/`。
+本地 Jianye 仿站与 EasyAdmin CMS 已打通：参考站点镜像采集、页面/站点内容管理、版本历史与恢复、公开站点动态渲染和 `dist/` 静态预览同步均已可用。运行入口为后台 `http://127.0.0.1:19527/`（唯一“站点装修”工作台 `/sitecreator/cms`，旧 `/sitecreator/cms/visual` 302 跳转）和公开仿站 `http://127.0.0.1:19528/`。
 
 当前 Jianye 运行实例包含 64 条路由（34 个产品、13 个分类、2 个博客索引、5 篇文章、8 个指南/内容页、1 个作者页和首页），仅启用 `en-US` 与 `zh-CN` 双语；源站默认语言为 `en-US`，可在 CMS 站点设置中切换默认语言，公开站点根路径随默认语言变化，另一语言可通过 `/zh` 或 `/en` 访问。
 
 仿站采用“镜像模板 + 文本块”方案：`tools/mirror/build.py` 用无头 Edge 经本机 `7897` 代理渲染源站，把每个路由的 DOM、CSS、图片和字体下载到本地（`static/source/**`），剥离源站脚本、内联事件处理器与第三方组件（翻译、Chaty 等），把可见文本替换为 `@@CMS:<key>@@` 占位标记并登记为文本块（页面 3439 条 + 页头/页脚全局 45 条，中文默认值先填英文）。运行时不会执行任何参考站点 JavaScript，交互由自带的 `static/js/mirror.js` 提供。
 
-该闭环不代表平台全部完成。P1 生产治理、P4 完整内容与素材治理、P5 组件体系与完整编辑能力、P6 发布回滚及 P7 Solution Pack 仍在后续阶段。
+该闭环不代表平台全部完成。P1 生产治理、P3 内容类型/条目 CRUD 与集合区块、P4 完整内容与素材治理、P5 组件体系与完整编辑能力、P6 发布回滚及 P7 Solution Pack 仍在后续阶段。
 
 ## 二、当前可用能力
 
 - **镜像采集**：`tools/mirror/build.py` 生成 `templates/mirror/*.html`（64 个）、`static/source/**`（1006 个静态文件，约 241 MB）、`content/pages.json`（含 `mirror.text_blocks`）、`content/site.json`（含 `mirror_blocks`）与含 `mirror_templates` 的 `runtime-manifest.json`；排除 WooCommerce 系统页、portfolio 占位页等，源站脚本全部移除。
 - **采集与分析（P2 基线）**：`lib/capture`、`lib/analysis` 和对应 CLI 子命令支持 HTTP/无头浏览器采集、显式代理（源站可用本机 `7897` 代理）、结构化分析和 Blueprint 输出；带页面上限的 Jianye 基线采集为 20 页、72 个区块，`generate` 仍可用于生成结构化站点实例。
 - **运行时**：`lib/rendering` 同时支持 Go 模板渲染与镜像模板渲染（按语言替换文本块、缺失翻译回退默认语言、切换 `html lang`、本地化站内链接、注入语言切换器），提供站点实例生成、内容导入/导出、原子写回与静态预览；公开运行时按数据库版本和模板文件签名刷新渲染器。
-- **CMS 存储**：`internal/cmsstore` 使用 SQLite 表 `sc_cms_site`、`sc_cms_page`、`sc_cms_site_revision`、`sc_cms_page_revision`，支持初始灌入、乐观并发版本更新、页面历史查询和恢复。
+- **CMS 存储**：`internal/cmsstore` 使用 SQLite 表 `sc_cms_site`、`sc_cms_page`、`sc_cms_site_revision`、`sc_cms_page_revision`、`sc_cms_asset`，支持初始灌入、乐观并发版本更新、页面历史查询和恢复、素材元数据去重与槽位绑定（随站点版本递增并记入站点修订）。
 - **内容快照与部署运维**：`sitecreator export` / `sitecreator import` 在 SQLite 当前内容与单文件 JSON 快照之间往返，支持覆盖保护、新版本写入、站点内容同步和 `dist/` 重建；`docs/DEPLOY.md` 给出运行所需文件/数据清单、端口配置、首次部署、备份恢复与升级流程。
-- **CMS API**：`apps/cms` 提供站点/页面读取与更新、页面历史与恢复接口，复用 EasyAdmin 会话和权限，写操作校验 `X-Requested-With: fetch` 与同源 `Origin`/`Referer`。
-- **WebUI**：`apps/webui` 在 EasyAdmin 中注册“SiteCreator / 站点内容管理”，支持 64 页搜索与切换、镜像文案逐条编辑（英文 + 中文翻译，可按原文/当前值/key 搜索）、页头/页脚全局文案编辑、完整 JSON 编辑、版本恢复，以及站点名称、默认语言、启用语言和导航设置；结构化区块编辑保留给非镜像页面。
-- **可视化装修（所见即所得）**：`/sitecreator/cms/visual` 用公开站点同一 Renderer 的预览接口（`/api/sitecreator/cms/preview`，带文本块定位注释、剥离脚本、CSP 与只读静态代理）在三栏编辑器中实时预览；点击预览文字即可修改页面/全站文案与翻译、页面 SEO 标题摘要，草稿即时回显，支持 1440/768/390 视口、滚轮与键盘滚动、内链切页、放弃修改、未保存提醒与 409 冲突提示，保存沿用“先站点后页面”的乐观锁流程并同步公开站点与 `dist/`。当前只覆盖镜像文本块与 SEO，不含图片、布局和结构化 Component/Section 编辑。
+- **CMS API**：`apps/cms` 提供站点/页面读取与更新、页面历史与恢复、图片槽位清单与绑定、素材上传/列表/删除接口，复用 EasyAdmin 会话和权限，写操作校验 `X-Requested-With: fetch` 与同源 `Origin`/`Referer`。
+- **单一工作台（WebUI）**：`apps/webui` 在 EasyAdmin 中只注册一个“SiteCreator / 站点装修”页面（`/sitecreator/cms`），顶部四域标签：页面装修（可视化 / 表单 / JSON 三模式共用同一份草稿、脏状态与保存编排）、品牌与全局、素材库、站点设置；共享状态与保存逻辑集中在 `cms/core.js`，四个域视图各自独立。支持 64 页搜索与切换、镜像文案逐条编辑（英文 + 中文翻译）、页头/页脚全局文案、完整 JSON、版本恢复，以及站点名称、默认语言、启用语言和导航设置。
+- **可视化装修（所见即所得）**：用公开站点同一 Renderer 的预览接口（`/api/sitecreator/cms/preview`，带文本块定位注释与 `data-cms-slot` 图片槽位标记、剥离脚本、CSP 与只读静态代理）在三栏编辑器中实时预览；点击文字改页面/全站文案与翻译、SEO 标题摘要，点击图片识别槽位并从素材库替换或恢复原图；草稿即时回显，支持 1440/768/390 视口、滚轮与键盘滚动、内链切页、放弃修改、未保存提醒与 409 冲突提示，保存沿用“先站点后页面”的乐观锁流程并同步公开站点与 `dist/`。当前覆盖镜像页面的文本块、SEO、图片槽位与品牌套装；不含布局拖拽与结构化 Component/Section 编辑。
+- **资产槽位与品牌套装**：模板中的图片引用（`<img src/srcset>`、`<link rel="icon">`、内联 `url()`）自动扫描为槽位；绑定素材后公开站点、预览与 `dist/` 同步生效；`brand:logo` 一次替换 64 页 192 处 Logo（桌面 + 移动），`brand:favicon` 一次替换 64 页 icon，单独槽位优先于品牌槽位。素材库支持 PNG/JPEG/WebP/GIF（≤ 8 MB）上传、SHA-256 内容寻址去重、引用计数与被引用删除保护（409）。
 - **公开站点同步**：保存后先提交数据库，再将内容原子写回站点实例并重建 `dist/`；公开站点直接读取最新数据库内容，无需重启服务。
 
 ## 三、当前验证证据
 
-- `make ci`（`CGO_ENABLED=1`）全部通过：`fmt-check`、`tidy-check`、`mod-verify`、`vet`、`test`、`race`、`build`、`diff-check`；`lib/easyadmin` `go test ./...`、`node --check` 与 `git diff --check` 通过。
+- 2026-12-28 本地 `make fmt`、`make tidy` 后工作区无残留；`make ci`（`CGO_ENABLED=1`）全部通过：`fmt-check`、`tidy-check`、`mod-verify`、`vet`、`test`、`race`、`build`、`diff-check`；`lib/easyadmin` `go test -count=1 ./...` 通过；7 个前端 JS 文件 `node --check` 通过；`git diff --check` 通过。
 - Jianye 64 路由 × 中英双语 128 页全部 200、`@@CMS:` 残留 0；Edge/Playwright 10 个关键页 × 1440/390 视口 0 破图、0 控制台错误、0 横向溢出；后台登录、编辑保存即时生效、历史恢复与 `preview_updated=true` 通过。
 - 内容快照往返：真实库导出 64 页（1.34 MB，3439 + 45 条文本块）→ 临时库/临时站点导入生成 128 个 HTML 且无占位残留；未加 `--replace` 被拒且不改库，`--replace` 后站点与 64 页升 v2、修订 128 条；`python tools/mirror/build.py` 可全量重建 64 页模板与 1006 个静态文件。
-- 可视化装修端到端（Edge + Playwright，真实鼠标/键盘，隔离临时实例与临时数据，1680×1000 与 1280×800 各一轮共 66 项断言）：64 页列表、131 个定位注释、悬停/点击高亮与实际文字位置一致、输入即时回显、放弃修改恢复、滚轮与 PageDown/方向键滚动、桌面/平板/手机视口缩放、点击产品卡片内链切页、页面 + SEO + 全站文案一次保存后公开 `/` 与 3 个其他页面生效、`/zh` 翻译生效且英文不受影响、外部并发修改触发 409 提示且可放弃恢复、返回表单入口；除冲突测试的 409 资源日志外 console error 0、页面异常 0、失败请求 0、破图 0。公开站点 HTML 不含 `<!--cms:` 定位注释。
+- 可视化装修端到端（Edge + Playwright，真实鼠标/键盘，隔离临时实例与临时数据）：64 页列表、定位注释、悬停/点击高亮与实际文字位置一致、输入即时回显、放弃修改恢复、滚轮与 PageDown/方向键滚动、桌面/平板/手机视口缩放、点击产品卡片内链切页、页面 + SEO + 全站文案一次保存后公开 `/` 与 3 个其他页面生效、`/zh` 翻译生效且英文不受影响、外部并发修改触发 409 提示且可放弃恢复；除冲突测试的 409 资源日志外 console error 0、页面异常 0、失败请求 0、破图 0。公开站点 HTML 不含 `<!--cms:` 定位注释。
+- 单一工作台与品牌资产套装端到端（2026-12-28，隔离临时实例与临时数据）：菜单仅一个“站点装修”、旧 `/sitecreator/cms/visual` 302、四域标签、`brand:logo` 一次替换后 64/64 页 192 处 Logo 生效、`brand:favicon` 64/64 页生效、旧 Logo 出现页面数 0、素材上传去重/SVG 422/删除保护 409/未引用删除清理文件、页面单图槽位替换与恢复同步预览和公开站、站点设置保存、并发 409 冲突提示与重新加载/放弃修改、可视化/表单/JSON 三模式切换；除预期 422/409 资源日志外 console error 0、页面异常 0、失败请求 0、破图 0。
 - 逐项测试名、命令与未覆盖边界见 `docs/plan/FEATURE_ACCEPTANCE.md`。
 
 ## 四、未完成事项
 
 - **P1 生产治理**：真实 Project/Resource Permission Policy Adapter、一次性 Approval Verifier、真实 Provider/Executor、认证后的项目级 Run Submit 入口、MCP Adapter 和更完整的任务故障恢复。
-- **P4 内容与素材**：通用 Content Type/Entry、素材权利与来源状态、关系字段、本地化与 Editorial 工作流、Jianye Catalog/Inquiry 领域模型。
-- **P5 Runtime/Authoring**：镜像页面的文本块可视化装修已交付；仍缺独立 Component Registry、结构化 Component/Section 页面组合、主题令牌编辑与完整无障碍验收。
+- **P3/P4 内容与素材**：内容类型/条目 CRUD（新闻、产品等独立实体，独立管理界面，不写死进可视化装修）、集合区块与路由绑定；素材权利与来源状态、关系字段、本地化与 Editorial 工作流、Jianye Catalog/Inquiry 领域模型。
+- **P5 Runtime/Authoring**：镜像页面的文本块、SEO、图片槽位与品牌套装可视化装修已交付；仍缺独立 Component Registry、结构化 Component/Section 页面组合、主题令牌编辑与完整无障碍验收。
 - **P6 质量与发布**：功能/视觉/无障碍/安全/SEO 自动化门禁、不可变 Release、Build、Deploy 和 Rollback。
 - **P7 Solution Pack**：Pack Registry、Jianye B2B Pack、第二种 Experience 与 Pack Upgrade。
 

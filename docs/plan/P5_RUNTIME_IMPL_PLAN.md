@@ -1,6 +1,6 @@
 # P5 — 动态 Runtime 与可视化编辑实施计划
 
-状态：部分实施。Runtime Manifest/Route、Go Template 渲染、按模板签名重载、SQLite 内容持久化、原生 ESM 结构化编辑、公开预览，以及镜像页面的所见即所得可视化装修（`/sitecreator/cms/visual`，共用公开 Renderer 的预览接口 + 文本块定位注释 + 乐观锁保存）已实现；独立 Component Registry、结构化 Component/Section 编辑、完整主题令牌编辑、Production Release Snapshot 与质量门禁尚未实现。
+状态：部分实施。Runtime Manifest/Route、Go Template 渲染、按模板签名重载、SQLite 内容持久化、原生 ESM 结构化编辑、公开预览，以及镜像页面的所见即所得可视化装修（单一工作台 `/sitecreator/cms` 的页面装修域，旧 `/sitecreator/cms/visual` 302 跳转；共用公开 Renderer 的预览接口 + 文本块定位注释 + 图片槽位/品牌套装 + 乐观锁保存）已实现；独立 Component Registry、结构化 Component/Section 编辑、完整主题令牌编辑、Production Release Snapshot 与质量门禁尚未实现。
 
 | STEP | 交付物 | 依赖 | 验证 |
 |---|---|---|---|

@@ -50,6 +50,7 @@ type SiteContent struct {
 	Translations  map[string]SiteLocalization `json:"translations,omitempty"`
 	Footer        []FooterColumn              `json:"footer,omitempty"`
 	MirrorBlocks  []TextBlock                 `json:"mirror_blocks,omitempty"`
+	AssetSlots    map[string]string           `json:"asset_slots,omitempty"`
 	SourceURL     string                      `json:"source_url"`
 	GeneratedAt   time.Time                   `json:"generated_at"`
 	Navigation    []analysis.NavItem          `json:"navigation"`

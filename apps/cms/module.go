@@ -69,8 +69,7 @@ func (m *Module) Manifest() module.Manifest {
 		Version:     "0.1.0",
 		Description: "SiteCreator 页面内容管理与动态站点运行时",
 		Pages: []module.PageMeta{
-			{ID: "sitecreator.cms", Title: "站点内容管理", Path: "/sitecreator/cms", Menu: "SiteCreator", Order: 10, Perm: PermissionRead},
-			{ID: "sitecreator.cms.visual", Title: "可视化装修", Path: "/sitecreator/cms/visual", Menu: "SiteCreator", Order: 11, Perm: PermissionRead},
+			{ID: "sitecreator.cms", Title: "站点装修", Path: "/sitecreator/cms", Menu: "SiteCreator", Order: 10, Perm: PermissionRead},
 		},
 		Permissions: []module.PermissionMeta{
 			{Code: PermissionRead, Name: "查看 SiteCreator 站点内容"},
@@ -111,13 +110,19 @@ func (m *Module) Register(reg module.Registrar) error {
 		{"POST /api/sitecreator/cms/page/restore", PermissionWrite, http.HandlerFunc(m.handleRestoreRevision)},
 		{"GET /api/sitecreator/cms/preview", PermissionRead, http.HandlerFunc(m.handlePreviewPage)},
 		{"GET /api/sitecreator/cms/preview/static/{path...}", PermissionRead, http.HandlerFunc(m.handlePreviewStatic)},
+		{"GET /api/sitecreator/cms/asset-slots", PermissionRead, http.HandlerFunc(m.handleListAssetSlots)},
+		{"PUT /api/sitecreator/cms/asset-slots", PermissionWrite, http.HandlerFunc(m.handleSetAssetSlot)},
+		{"GET /api/sitecreator/cms/assets", PermissionRead, http.HandlerFunc(m.handleListAssets)},
+		{"POST /api/sitecreator/cms/assets", PermissionWrite, http.HandlerFunc(m.handleUploadAsset)},
+		{"DELETE /api/sitecreator/cms/assets/{id}", PermissionWrite, http.HandlerFunc(m.handleDeleteAsset)},
 	}
 	for _, route := range routes {
 		if err := reg.Handle(route.pattern, m.protected(route.perm, route.handler)); err != nil {
 			return err
 		}
 	}
-	return nil
+	// 旧可视化装修入口迁移到单一工作台（页面装修域），菜单不再保留第二个入口。
+	return reg.Handle("GET /sitecreator/cms/visual", http.HandlerFunc(m.handleLegacyVisualRedirect))
 }
 
 // Start 在权限同步之后灌入种子内容、启动公开站点，并保持现有 CMS 内容为事实源。

@@ -86,7 +86,7 @@ Page Composition 与复用内容分离：Page 有序引用 Section，Section 引
 
 ### 当前已落地的 Jianye CMS 表
 
-当前 CMS 闭环使用 SQLite 的四个显式表，DDL 位于 `internal/cmsstore/sqlite/sitecreator/`：
+当前 CMS 闭环使用 SQLite 的五个显式表，DDL 位于 `internal/cmsstore/sqlite/sitecreator/`：
 
 | 表 | 字段与约束 | 说明 |
 |---|---|---|
@@ -94,6 +94,7 @@ Page Composition 与复用内容分离：Page 有序引用 Section，Section 引
 | `sc_cms_page` | `project_key`、`route` 联合主键；`title`、`template`、`version`、`document_json`、`updated_at`、`updated_by` 均非空（`updated_by` 默认空串）；`FOREIGN KEY (project_key)` 关联 `sc_cms_site` 并级联删除；索引 `(project_key, title)` | 每个项目每个规范化路由一行当前页面文档；`document_json` 存版本化 `PageContent`。 |
 | `sc_cms_site_revision` | `id INTEGER PRIMARY KEY AUTOINCREMENT`、`project_key`、`version`、`document_json`、`created_at`、`created_by`；唯一键 `(project_key, version)` | 站点设置的追加式历史快照。 |
 | `sc_cms_page_revision` | `id INTEGER PRIMARY KEY AUTOINCREMENT`、`project_key`、`route`、`version`、`document_json`、`created_at`、`created_by`；唯一键 `(project_key, route, version)`；索引 `(project_key, route, version DESC)` | 页面的追加式历史快照；查询历史按版本倒序，最多返回 50 条。 |
+| `sc_cms_asset` | `id INTEGER PRIMARY KEY AUTOINCREMENT`、`project_key`、`sha256`、`filename`、`mime`、`size`、`width`、`height`、`url`、`created_at`、`created_by`；唯一键 `(project_key, sha256)`；索引 `(project_key, created_at DESC)` | 素材库元数据；同一项目相同内容（SHA-256）只存一条。不设外键到站点文档，绑定关系存于 `SiteContent.asset_slots` 并以素材 `url` 关联。 |
 
 CMS 版本与流转规则：
 
@@ -104,8 +105,10 @@ CMS 版本与流转规则：
 - 页面文档至少校验路由一致、标题/模板非空、标题不超过 300 字符、摘要不超过 1000 字符、区块不超过 500 个、页面翻译仅支持 `en-US`/`zh-CN`；站点名称不超过 200 字符、语言代码不超过 32 字符。
 - 镜像页面在 `PageContent.mirror` 保存 `{template, text_blocks[]}`：`text_blocks` 的 `key` 形如 `p:<slug>:<hash>`，每条含 `label`、`original`（源站原文）、`value`（默认语言文本）与 `translations`（`zh-CN` 等）；`SiteContent.mirror_blocks` 存页头/页脚的 45 条全局文案（key 形如 `g:<hash>`）。校验要求 `mirror.template` 非空、key 唯一非空、每页不超过 5000 条、单条文本不超过 20000 字符。
 - 镜像模板文件位于 `templates/mirror/<slug>.html`，由 `runtime-manifest.json` 的 `mirror_templates`（模板名 → 相对路径）登记；模板文本占位为 `@@CMS:<key>@@`，另有 `@@CMS:title@@`、`@@CMS:description@@`、`@@CMS:locale-switcher@@`，渲染时替换并做 HTML 转义，未匹配的占位会被清除。
+- 图片槽位存于 `SiteContent.asset_slots`（JSON 对象，键为槽位 key，值为素材 URL）。普通槽位 key 是模板中的原始图片路径；`brand:logo`、`brand:favicon` 为品牌聚合槽位。`ScanImageSlots` 扫描 `templates/mirror/` 中的 `<img src/srcset>`、`<link rel="icon">` 与内联 `url(/static/…)`；渲染时命中槽位的图片改写 `src` 并移除旧的 `srcset`/`sizes`，单独槽位优先于品牌槽位。槽位绑定通过 `SetAssetSlot` 事务写入站点文档、递增站点版本并追加 `sc_cms_site_revision`，与站点设置共用乐观锁与历史。
+- 上传的素材文件写入 `<siteDir>/static/uploads/<sha256>.<ext>`，仅接受 PNG/JPEG/WebP/GIF（按内容嗅探 MIME），单文件不超过 8 MB，不接受 SVG；文件名去路径后只作展示。删除素材前由应用服务检查 `asset_slots` 是否引用其 `url`：仍被引用时返回 409 且不删文件与记录；未引用时删除记录并清理磁盘文件（仅限 `<sha256>.<ext>` 命名）。
 
-**内容快照（格式版本 1）**：`sitecreator export` / `sitecreator import` 通过单个 JSON 文件迁移 CMS 当前内容，顶层结构为 `{format, format_version, exported_at, project_key, site_version, site, pages}`，其中 `format` 固定为 `sitecreator.cms.snapshot`、`format_version` 当前为 `1`，`site` 是 `SiteContent`、`pages` 是 `PageContent` 数组。快照只包含当前站点与页面文档，不包含账号、审计、任务、修订历史和媒体文件。`DecodeSnapshot` 严格拒绝未知字段和尾随 JSON；导入时复用站点/页面校验（含规范化路由和重复路由检查）。目标项目不存在时导入为 v1；已存在且未传 `replace` 时整个导入回滚；`replace=true` 时为站点和同路由页面追加新版本，移除快照中不存在的当前页面但保留其历史修订，重新导入同一路由时版本号接在历史最大版本之后。
+**内容快照（格式版本 1）**：`sitecreator export` / `sitecreator import` 通过单个 JSON 文件迁移 CMS 当前内容，顶层结构为 `{format, format_version, exported_at, project_key, site_version, site, pages}`，其中 `format` 固定为 `sitecreator.cms.snapshot`、`format_version` 当前为 `1`，`site` 是 `SiteContent`、`pages` 是 `PageContent` 数组。快照只包含当前站点与页面文档（含 `site.asset_slots` 绑定），不包含账号、审计、任务、修订历史、素材元数据记录和媒体文件；跨环境恢复槽位绑定时需另行迁移 `<siteDir>/static/uploads/` 文件。`DecodeSnapshot` 严格拒绝未知字段和尾随 JSON；导入时复用站点/页面校验（含规范化路由和重复路由检查）。目标项目不存在时导入为 v1；已存在且未传 `replace` 时整个导入回滚；`replace=true` 时为站点和同路由页面追加新版本，移除快照中不存在的当前页面但保留其历史修订，重新导入同一路由时版本号接在历史最大版本之后。
 
 ### Agent 与执行
 

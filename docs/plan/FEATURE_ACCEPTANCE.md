@@ -1,7 +1,7 @@
 # SiteCreator 功能验收台账
 
-**状态日期**：2026-12-26
-**适用基线**：`main` 已包含内容快照导出/导入、部署文档与 CMS 可视化装修改动；远程 CI 只对精确提交 SHA 有效。
+**状态日期**：2026-12-28
+**适用基线**：`main` 已包含 CMS 单一工作台、图片槽位与品牌套装、素材库、内容快照导出/导入、部署文档与 CMS 可视化装修改动；远程 CI 只对精确提交 SHA 有效。
 
 本台账只记录当前可验证事实。单元测试、真实依赖集成测试、浏览器验收和生产验收分别记录，不把 CI 通过等同于完整产品交付。
 
@@ -16,28 +16,30 @@
 | 镜像采集与文本块标记 | `tools/mirror/build.py` | `python tools/mirror/build.py` 全量重建 64 路由：64 个镜像模板、1006 个静态文件（约 241 MB）、3439 条页面文本块、45 条全局文本块；4 个源站 404 资源以空 data URI 兜底 | 已实跑 | 依赖本机 Edge 与 `7897` 代理；素材权利待确认 |
 | 站点实例与静态预览 | `lib/rendering`、`generate` 子命令 | `render_test.go`、`mirror_test.go`；Jianye 64 路由与 `dist/` 输出 | 自动化与案例实跑通过 | 未形成不可变 Release |
 | Jianye 仿站复原 | `templates/mirror/*`、`apps/cms/site_server.go`、运行数据 `data/sites/jianyetextiles` | 128 个页面（64 路由 × 中英）均返回 200，无 `@@CMS:` 残留；945 个静态资源引用、384 个站内链接均返回 200；Edge/Playwright 10 个关键页 × 1440/390 视口 0 破图、0 控制台错误、0 失败请求、0 横向溢出 | 本地验收通过 | 无障碍与视觉回归尚未自动化；素材权利待确认 |
-| CMS SQLite 持久化 | `internal/cmsstore` | `store_test.go`：种子、更新、乐观并发、历史、恢复、站点更新、镜像文本块与全局文案持久化；`snapshot_test.go`：快照导出/导入、覆盖保护、删除页面保留历史、重导入版本衔接与严格解码 | 自动化通过 | 未覆盖多站点运营 |
+| CMS SQLite 持久化 | `internal/cmsstore` | `store_test.go`：种子、更新、乐观并发、历史、恢复、站点更新、镜像文本块与全局文案持久化；`asset_test.go`：素材创建/去重/拒绝 SVG/列表/删除、槽位绑定与清除、站点版本递增与修订；`snapshot_test.go`：快照导出/导入、覆盖保护、删除页面保留历史、重导入版本衔接与严格解码 | 自动化通过 | 未覆盖多站点运营 |
 | CMS 内容快照导出/导入 | `internal/cmsstore/snapshot.go`、`cmd/sitecreator/content_io.go` | `go test -count=1 ./cmd/sitecreator ./internal/cmsstore`；本地真实库导出 64 页（1.34 MB），临时库导入后 128 个预览页且无 `@@CMS:` 残留；未加 `--replace` 冲突被拒绝，`--replace` 后站点/页面升为 v2 | 自动化与本地实跑通过 | 不含账号、审计、修订历史和媒体文件；公开服务在线导入未做并发压测 |
 | 部署与运维文档 | `docs/DEPLOY.md`、`README.md`、`tools/mirror/README.md` | 运行所需文件/数据清单、端口与配置、首次部署、备份恢复、升级和镜像重建流程已对照源码与本地运行核对 | 文档已核对 | 未在独立生产主机与反向代理环境实机部署 |
-| CMS API 与安全边界 | `apps/cms/handlers.go`、`module.go` | `module_test.go`：401、403、来源校验、保存、409、恢复、公开渲染；`mirror_module_test.go`：镜像文本块与全局文案编辑、翻译回退、站内链接本地化 | 自动化通过 | 尚未接入 Agent Tool/MCP Parity |
-| CMS WebUI | `apps/webui` 原生 ESM 页面 | `node --check`；Edge/Playwright 登录、加载 64 页、首页 96 条文案行、界面编辑保存后公开站即时生效、恢复原文 | 浏览器验收通过 | 未做桌面/移动全矩阵和 WCAG 自动/人工验收 |
+| CMS API 与安全边界 | `apps/cms/handlers.go`、`assets.go`、`module.go` | `module_test.go`：401、403、来源校验、保存、409、恢复、公开渲染；`mirror_module_test.go`：镜像文本块与全局文案编辑、翻译回退、站内链接本地化；`assets_test.go`：槽位列表、上传/去重/拒绝 SVG、品牌槽位全站替换、引用删除保护（409）、解绑删除、旧入口 302 | 自动化通过 | 尚未接入 Agent Tool/MCP Parity |
+| CMS WebUI | `apps/webui` 原生 ESM 页面（`pages/sitecreator/cms/{index,core}.js`、`views/{pages,brand,assets,settings}.js`） | `node --check`；Edge/Playwright 登录后菜单仅一个“站点装修”、四域标签、64 页列表、首页 96 条文案行、界面编辑保存后公开站即时生效、恢复原文、409 冲突重新加载/放弃 | 浏览器验收通过 | 未做桌面/移动全矩阵和 WCAG 自动/人工验收 |
 | 公开仿站同步 | `apps/cms/site_server.go`、`service.go` | 保存后 `19528` 即时显示修改，`preview_updated=true`；恢复后原文还原 | 端到端通过 | 模板/CSS 大规模变更、高并发和缓存策略未压测 |
-| CMS 可视化装修（V1，镜像文本块） | `apps/cms/preview.go`、`apps/webui/assets/pages/sitecreator/cms/visual/index.js`、`lib/rendering/render.go` | `go test -count=1 ./apps/cms`、`lib/rendering` 单测；Edge + Playwright 真实浏览器 66 项断言（1680×1000、1280×800 各一轮）：点选高亮与坐标一致、实时回显、放弃修改、滚轮/键盘、1440/768/390 视口、内链切页、页面+SEO+全站文案一次保存、中文翻译保存、409 冲突、返回表单；除 409 资源日志外 console error 0、异常 0、失败请求 0、破图 0 | 浏览器验收通过 | 只覆盖镜像文本块、翻译与 SEO；不含图片/素材、布局拖拽、结构化 Component/Section 编辑与无障碍自动验收 |
-| CMS 预览接口安全边界 | `apps/cms/preview.go` | `preview_test.go`：401、定位注释（属性内不插）、双语与 `html lang`、meta 标签、CSP 与 `no-store`/`nosniff`、脚本剥离、静态 CSS/图片代理、路径穿越拒绝、公开渲染无注释且保留脚本 | 自动化通过 | 仅本机回环实测，未做公网反向代理场景验证 |
+| CMS 可视化装修（镜像文本块 + SEO + 图片槽位） | `apps/cms/preview.go`、`apps/webui/assets/pages/sitecreator/cms/views/pages.js`、`lib/rendering/render.go`、`lib/rendering/slots.go` | `go test -count=1 ./apps/cms ./internal/cmsstore`、`lib/rendering` 单测；Edge + Playwright 真实浏览器验收：点选高亮与坐标一致、实时回显、放弃修改、滚轮/键盘、1440/768/390 视口、内链切页、页面+SEO+全站文案一次保存、中文翻译保存、409 冲突、可视化/表单/JSON 三模式切换、点击图片槽位替换/恢复原图；除故意触发的 409 资源日志外 console error 0、异常 0、失败请求 0、破图 0 | 浏览器验收通过 | 不含布局拖拽、结构化 Component/Section 编辑与无障碍自动验收 |
+| 资产槽位、品牌套装与素材库 | `apps/cms/assets.go`、`internal/cmsstore/asset.go`、`lib/rendering/slots.go`、`apps/webui/assets/pages/sitecreator/cms/views/{brand,assets}.js` | 单测 `slots_test.go`、`asset_test.go`、`assets_test.go`；隔离临时实例浏览器验收：上传并替换 `brand:logo` 后 64/64 页 192 处 Logo 生效、`brand:favicon` 64/64 页生效、旧 Logo 出现页面数为 0；恢复原图后引用归零；重复上传 `created=false` 去重；SVG 上传 422 且前端显示字段错误；未引用素材删除清理磁盘文件；被引用素材按钮禁用且 API 返回 409；页面单个图片槽位替换/恢复后预览与公开站同步 | 自动化 + 浏览器验收通过 | 不含素材权利/来源流转、图片裁剪/缩放、跨环境媒体文件随快照迁移 |
+| CMS 预览接口安全边界 | `apps/cms/preview.go`、`lib/rendering/slots.go` | `preview_test.go`：401、定位注释（属性内不插）、双语与 `html lang`、meta 标签、CSP 与 `no-store`/`nosniff`、脚本剥离、静态 CSS/图片代理、路径穿越拒绝、公开渲染无注释且保留脚本；`slots_test.go`：预览 `data-cms-slot` 标注与公开渲染不标注 | 自动化通过 | 仅本机回环实测，未做公网反向代理场景验证 |
 | EasyAdmin 基础库 | `lib/easyadmin`（`a1a25c6`） | `go test -count=1 ./...` 全部通过；`//go:embed all:assets` 修复构建内嵌资源 | 自动化通过 | 生产部署环境未验证 |
 
 ## 二、最近一次完整门禁结论
 
-- 本地 `make ci`（Windows 使用 `CGO_ENABLED=1`）全部通过；`lib/easyadmin` `go test -count=1 ./...`、`node --check apps/webui/assets/pages/sitecreator/cms/index.js` 与 `git diff --check` 通过。
-- 端到端实跑：128 个双语页面 0 异常；10 个关键页 × 1440/390 视口 0 破图、0 控制台错误；后台编辑保存即时生效并返回 `preview_updated=true`；内容快照导出 64 页（1.34 MB）→ 临时库导入生成 128 个 HTML、`--replace` 后升 v2（修订 128 条）。
-- 自动化覆盖：`TestSnapshotExportImportAndReplace`、`TestSnapshotValidationAndDecode`、`TestSQLiteCLIDSN`、`TestSnapshotFileRoundTrip`、`TestResetPreviewDir` 以及既有 CMS/渲染/镜像测试。
-- 可视化装修浏览器验收：隔离临时实例（后台与公开站使用非默认端口）与临时数据库、临时站点目录，真实鼠标坐标点击父页面交互层、真实键盘事件；断言覆盖悬停/选中高亮、草稿回显、放弃、滚动、视口、内链、保存/翻译/全局文案、409 冲突与返回表单；公开站 `/`、`/zh` 与其他页面核验生效；未触碰真实站点数据目录。
+- 2026-12-28 本地 `make fmt`、`make tidy` 后工作区无格式/模块元数据残留；`make ci`（Windows 使用 `CGO_ENABLED=1`）全部通过：`fmt-check`、`tidy-check`、`mod-verify`、`vet`、`test`、`race`、`build`、`diff-check`；`lib/easyadmin` `go test -count=1 ./...` 通过；7 个前端 JS 文件（`cms/index.js`、`cms/core.js`、`cms/views/{pages,brand,assets,settings}.js`、`webui/pages.js`）`node --check` 通过；`git diff --check` 通过。
+- 自动化覆盖：`TestSnapshotExportImportAndReplace`、`TestSnapshotValidationAndDecode`、`TestSQLiteCLIDSN`、`TestSnapshotFileRoundTrip`、`TestResetPreviewDir`、`lib/rendering` 槽位扫描/替换/品牌聚合/预览标注单测、`internal/cmsstore` 素材生命周期与槽位绑定单测、`apps/cms` 资产上传/去重/拒绝 SVG/引用删除保护/旧入口 302 单测，以及既有 CMS/渲染/镜像测试。
+- 端到端实跑（上一轮既有基线）：128 个双语页面 0 异常；10 个关键页 × 1440/390 视口 0 破图、0 控制台错误；后台编辑保存即时生效并返回 `preview_updated=true`；内容快照导出 64 页（1.34 MB）→ 临时库导入生成 128 个 HTML、`--replace` 后升 v2（修订 128 条）。
+- 单一工作台与资产套装浏览器验收（2026-12-28）：隔离临时实例（非默认端口、临时数据库、临时站点目录），Edge/Playwright 真实交互。验证：登录后菜单仅一个“站点装修”、`/sitecreator/cms/visual` 302 到新入口、64 页加载、四域标签切换、可视化点选首页文案并保存后公开站生效、品牌 `brand:logo` 替换后 64/64 页共 192 处 Logo 生效、`brand:favicon` 64/64 页生效、旧 Logo 出现页面数为 0、恢复原图后引用归零；素材库重复上传去重、SVG 上传 422 并显示字段错误、未引用素材删除清理磁盘文件、被引用素材按钮禁用且 API 返回 409；页面单个图片槽位替换/恢复后预览与公开站同步；站点设置保存、并发 409 冲突提示（banner 文案“保存冲突：内容已被其他人更新，当前修改尚未保存。请重新加载最新内容后再编辑。”且无重复）、重新加载与放弃修改、可视化/表单/JSON 三模式切换；除故意触发的 422/409 预期资源日志外 console error 0、页面异常 0、失败请求 0、破图 0；未触碰真实站点数据目录。
 
 ## 三、尚未验收或未实现
 
 - P1：真实权限策略与审批、真实 Provider/Executor、认证后的项目级 Run Submit、MCP、故障窗口与重启恢复。
+- P3：内容类型/条目 CRUD（新闻、产品等独立实体）、集合区块与路由绑定；这类结构化实体不写死进可视化装修。
 - P4：通用 Content Type/Entry/Revision/关系、Asset 权利与来源、本地化、Editorial、Jianye Catalog/Inquiry。
-- P5：独立 Component Registry、主题令牌、结构化 Component/Section 编辑（当前可视化装修只覆盖镜像文本块与 SEO）、完整无障碍验收与 Preview/QA/Production 共享发布渲染。
+- P5：独立 Component Registry、主题令牌、结构化 Component/Section 编辑（当前可视化装修覆盖镜像文本块、SEO、图片槽位与品牌套装）、完整无障碍验收与 Preview/QA/Production 共享发布渲染。
 - P6：功能/视觉/无障碍/安全/SEO 自动化质量门禁、不可变 Release、Deploy/Rollback。
 - P7：Solution Pack 与第二种 Experience。
 

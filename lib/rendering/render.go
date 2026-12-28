@@ -35,6 +35,7 @@ type Renderer struct {
 	pages           []PageContent
 	templates       *template.Template
 	mirrorTemplates map[string]string
+	logoKeys        map[string]bool
 }
 
 type renderData struct {
@@ -168,7 +169,8 @@ func compileRenderer(siteDir string, manifest Manifest, site SiteContent, pages 
 		}
 		mirrorTemplates[name] = string(body)
 	}
-	return &Renderer{manifest: manifest, site: site, pages: pages, templates: root, mirrorTemplates: mirrorTemplates}, nil
+	_, logoKeys, _ := scanMirrorSlots(mirrorTemplates, nil)
+	return &Renderer{manifest: manifest, site: site, pages: pages, templates: root, mirrorTemplates: mirrorTemplates, logoKeys: logoKeys}, nil
 }
 
 // RenderRoute 渲染指定路由到 w。
@@ -313,6 +315,10 @@ func (r *Renderer) renderMirrorRoute(w io.Writer, page PageContent, localized Pa
 	body = strings.ReplaceAll(body, cmsMarker("title"), html.EscapeString(localized.Title))
 	body = strings.ReplaceAll(body, cmsMarker("description"), html.EscapeString(localized.Description))
 	body = setMirrorHTMLLang(body, locale)
+	if annotateBlocks {
+		body = annotateMirrorImages(body)
+	}
+	body = applyMirrorImageSlots(body, site.AssetSlots, r.logoKeys)
 	if NormalizeLocaleCode(locale) != NormalizeLocaleCode(defaultLocale) {
 		body = localizeMirrorHrefs(body, locale, defaultLocale)
 	}

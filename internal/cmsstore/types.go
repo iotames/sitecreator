@@ -81,6 +81,21 @@ type RevisionRecord struct {
 	CreatedBy string
 }
 
+// AssetRecord 是上传到站点素材库的图片元数据；文件保存于 <siteDir>/static/uploads/<sha256>.<ext>。
+type AssetRecord struct {
+	ID         int64     `json:"id"`
+	ProjectKey string    `json:"project_key,omitempty"`
+	SHA256     string    `json:"sha256"`
+	Filename   string    `json:"filename"`
+	Mime       string    `json:"mime"`
+	Size       int64     `json:"size"`
+	Width      int       `json:"width"`
+	Height     int       `json:"height"`
+	URL        string    `json:"url"`
+	CreatedAt  time.Time `json:"created_at"`
+	CreatedBy  string    `json:"created_by,omitempty"`
+}
+
 type Store struct {
 	db *db.DB
 }
@@ -152,6 +167,9 @@ func validateSite(site *rendering.SiteContent) error {
 	}
 	if len(site.MirrorBlocks) > 0 {
 		validateTextBlocks("mirror_blocks", site.MirrorBlocks, fields)
+	}
+	if err := validateAssetSlots(site.AssetSlots); err != nil {
+		fields["asset_slots"] = []string{err.Error()}
 	}
 	if site.SchemaVersion != "" && site.SchemaVersion != rendering.SchemaVersion {
 		fields["schema_version"] = []string{"不支持的站点内容 Schema 版本"}
@@ -230,4 +248,31 @@ func validatePage(route string, page *rendering.PageContent) error {
 	}
 	page.SchemaVersion = rendering.SchemaVersion
 	return validationError(fields)
+}
+
+// AssetSlotKey 校验槽位 key：普通槽位为 /static/ 资源路径，品牌槽位仅允许 brand:logo 与 brand:favicon。
+func validAssetSlotKey(key string) bool {
+	if key == rendering.BrandSlotLogo || key == rendering.BrandSlotFavicon {
+		return true
+	}
+	return strings.HasPrefix(key, "/static/") && !strings.ContainsAny(key, "\"'<> ")
+}
+
+func validAssetSlotValue(value string) bool {
+	return strings.HasPrefix(value, "/static/") && !strings.ContainsAny(value, "\"'<> ")
+}
+
+func validateAssetSlots(slots map[string]string) error {
+	if len(slots) > 2000 {
+		return fmt.Errorf("图片槽位绑定不能超过 2000 项")
+	}
+	for key, value := range slots {
+		if !validAssetSlotKey(key) {
+			return fmt.Errorf("图片槽位 key 不合法：%s", key)
+		}
+		if !validAssetSlotValue(value) {
+			return fmt.Errorf("图片槽位素材地址不合法：%s", value)
+		}
+	}
+	return nil
 }
