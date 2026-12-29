@@ -51,4 +51,5 @@ replace (
 	github.com/iotames/sitecreator/lib/quality => ./lib/quality
 	github.com/iotames/sitecreator/lib/solutionpacks/b2b-catalog => ./lib/solutionpacks/b2b-catalog
 	github.com/iotames/sitecreator/lib/rendering => ./lib/rendering
+	github.com/iotames/sitecreator/lib/solutionpacks => ./lib/solutionpacks
 )

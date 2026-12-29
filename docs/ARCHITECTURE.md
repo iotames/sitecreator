@@ -69,7 +69,7 @@ cmd/sitecreator                         唯一组合根
         +-- analysis/                   结构分析与 Blueprint 初版
         +-- rendering/                  站点实例、Go 模板渲染与静态导出
         +-- integration/                后续 Connector/Webhook
-        +-- solutionpacks/              领域方案包（b2b-catalog）
+        +-- solutionpacks/              领域方案包（manifest/registry/upgrade 核心 + b2b-catalog）
         +-- easyadmin/                  独立克隆的管理平台仓库（父仓库忽略，make lib 保持最新）
               +-- lib/easyconf
               +-- lib/easydb

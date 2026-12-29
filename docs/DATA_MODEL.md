@@ -241,3 +241,13 @@ DDL：`db/migrations/sqlite/0002_quality_release.sql`。
 - `sc_deployment_event` 与 `sc_release_event`：只追加审计事件（AUTOINCREMENT 主键）。
 
 当前 `lib/quality` 与 `lib/delivery` 的仓储为内存实现，上述表尚未接入 Repository/HTTP。
+## P7 Solution Pack 注册与升级表（SQLite，2026-12-29）
+
+DDL：`db/migrations/sqlite/0003_pack_registry.sql`。
+
+- `sc_pack_version`：按 (pack_key, version) 唯一，保存 digest、kind、license、manifest_json、registered_at。
+- `sc_pack_activation`：plan_digest 主键，保存 root_key、解析出的 packs_json、host_json、created_at。
+- `sc_pack_upgrade`：plan_digest 主键，保存 pack_key、from/to version、plan_json、backup_required、reversible、checkpoint、status（applied/rolled_back/failed）、approver、起止时间。
+- `sc_pack_event`：只追加升级审计事件（AUTOINCREMENT 主键）。
+
+当前 `lib/solutionpacks` 的 Registry/Upgrade Service 为内存实现，上述表尚未接入 Repository/HTTP。

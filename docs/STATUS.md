@@ -1,7 +1,7 @@
 # SiteCreator 当前项目状态
 
 **状态日期**：2026-12-29
-**当前基线**：`main` 已包含并列的站点装修工作台（页面装修 / 品牌与全局 / 素材库 / 站点设置 / 智能助手）、独立数据管理页（产品 / 产品分类 / 文章 / 单页 CRUD，缩略图、搜索与分页）、集合模板层（商品 34 页共用模板、区块停用/恢复、共享文案与单页覆盖）、统一素材选择器、图片槽位与品牌套装（`brand:logo` / `brand:favicon`）、素材库上传/去重/引用保护、镜像文本块与 SEO 可视化装修、内容快照导出/导入与部署运维文档、管理后台 Codex 智能助手（自然语言修改站点模板/静态资源与 CMS 内容，运行前快照、取消与回滚）、Windows 桌面启动器（独立目录运行、监听就绪 3 秒后自动打开浏览器并凭一次性本机票据直达后台）；SQLite 在组合根统一启用 WAL + 单连接 + `busy_timeout`；远程 CI 只对精确推送提交 SHA 有效，推送后以 `main` CI 结果为准。
+**当前基线**：`main` 已包含并列的站点装修工作台（页面装修 / 品牌与全局 / 素材库 / 站点设置 / 智能助手）、独立数据管理页（产品 / 产品分类 / 文章 / 单页 CRUD，缩略图、搜索与分页）、集合模板层（商品 34 页共用模板、区块停用/恢复、共享文案与单页覆盖）、统一素材选择器、图片槽位与品牌套装（`brand:logo` / `brand:favicon`）、素材库上传/去重/引用保护、镜像文本块与 SEO 可视化装修、内容快照导出/导入与部署运维文档、管理后台 Codex 智能助手（自然语言修改站点模板/静态资源与 CMS 内容，运行前快照、取消与回滚）、Windows 桌面启动器（独立目录运行、监听就绪 3 秒后自动打开浏览器并凭一次性本机票据直达后台）；SQLite 在组合根统一启用 WAL + 单连接 + `busy_timeout`；远程 CI 只对精确推送提交 SHA 有效，推送后以 `main` CI 结果为准；P3–P7 领域能力已在独立 Go 模块落地并通过自动化测试（Blueprint 工程规格、通用内容/素材/工作流、Runtime 组件/路由/SEO、质量 Runner 与浏览器证据、不可变 Release/审批/部署/回滚、Solution Pack Manifest/Registry/升级治理），尚未接入站点 HTTP/WebUI 与 SQLite Repository。
 
 ## 一、总体结论
 
@@ -42,15 +42,16 @@
 - 结构化内容 CRUD 与统一素材选择器端到端（2026-12-28，隔离临时实例与临时数据，Edge + Playwright）：五域标签；集合计数（产品 34 / 产品分类 13 / 文章 6 / 单页 11）；产品结构化字段编辑保存后公开站与时中文回退同步；内容管理 ↔ 页面装修往返跳转并在 URL 中定位条目；表单模式改文案保存后内容管理显示同一新值；新建产品/文章/产品分类生成独立页面并可访问，删除后公开站 404；原始产品条目可删除（34→33），单页与被导航引用的条目禁止删除（单测 422）；品牌与全局改全局文案保存后公开站生效并可恢复；页面装修与素材选择器上传均入素材库，选择器搜索/筛选/排序/键盘 Enter/当前素材高亮/加载更多/已引用素材删除禁用均通过；除 404 预期资源日志外 console error 0、页面异常 0；SQLite 并发读写单测（`TestTuneSQLiteEnablesWALAndSerializesConcurrentAccess`）通过。数据管理层与集合模板层端到端（2026-12-28，隔离实例 `tmp/accept-data-layer-1`，端口 19537/19538，Edge/CDP）：数据管理产品 34 条、12 条/页共 3 页、12/12 缩略图加载且无 404；条目规格字段独立保存仅影响目标商品并恢复；商品 2×2 Rib Knit 模板面板显示“商品详情模板 · 34 页共用”、34 个区块、108 条共享文案，停用/恢复 FAQ 公开页计数 2→1→2，共享文案替换与恢复同步公开页；console error 0。集合区块与动态列表收录端到端（2026-12-28，隔离实例 `tmp/accept-col-1`，Edge/Playwright 21/21）：首页绑定 products 写入成对标记并渲染 12 张动态卡片，条数改 2 / 改回 12 即时生效，新建产品自动收录、删除自动移除，取消绑定恢复静态；博客列表绑定 articles 渲染 6 张文章卡片；console error 0、HTTP≥400 为 0。
 - 管理后台 Codex 智能助手验收（2026-12-28，隔离实例 `tmp/accept-chat-1`，端口 19537/19538，真实 `codex-cli 0.170.0` + Edge/Playwright）：页面显示“已连接 codex-cli 0.170.0”；自然语言创建 `static/agent-accept.txt`（`hello-from-codex`）→ 界面显示变更清单与助手回复“完成”→ 回滚后文件删除、界面显示“本次运行已回滚”（10/10）；自然语言经 `export`/`import` 修改首页文本块 → 数据库与公开首页同步显示新文案（中英）→ 回滚后数据库与公开首页恢复原文（10/10）；两次验收 console error 0、页面异常 0、HTTP≥400 为 0。
 - Windows 桌面启动器验收（2026-12-29，Windows 实机）：独立目录仅 `sitecreator.exe` + `data/`，从 `C:\Windows\Temp` 启动打印 `运行目录: <独立目录>`；监听就绪 3 秒后自动打开系统默认浏览器并直达后台（`POST /api/auth/desktop-login` 200、审计 `auth.desktop_login=success`）；空库显示首次初始化页；19527 被占用时退出码 1 且不打开浏览器；真实 `bin/` 同样通过。自动化：`lib/easyadmin` `go test ./...`、`cmd/sitecreator` 单测、`webui/_test` 53/53 通过。
+- P3–P7 领域模块自动化验收（2026-12-29）：`cd lib/experience && go test ./...`、`lib/content`、`lib/rendering`、`lib/quality`、`lib/delivery`、`lib/solutionpacks`、`lib/solutionpacks/b2b-catalog`、`lib/capture` 全部通过；`lib/quality/browser/cdpcapture` 与 `lib/capture` 在本机 Edge 上完成真实 CDP 单页取证与自对比；`go build ./...` 与 `internal/archtest` 通过。明细见 `docs/plan/FEATURE_ACCEPTANCE.md`。
 - 逐项测试名、命令与未覆盖边界见 `docs/plan/FEATURE_ACCEPTANCE.md`。
 
 ## 四、未完成事项
 
 - **P1 生产治理**：真实 Project/Resource Permission Policy Adapter、一次性 Approval Verifier、真实 Provider/Executor、认证后的项目级 Run Submit 入口、MCP Adapter 和更完整的任务故障恢复。
-- **P3/P4 内容与素材**：产品/产品分类/文章的独立 CRUD、并列数据管理界面（不写死进可视化装修）、集合区块动态列表收录与集合模板层（商品 34 页共用模板、区块停用/恢复、共享文案、单页覆盖）已交付；仍缺通用 Content Type 注册与自定义字段；素材权利与来源状态、关系字段、本地化与 Editorial 工作流、Jianye Catalog/Inquiry 领域模型。
-- **P5 Runtime/Authoring**：镜像页面的文本块、SEO、图片槽位与品牌套装可视化装修已交付；仍缺独立 Component Registry、结构化 Component/Section 页面组合、主题令牌编辑与完整无障碍验收。
-- **P6 质量与发布**：功能/视觉/无障碍/安全/SEO 自动化门禁、不可变 Release、Build、Deploy 和 Rollback。
-- **P7 Solution Pack**：Pack Registry、Jianye B2B Pack、第二种 Experience 与 Pack Upgrade。
+- **P3/P4 领域层已落地**：`lib/experience`（Blueprint Schema/版本/Diff/治理）、`lib/content`（ContentType/Revision/Asset/Workflow/Localization）、`lib/solutionpacks/b2b-catalog`（Jianye Catalog/Inquiry，询盘生成人工跟进任务）均有自动化测试；仍未接入 SQLite Repository、HTTP API/WebUI 与 `cmd/sitecreator` 组合根；产品/产品分类/文章数据管理与集合模板层等站点侧能力已独立交付。
+- **P5 Runtime/Authoring**：`lib/rendering` 已落地 Route 解析、模板热重载、Component/Section Registry、SEO 与共享 Renderer 契约；仍未接入 `apps/cms` HTTP 路由，结构化 Component/Section 可视化编辑（STEP4）待实施，完整无障碍验收未做。
+- **P6 质量与发布**：`lib/quality`（九维度 Fail-closed Runner、浏览器证据/像素与布局 Diff/SEO/性能检查、真实 CDP 单页取证）与 `lib/delivery`（不可变 Release、人类审批、部署、健康检查、回滚、只追加审计）已落地并有自动化测试；仍缺 SQLite Repository/HTTP API/组合根接入、真实 Jianye 质量基线与 Production 发布；Connector/Webhook（STEP1–2）经评估延期。
+- **P7 Solution Pack**：`lib/solutionpacks`（Manifest、版本 Registry、依赖解析、升级/迁移/回滚治理）与 B2B Catalog Pack 拆分已落地并有自动化测试；仍缺 SQLite Repository/HTTP API/组合根接入；第二种 Experience 验证（STEP3）经评估延期（当前无真实第二站点需求）。
 
 ## 五、运行与接手入口
 

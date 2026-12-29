@@ -20,6 +20,7 @@
 - P4 通用内容/素材/工作流（2026-12-29）：`lib/content`（ContentType Schema Registry + 兼容性分类 + Migration 预览、Entry/不可变 Revision/乐观并发/Revision Diff/恢复、类型化关系与 Taxonomy、Asset 权利/来源/MIME 嗅探/授权读取/受控 Rendition/软删除审计、Editorial 状态机 + 定时发布、BCP 47 Locale Variant + 显式回退）与 `lib/solutionpacks/b2b-catalog`（FabricProduct/成分/测量/采样策略/认证/询盘 → `sales-manual-followup` 人工任务，无 Order/Payment）；SQLite DDL `db/migrations/sqlite/0001_content_core.sql`；`cd lib/content && go test ./...`、`cd lib/solutionpacks/b2b-catalog && go test ./...` 通过（`docs/done/P4_CONTENT_DESIGN_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`）。
 - P5 Runtime 基础（2026-12-29，STEP1/2/3/5）：`lib/rendering/runtime.go`（RuntimeManifest/EnvironmentBinding/RouteResolver：Environment→Host→Channel→Locale→Route 确定性解析，生产仅不可变 Release，激活即拒绝重复/歧义 Route，Preview 与 Production 隔离）、`assetsource.go`（WorkspaceAssetSource 拒绝 `..`/绝对路径/Symlink 逃逸；ReleaseAssetSource 不可变；TemplateEngine 按内容摘要缓存并热重载、显式失效、Watch 仅限可变工作区、模板函数白名单）、`registry.go`（Component/Section Registry：属性 JSON Schema、版本解析、AllowedComponents/Slots/MaxDepth 校验、Accessibility Hook、确定性 FixtureRenderer）、`seo.go`（canonical/OG/Twitter/JSON-LD、Sitemap+alternates、Robots）；`cd lib/rendering && go test ./...` 通过（`docs/plan/FEATURE_ACCEPTANCE.md`）。STEP4 结构化编辑器 UI 仍待实施。
 - P6 质量门禁与不可变发布（2026-12-29，STEP3–5）：`lib/quality`（Profile/Report/Digest、九维度 Fail-closed Runner、人审拒绝 Agent 与摘要不符、浏览器证据包/内容寻址存储、确定性像素与布局 Diff、遮罩审查、SEO/性能预算/链接检查、`cdpcapture` 真实 CDP 单页取证）；`lib/delivery`（可重现 Manifest、确定性 zip Bundle 与激活前校验、人类 Release 审批绑定精确质量摘要、人类授权部署、健康检查、回滚到已审批不可变 Release、只追加审计事件）；SQLite DDL `db/migrations/sqlite/0002_quality_release.sql`；`cd lib/quality && go test ./...`、`cd lib/delivery && go test ./...`、`cd lib/capture && go test ./...` 通过（`docs/done/P6_QUALITY_RELEASE_DESIGN_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`）。STEP1 Connector Registry/安全与 STEP2 持久化 Sync/Webhook 经评估延期（无真实外部消费方，Jianye 询盘人工跟进）。
+- P7 Solution Pack 与升级治理（2026-12-29，STEP1/2/4）：`lib/solutionpacks/manifest`（显式 Manifest、语义版本范围、Digest）、`registry`（不可变版本、依赖/optional/冲突/兼容/循环诊断、确定性 ActivationPlan）、`upgrade`（兼容性报告、多跳迁移链、能力 Diff 预览、reversible/compensable/one_way 分类、人类 `pack-approver` 审批、有状态迁移前备份、失败恢复与可逆回滚、只追加事件）；`lib/solutionpacks/b2b-catalog` 拆分通用 `catalog` 核心（Product/Measurement/Catalog/Inquiry/人工跟进）与纺织扩展，提供 `b2b-catalog` / `textile-fabric` 显式 Manifest、干净样例 Fixture 与 `RegisterIn`；SQLite DDL `db/migrations/sqlite/0003_pack_registry.sql`；`cd lib/solutionpacks && go test ./...`、`cd lib/solutionpacks/b2b-catalog && go test ./...` 通过（`docs/done/P7_SOLUTION_PACKS_DESIGN_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`）。STEP3 第二种 Experience 经评估延期（无真实第二站点需求）。
 
 ### 在办 STEP
 
@@ -34,10 +35,7 @@
 | 20 | P5_RUNTIME/STEP4_NATIVE_VISUAL_EDITOR.md | 原生 ESM Visual Editor 与结构化页面编辑 | P4 | 部分实施（单一工作台内镜像页面可视化装修已交付：真实预览点选文案、翻译/SEO/全局文案、图片槽位/品牌套装、素材库、实时回显与乐观锁保存；结构化 Component/Section 编辑待实施） |
 | 22 | P6_QUALITY_RELEASE/STEP1_CONNECTOR_REGISTRY_SECURITY.md | Connector Registry 与凭证边界 | P1 | 延期（无真实外部消费方，Jianye 询盘人工跟进；批准具体集成需求后再实施） |
 | 23 | P6_QUALITY_RELEASE/STEP2_WEBHOOK_SYNC_ENGINE.md | 持久化 Sync/Webhook 与对账 | P6 STEP1 | 延期（同 STEP1） |
-| 27 | P7_SOLUTION_PACKS/STEP1_PACK_MANIFEST_REGISTRY.md | Pack Manifest、版本 Registry 与依赖解析 | P4–P6 | 待实施 |
-| 28 | P7_SOLUTION_PACKS/STEP2_B2B_CATALOG_SOLUTION_PACK.md | 提取 B2B Catalog/Inquiry Solution Pack | P7 STEP1 | 待实施 |
-| 29 | P7_SOLUTION_PACKS/STEP3_SECOND_EXPERIENCE_PROOF.md | 第二种 Experience 通用性证明 | P1–P6 | 待实施 |
-| 30 | P7_SOLUTION_PACKS/STEP4_PACK_UPGRADE_GOVERNANCE.md | Pack Upgrade、Migration 与回滚治理 | P7 STEP1–3 | 待实施 |
+| 29 | P7_SOLUTION_PACKS/STEP3_SECOND_EXPERIENCE_PROOF.md | 第二种 Experience 通用性证明 | P1–P6 | 延期（当前无第二个真实 Experience 需求，通用性由 Pack 装载/依赖/升级测试覆盖；出现真实第二站点需求时再实施） |
 
 ## §2 下一步顺序
 
@@ -54,12 +52,12 @@
 |---|---|---|
 | P4 | 通用内容类型/条目/关系、Asset 权利与来源、本地化、Editorial、Jianye Catalog/Inquiry | Schema、SQL、API、权限、迁移与端到端测试齐备 |
 | P5 | Component Registry、主题令牌、结构化 Component/Section 编辑与 Preview/QA/Production 共享 Renderer（镜像页面文本块/SEO/图片槽位/品牌套装可视化装修已完成） | 结构化编辑 Round-trip、模板/资源热更新与浏览器验收通过 |
-| P6 | 质量门禁、不可变 Release、Deploy 与 Rollback | 可复现构建、审批、发布、回滚和审计闭环 |
-| P7 | Pack Registry、Jianye B2B Pack、第二种 Experience 与 Pack Upgrade | Pack 版本、兼容性和升级路径可验收 |
+| P6 | 质量门禁、不可变 Release、Deploy 与 Rollback（领域层已落地；剩余：接入 SQLite Repository/HTTP API/组合根与真实站点基线） | 可复现构建、审批、发布、回滚和审计闭环 |
+| P7 | Pack Registry、B2B Pack 与 Pack Upgrade（已落地；第二种 Experience 延期） | Pack 版本、兼容性和升级路径可验收 |
 
 ## §3 Jianye 试点边界
 
-当前可管理 64 条路由（34 个产品、13 个分类、2 个博客索引、5 篇文章、8 个指南/内容页、1 个作者页和首页）、站点设置、镜像文案文本块（页面 3439 条 + 页头/页脚全局 45 条，含中文翻译）、完整 JSON、图片槽位与品牌套装（`brand:logo`、`brand:favicon`）及素材库，并可在“站点装修”`/sitecreator/cms` 的真实预览中点选文案、替换图片槽位做所见即所得编辑（旧 `/sitecreator/cms/visual` 302 跳转）；非镜像页面仍保留区块/卡片/按钮编辑；页面历史支持恢复为新版本。产品、产品分类、文章已在并列菜单“数据管理”`/sitecreator/data` 独立 CRUD（缩略图、搜索、12 条/页分页、结构化字段编辑、新建与删除，单页与导航引用条目受保护）；集合模板层支持商品详情 34 页共用模板、区块停用/恢复与共享文案（数据字段不进入共享文案）；列表页可在页面装修 → 表单 →「集合区块（动态列表）」绑定到集合，绑定后新建/删除条目会自动增删首页、分类或博客列表页上的卡片与链接；未绑定的列表页仍为静态卡片，可一键绑定。当前未实现完整产品目录/询盘领域模型、素材授权流转、自动化无障碍/视觉回归、不可变 Release 和生产发布。
+当前可管理 64 条路由（34 个产品、13 个分类、2 个博客索引、5 篇文章、8 个指南/内容页、1 个作者页和首页）、站点设置、镜像文案文本块（页面 3439 条 + 页头/页脚全局 45 条，含中文翻译）、完整 JSON、图片槽位与品牌套装（`brand:logo`、`brand:favicon`）及素材库，并可在“站点装修”`/sitecreator/cms` 的真实预览中点选文案、替换图片槽位做所见即所得编辑（旧 `/sitecreator/cms/visual` 302 跳转）；非镜像页面仍保留区块/卡片/按钮编辑；页面历史支持恢复为新版本。产品、产品分类、文章已在并列菜单“数据管理”`/sitecreator/data` 独立 CRUD（缩略图、搜索、12 条/页分页、结构化字段编辑、新建与删除，单页与导航引用条目受保护）；集合模板层支持商品详情 34 页共用模板、区块停用/恢复与共享文案（数据字段不进入共享文案）；列表页可在页面装修 → 表单 →「集合区块（动态列表）」绑定到集合，绑定后新建/删除条目会自动增删首页、分类或博客列表页上的卡片与链接；未绑定的列表页仍为静态卡片，可一键绑定。当前 P4/P6/P7 领域能力已在 lib/content、lib/quality、lib/delivery、lib/solutionpacks 落地并有自动化测试，但尚未接入站点 HTTP/WebUI 与 SQLite Repository；Jianye 生产发布尚未执行。
 
 不得虚构产品单位、证书有效性、测试结果、商业承诺、性能指标或素材使用权。
 

@@ -72,3 +72,10 @@
 - Release Manifest 不含时间戳，同一输入必须得到相同 Digest；Bundle 为确定性 zip（固定顺序、固定 1980-01-01 时间戳），激活前必须 `VerifyPackage`。
 - Production 部署与回滚需要人类 `release-operator` 授权；回滚只能指向已审批且已有不可变 Bundle 的 Release；Deployment/Event 只追加。
 - 审计记录与 OpenTelemetry 运维数据分离，不得以运维日志替代审计账本。
+## P7 Solution Pack 契约（2026-12-29）
+
+- Pack 必须通过显式 `Manifest` 与 `Registry.Register` 注册；禁止 init Hook、反射或目录扫描发现 Pack。
+- 激活前必须解析 required/optional 依赖、区间冲突、conflicts、ExperienceKind/Channel 与宿主 API/Runtime 兼容；不兼容必须给出可操作诊断并拒绝激活。
+- 低层 `lib/solutionpacks`（manifest/registry/upgrade）不得导入具体 Solution Pack（如 `b2b-catalog`）；具体 Pack 依赖核心契约。
+- 通用 Catalog Core 不得包含纺织专属字段；纺织扩展与客户品牌/内容/产品记录/声明/凭证不得进入可复用 Pack 源码。
+- 有状态或非可逆迁移必须先备份 Checkpoint 并经人类 `pack-approver` 批准；升级与回滚事件只追加；旧 Pack 版本永久保留。
