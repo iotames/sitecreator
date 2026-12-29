@@ -78,3 +78,16 @@ Build 成功不代表体验成功。质量必须依据已接受的 Blueprint 和
 - `BuildSEOMetadata` + `InjectSEOHead` 生成 canonical、meta description、Open Graph、Twitter Card 与 Schema.org `WebPage` JSON-LD；所有字段仅来自页面/站点已有数据，缺失时不输出。
 - `SitemapXML` 生成含 `hreflang` 的 sitemap；`RobotsTxt` 指向 sitemap。
 - 无障碍 Hook：`ComponentRegistry.AccessibilityContract(key, version)` 返回 Name/Role/Keyboard/Focus，供浏览器验收脚本使用。
+## 八、P6 质量 Runner、浏览器证据与 Release 门禁（2026-12-29）
+
+- 契约在 `lib/quality/profile`：`Profile`（key、语义版本、policy=fail_closed/warn、九个基础维度、阈值、是否需人工审查）、`Finding`（维度、规则、严重级别、状态、证据引用、Evaluator 名称/版本、InputDigest）、`Report`（Profile/Input 摘要、必需维度、Evaluator 版本、Findings、Gate）。`Report.Digest()` 不含 `GeneratedAt`/Gate/HumanReview，同一输入可重现同一摘要。
+- 状态明确区分 `pass / fail / not_applicable / skipped / manual_review / inconclusive`。Gate 为 Fail-closed：必需维度无适用证据、required 测试被 skip、Evaluator 报错/未注册、`inconclusive`、critical 失败（任意策略）、fail_closed 下的 high 失败都会阻断；`warn` 仅放宽 high 级失败，证据缺失与 critical 仍阻断。
+- 内置九维度 Evaluator（`lib/quality/runner`）：functional（路由状态、Console/Network 错误、站内链接）、content_data（必填字段、公开声明必须 verified 且有来源）、accessibility（扫描证据、违规 impact、图片 alt、Component 无障碍契约四要素）、performance（TTFB/FCP/Load 阈值）、discoverability（title/description/absolute canonical/单一 H1/JSON-LD/链接）、security_privacy（Secret 泄漏、安全响应头、混合内容）、localization（必需 locale 覆盖率）、resilience（健康检查、404 页）、visual（像素 Diff 比例、布局变化、遮罩审查、人工签核）。Evaluator 未运行或无证据时不得给出 pass。
+- 人工审查：`runner.ApplyHumanReview` 只接受 `actor_kind=human`、`role=quality-reviewer`、`report_digest` 与当前报告完全一致、decision=approved/rejected 的审查；Agent 审查返回 `ErrAgentCannotApprove`，摘要不一致返回 `ErrDigestMismatch`。
+- 浏览器证据在 `lib/quality/browser`：固定 `Environment`（BrowserVersion/OSImage/Fonts/Locale/Timezone）与 `Viewport`（默认 Mobile 390×844@2 / Tablet 768×1024 / Desktop 1440×900）；`Collector` 把截图与 DOM 写入内容寻址 `ArtifactStore`，证据包绑定 SourceCommit/RuntimeVersion/ContentDigest 并计算 Digest。
+- 视觉对比：`ComparePNG` 做确定性像素对比并输出 Diff PNG；`Mask` 必须带原因与批准人；`CompareLayout` 比较元素盒模型（带像素容差）；`CheckSEO`/`CheckPerformance`/`CheckLinks` 做 SEO、性能预算与站内链接判定。
+- 真实采集底座：`lib/capture.CaptureShot` 通过本机 Edge/Chrome CDP 单页采集（viewport/locale/timezone 模拟、整页截图、DOM、布局盒、SEO 事实、Console 异常、Network 失败、导航/渲染耗时）；`lib/quality/browser/cdpcapture` 适配为 `browser.Capturer`。本地无浏览器时相关测试自动 skip。
+- Release 门禁在 `lib/delivery`：`release.Manifest` 绑定 SourceCommit/PackSetDigest/RuntimeVersion/ComponentVersions/ContentDigest/ConfigDigest/QualityReportDigest/Environments/Artifacts，规范化后 Digest 可重现；`Package` 生成固定顺序与时间戳的确定性 zip，`VerifyPackage` 激活前校验 manifest 与全部文件校验和。
+- `release.Registry.Approve` 只接受 `actor_kind=human` + `role=release-approver`，且必须携带 Gate 通过、摘要与 Manifest 中 `quality_report_digest` 完全一致的质量报告，环境必须在 Manifest 声明范围内；审批绑定 Release Digest + Environment + QualityReportDigest。
+- `deploy.Service` 要求人类 `release-operator` 授权：校验审批与 Bundle → `Adapter.Activate` → `HealthCheck`；健康检查失败记录 `unhealthy` 并返回错误；`Rollback` 只能指向先前已审批且已有不可变 Bundle 的 Release；Deployment 与只追加 Event 形成审计历史（与 OpenTelemetry 运维数据分离）。
+- 当前边界：持久化仅内存实现（SQLite DDL 在 `db/migrations/sqlite/0002_quality_release.sql`，Repository 未接线）；未提供 HTTP API/WebUI，未接入 `cmd/sitecreator` 组合根；Jianye 站点的真实质量基线尚未采集。

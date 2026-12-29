@@ -63,3 +63,12 @@
 - Go html/template 仅允许白名单函数；不使用反射或目录扫描发现组件。
 - Component/Section 使用显式版本 Manifest，Section 必须声明 AllowedComponents；每个 Page Section 引用明确且兼容的 Component 版本。
 - SEO 结构化数据仅由已有数据生成，缺失/不确定数据不得转换为无依据的结构化声明。
+## P6 Quality/Release 契约（2026-12-29）
+
+- Quality Profile 必须声明全部九个基础维度；Policy 默认 `fail_closed`，`warn` 不得放宽 critical 与证据缺失。
+- Evaluator 必须声明 Name + 语义版本；Finding 必须带 Evaluator 版本与 InputDigest；Report Digest 不含时间戳，供人工审查与 Release 精确绑定。
+- 必需维度无适用证据、skip、inconclusive、Evaluator 异常一律阻断；禁止以“基本通过”或空结果标记通过。
+- 质量人工审查与 Release 审批都必须 `actor_kind=human` 并绑定精确摘要；Agent 不得批准质量报告或 Release。
+- Release Manifest 不含时间戳，同一输入必须得到相同 Digest；Bundle 为确定性 zip（固定顺序、固定 1980-01-01 时间戳），激活前必须 `VerifyPackage`。
+- Production 部署与回滚需要人类 `release-operator` 授权；回滚只能指向已审批且已有不可变 Bundle 的 Release；Deployment/Event 只追加。
+- 审计记录与 OpenTelemetry 运维数据分离，不得以运维日志替代审计账本。

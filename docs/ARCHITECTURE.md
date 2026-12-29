@@ -61,12 +61,15 @@ cmd/sitecreator                         唯一组合根
         +-- agent/                      Agent 契约和通用执行服务
         +-- codexcli/                   本机 Codex CLI 探测与 exec --json 子进程适配器（仅标准库）
         +-- experience/                 Experience Kind 和 Blueprint
+        +-- content/                    通用 Content Type/Entry/Revision/Asset/Workflow
+        +-- quality/                    Quality Profile/Runner 与浏览器视觉/性能/SEO 证据
+        +-- delivery/                   不可变 Release、审批、部署与回滚
         +-- discovery/                  后续多源发现和证据
         +-- capture/                    参考站点采集
         +-- analysis/                   结构分析与 Blueprint 初版
         +-- rendering/                  站点实例、Go 模板渲染与静态导出
         +-- integration/                后续 Connector/Webhook
-        +-- solutionpacks/              后续领域方案包
+        +-- solutionpacks/              领域方案包（b2b-catalog）
         +-- easyadmin/                  独立克隆的管理平台仓库（父仓库忽略，make lib 保持最新）
               +-- lib/easyconf
               +-- lib/easydb

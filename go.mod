@@ -46,7 +46,9 @@ replace (
 	github.com/iotames/sitecreator/lib/capture => ./lib/capture
 	github.com/iotames/sitecreator/lib/codexcli => ./lib/codexcli
 	github.com/iotames/sitecreator/lib/content => ./lib/content
+	github.com/iotames/sitecreator/lib/delivery => ./lib/delivery
 	github.com/iotames/sitecreator/lib/experience => ./lib/experience
+	github.com/iotames/sitecreator/lib/quality => ./lib/quality
 	github.com/iotames/sitecreator/lib/solutionpacks/b2b-catalog => ./lib/solutionpacks/b2b-catalog
 	github.com/iotames/sitecreator/lib/rendering => ./lib/rendering
 )

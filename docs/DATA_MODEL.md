@@ -227,3 +227,17 @@ TaskLink -> EasyAdmin Task Center
 - `EnvironmentBinding`：environment(preview|staging|production)、hosts、locales、default_locale、pack_set_digest、runtime_version、content_snapshot_policy(immutable_release|workspace)、release_digest、immutable。production 绑定必须 immutable_release 且带 release_digest。
 - `RouteRecord` 增加可选 `channel` 与 `access` 字段（向后兼容）。
 - 模板/资源版本以内容 SHA-256 作为缓存版本；`ReleaseAssetSource` 为不可变快照，`WorkspaceAssetSource` 为受控根目录。
+## P6 质量与 Release 表（SQLite，2026-12-29）
+
+DDL：`db/migrations/sqlite/0002_quality_release.sql`。
+
+- `sc_quality_report`：`report_digest` 主键，记录 project/profile 版本与摘要、policy、source_commit、input_digest、gate_passed、完整 report_json、generated_at。
+- `sc_quality_finding`：按 report 保存 finding_id、dimension、rule、severity、status、message、evaluator/evaluator_version、input_digest。
+- `sc_quality_human_review`：report 的人工审查事实；`actor_kind` 约束只能为 `human`，decision 仅 approved/rejected。
+- `sc_release`：release_digest 主键，绑定 source_commit、pack_set_digest、runtime_version、content_digest、config_digest、quality_report_digest 与 manifest_json。
+- `sc_release_artifact`：release 下每个文件的 path、digest、size。
+- `sc_release_approval`：按 (release_digest, environment) 唯一，保存 approver/role（actor_kind=human）、policy、quality_report_digest、approved_at、approval_digest。
+- `sc_deployment`：deployment_id 主键，environment、action（deploy/rollback）、from/to release、bundle_digest、actor/role、status（healthy/unhealthy/failed）、health_detail、起止时间。
+- `sc_deployment_event` 与 `sc_release_event`：只追加审计事件（AUTOINCREMENT 主键）。
+
+当前 `lib/quality` 与 `lib/delivery` 的仓储为内存实现，上述表尚未接入 Repository/HTTP。

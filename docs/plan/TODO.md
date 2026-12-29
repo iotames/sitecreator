@@ -19,6 +19,7 @@
 - P3 Blueprint 工程规格（2026-12-29）：`lib/experience` 落地 JSON Schema 2020-12（`schema/blueprint.schema.json`）与 `*SchemaError`、规范化 SHA-256 Digest、不可变 `BlueprintVersion` + `BlueprintRepository`/`MemoryRepository`、Audience/Journey/IA（循环/重复 Route/孤儿引用校验）、Design System（Token 分组、ComponentContract 版本/Slots/States/Accessibility/Responsive、组件需求版本解析）、Integration/QualityProfile（九维度）/AcceptanceCase（Journey/Goal 绑定与证据类型）、结构化 `DiffBlueprints`、只追加 `BlueprintGovernance`（仅人类 `blueprint-approver` 可批准，绑定精确版本 + digest）、四个 Fixture（目录/知识库/门户/工作流）；`cd lib/experience && go test ./...` 通过（`docs/done/P3_BLUEPRINT_DESIGN_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`）。
 - P4 通用内容/素材/工作流（2026-12-29）：`lib/content`（ContentType Schema Registry + 兼容性分类 + Migration 预览、Entry/不可变 Revision/乐观并发/Revision Diff/恢复、类型化关系与 Taxonomy、Asset 权利/来源/MIME 嗅探/授权读取/受控 Rendition/软删除审计、Editorial 状态机 + 定时发布、BCP 47 Locale Variant + 显式回退）与 `lib/solutionpacks/b2b-catalog`（FabricProduct/成分/测量/采样策略/认证/询盘 → `sales-manual-followup` 人工任务，无 Order/Payment）；SQLite DDL `db/migrations/sqlite/0001_content_core.sql`；`cd lib/content && go test ./...`、`cd lib/solutionpacks/b2b-catalog && go test ./...` 通过（`docs/done/P4_CONTENT_DESIGN_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`）。
 - P5 Runtime 基础（2026-12-29，STEP1/2/3/5）：`lib/rendering/runtime.go`（RuntimeManifest/EnvironmentBinding/RouteResolver：Environment→Host→Channel→Locale→Route 确定性解析，生产仅不可变 Release，激活即拒绝重复/歧义 Route，Preview 与 Production 隔离）、`assetsource.go`（WorkspaceAssetSource 拒绝 `..`/绝对路径/Symlink 逃逸；ReleaseAssetSource 不可变；TemplateEngine 按内容摘要缓存并热重载、显式失效、Watch 仅限可变工作区、模板函数白名单）、`registry.go`（Component/Section Registry：属性 JSON Schema、版本解析、AllowedComponents/Slots/MaxDepth 校验、Accessibility Hook、确定性 FixtureRenderer）、`seo.go`（canonical/OG/Twitter/JSON-LD、Sitemap+alternates、Robots）；`cd lib/rendering && go test ./...` 通过（`docs/plan/FEATURE_ACCEPTANCE.md`）。STEP4 结构化编辑器 UI 仍待实施。
+- P6 质量门禁与不可变发布（2026-12-29，STEP3–5）：`lib/quality`（Profile/Report/Digest、九维度 Fail-closed Runner、人审拒绝 Agent 与摘要不符、浏览器证据包/内容寻址存储、确定性像素与布局 Diff、遮罩审查、SEO/性能预算/链接检查、`cdpcapture` 真实 CDP 单页取证）；`lib/delivery`（可重现 Manifest、确定性 zip Bundle 与激活前校验、人类 Release 审批绑定精确质量摘要、人类授权部署、健康检查、回滚到已审批不可变 Release、只追加审计事件）；SQLite DDL `db/migrations/sqlite/0002_quality_release.sql`；`cd lib/quality && go test ./...`、`cd lib/delivery && go test ./...`、`cd lib/capture && go test ./...` 通过（`docs/done/P6_QUALITY_RELEASE_DESIGN_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`）。STEP1 Connector Registry/安全与 STEP2 持久化 Sync/Webhook 经评估延期（无真实外部消费方，Jianye 询盘人工跟进）。
 
 ### 在办 STEP
 
@@ -31,11 +32,8 @@
 | 5 | P2_DISCOVERY/STEP3_EVIDENCE_STORAGE.md | 不可变采集件与证据存储 | STEP1–2 | 待实施 |
 | 6 | P2_DISCOVERY/STEP4_MULTI_SOURCE_ADAPTERS.md | 文档/仓库/数据集/API 多源适配器 | STEP3 | 待实施 |
 | 20 | P5_RUNTIME/STEP4_NATIVE_VISUAL_EDITOR.md | 原生 ESM Visual Editor 与结构化页面编辑 | P4 | 部分实施（单一工作台内镜像页面可视化装修已交付：真实预览点选文案、翻译/SEO/全局文案、图片槽位/品牌套装、素材库、实时回显与乐观锁保存；结构化 Component/Section 编辑待实施） |
-| 22 | P6_QUALITY_RELEASE/STEP1_CONNECTOR_REGISTRY_SECURITY.md | Connector Registry 与凭证边界 | P1 | 待实施 |
-| 23 | P6_QUALITY_RELEASE/STEP2_WEBHOOK_SYNC_ENGINE.md | 持久化 Sync/Webhook 与对账 | P6 STEP1 | 待实施 |
-| 24 | P6_QUALITY_RELEASE/STEP3_QUALITY_PROFILES_RUNNER.md | Quality Profile 与质量 Runner | P3–P5 | 待实施 |
-| 25 | P6_QUALITY_RELEASE/STEP4_VISUAL_PERFORMANCE_EVIDENCE.md | 视觉/响应式/性能/SEO 证据 | P5 | 待实施 |
-| 26 | P6_QUALITY_RELEASE/STEP5_IMMUTABLE_RELEASE_OPERATIONS.md | 不可变 Release、审批、部署与回滚 | P6 STEP1–4 | 待实施 |
+| 22 | P6_QUALITY_RELEASE/STEP1_CONNECTOR_REGISTRY_SECURITY.md | Connector Registry 与凭证边界 | P1 | 延期（无真实外部消费方，Jianye 询盘人工跟进；批准具体集成需求后再实施） |
+| 23 | P6_QUALITY_RELEASE/STEP2_WEBHOOK_SYNC_ENGINE.md | 持久化 Sync/Webhook 与对账 | P6 STEP1 | 延期（同 STEP1） |
 | 27 | P7_SOLUTION_PACKS/STEP1_PACK_MANIFEST_REGISTRY.md | Pack Manifest、版本 Registry 与依赖解析 | P4–P6 | 待实施 |
 | 28 | P7_SOLUTION_PACKS/STEP2_B2B_CATALOG_SOLUTION_PACK.md | 提取 B2B Catalog/Inquiry Solution Pack | P7 STEP1 | 待实施 |
 | 29 | P7_SOLUTION_PACKS/STEP3_SECOND_EXPERIENCE_PROOF.md | 第二种 Experience 通用性证明 | P1–P6 | 待实施 |
