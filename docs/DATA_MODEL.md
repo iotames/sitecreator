@@ -206,3 +206,9 @@ TaskLink -> EasyAdmin Task Center
 事务只覆盖必须原子化的本地操作。不得在数据库事务中执行模型调用、Browser Session、HTTP、文件上传或长时间 Build。Tool 外部执行前先提交幂等记录/Task；Webhook 发送前先持久化 Pending Delivery；Release 必须先完成 Artifact 和 Quality 再审批和切换环境。
 
 具体聚合按阶段增量实施。每个切片必须同时具备 DDL、索引/约束、Migration、Repository、API/Tool Schema 和测试；不得提前创建所有未来表。
+
+### Experience Blueprint 版本与审批（P3 落地，2026-12-29）
+
+- 当前持久化形态：`BlueprintRepository` 端口 + `MemoryRepository`（进程内，版本号从 1 递增，同最新 digest 的候选拒绝为 `ErrBlueprintDuplicate`）。尚未落 SQL 表；接入持久化时按 `BlueprintVersion` 字段建表（project_key + experience_key + version 唯一，digest 唯一索引，blueprint JSON 不可变）。
+- 治理：`BlueprintGovernance` 只追加记录（ID/Project/Experience/Version/Digest/Decision/Actor(JSON)/Reason/PolicyVersion/CreatedAt）；approve 事实仅来自人类 `blueprint-approver`，审批有效性 = 精确 version + digest。
+- 版本语义：编辑一律 `CreateCandidate` 生成新版本；旧版本审批历史保留但只对旧版本生效；`candidate` 状态不因存在旧审批而变为已批准。

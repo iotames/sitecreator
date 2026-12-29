@@ -50,3 +50,9 @@ P3 不实现内容 Repository、Runtime Renderer、Connector 执行或部署。
 - 每个主要 Journey 均定义预期成功行为和失败行为。
 - 未解决事实/假设必须可见，不得静默发布成已批准数据。
 - Jianye 面料发现与寄样询盘流程形成端到端描述。
+
+## 验收结论（2026-12-29）
+
+- 已实施并验证：STEP1–STEP5 全部落地于 `lib/experience`（见 `docs/EXPERIENCE_CAPABILITY_MODEL.md` 第八节）。
+- 验证命令：`cd lib/experience && go test ./...`（通过）；`gofmt` 干净。
+- 已知边界：Blueprint 版本仓储与治理当前为进程内实现（`MemoryRepository`/`BlueprintGovernance`），SQL 表与 HTTP API 待接入应用层时落地；审批尚未接入 P1 Policy/Approval Verifier。

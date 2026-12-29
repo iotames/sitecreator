@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sitecreator.local/schema/experience/blueprint.schema.json",
+  "title": "SiteCreator Experience Blueprint",
+  "description": "技术中立的 Experience Blueprint 信封；领域内容 Schema 与组件由版本引用，不内联。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "project_key", "experience_key", "name", "kind", "channels", "goals", "audiences", "journeys"],
+  "properties": {
+    "schema_version": { "const": "1" },
+    "project_key": { "$ref": "#/$defs/token" },
+    "experience_key": { "$ref": "#/$defs/token" },
+    "name": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["content_site", "brand_experience", "product_catalog", "commerce_storefront", "customer_portal", "partner_portal", "knowledge_base", "documentation", "campaign", "event_experience", "community", "data_experience", "workflow_experience", "embedded_experience", "api_experience"] },
+    "channels": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["web", "mobile_web", "native_mobile", "email", "messaging", "kiosk", "embedded", "api"] } },
+    "locales": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,35}$" } },
+    "environments": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/token" } },
+    "goals": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/goal" } },
+    "audiences": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/audience" } },
+    "journeys": { "type": "array", "items": { "$ref": "#/$defs/journey" } },
+    "capabilities": { "type": "array", "items": { "$ref": "#/$defs/capability" } },
+    "constraints": { "type": "array", "items": { "type": "string" } },
+    "components": { "type": "array", "items": { "$ref": "#/$defs/componentRequirement" } },
+    "information_architecture": { "$ref": "#/$defs/informationArchitecture" },
+    "design_system": { "$ref": "#/$defs/designSystem" },
+    "integrations": { "type": "array", "items": { "$ref": "#/$defs/integration" } },
+    "quality": { "$ref": "#/$defs/quality" },
+    "acceptance": { "type": "array", "items": { "$ref": "#/$defs/acceptanceCase" } },
+    "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } }
+  },
+  "$defs": {
+    "token": { "type": "string", "pattern": "^[a-z0-9_-]+$" },
+    "version": { "type": "string", "minLength": 1 },
+    "evidence": {
+      "type": "object",
+      "required": ["source", "reference", "confidence", "status"],
+      "properties": {
+        "source": { "type": "string", "minLength": 1 },
+        "reference": { "type": "string", "minLength": 1 },
+        "confidence": { "enum": ["low", "medium", "high"] },
+        "status": { "enum": ["assumed", "proposed", "verified", "rejected"] },
+        "note": { "type": "string" }
+      }
+    },
+    "goal": {
+      "type": "object",
+      "required": ["key", "description"],
+      "properties": {
+        "key": { "$ref": "#/$defs/token" },
+        "description": { "type": "string", "minLength": 1 },
+        "measure": { "type": "string" }
+      }
+    },
+    "audience": {
+      "type": "object",
+      "required": ["key", "name"],
+      "properties": {
+        "key": { "$ref": "#/$defs/token" },
+        "name": { "type": "string", "minLength": 1 },
+        "needs": { "type": "array", "items": { "type": "string" } },
+        "constraints": { "type": "array", "items": { "type": "string" } },
+        "access_class": { "enum": ["", "public", "authenticated", "partner", "internal"] },
+        "locales": { "type": "array", "items": { "type": "string" } },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } }
+      }
+    },
+    "journey": {
+      "type": "object",
+      "required": ["key", "name", "actor", "trigger", "steps", "success_outcome"],
+      "properties": {
+        "key": { "$ref": "#/$defs/token" },
+        "name": { "type": "string", "minLength": 1 },
+        "actor": { "type": "string", "minLength": 1 },
+        "trigger": { "type": "string", "minLength": 1 },
+        "steps": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "success_outcome": { "type": "string", "minLength": 1 },
+        "audience_keys": { "type": "array", "items": { "$ref": "#/$defs/token" } },
+        "channels": { "type": "array", "items": { "type": "string" } },
+        "step_bindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["step"],
+            "properties": {
+              "step": { "type": "integer", "minimum": 0 },
+              "route_keys": { "type": "array", "items": { "$ref": "#/$defs/token" } },
+              "resource_keys": { "type": "array", "items": { "$ref": "#/$defs/token" } },
+              "capability_keys": { "type": "array", "items": { "$ref": "#/$defs/token" } }
+            }
+          }
+        },
+        "decision_points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["step", "question", "branches"],
+            "properties": {
+              "step": { "type": "integer", "minimum": 0 },
+              "question": { "type": "string", "minLength": 1 },
+              "branches": { "type": "array", "minItems": 2, "items": { "type": "string" } }
+            }
+          }
+        },
+        "alternatives": { "type": "array", "items": { "type": "object", "required": ["trigger", "steps", "outcome"], "properties": { "trigger": { "type": "string" }, "steps": { "type": "array", "items": { "type": "string" } }, "outcome": { "type": "string" } } } },
+        "failure_paths": { "type": "array", "items": { "type": "object", "required": ["trigger", "recovery", "outcome"], "properties": { "trigger": { "type": "string" }, "recovery": { "type": "string" }, "outcome": { "type": "string" } } } },
+        "outcomes": { "type": "array", "items": { "type": "object", "required": ["name", "measure"], "properties": { "name": { "type": "string" }, "measure": { "type": "string" }, "target": { "type": "string" } } } },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } }
+      }
+    },
+    "capability": {
+      "type": "object",
+      "required": ["key", "version"],
+      "properties": { "key": { "$ref": "#/$defs/token" }, "version": { "$ref": "#/$defs/version" } }
+    },
+    "componentRequirement": {
+      "type": "object",
+      "required": ["key", "version"],
+      "properties": { "key": { "$ref": "#/$defs/token" }, "version": { "$ref": "#/$defs/version" }, "usage": { "type": "string" }, "variant": { "type": "string" } }
+    },
+    "informationArchitecture": {
+      "type": "object",
+      "properties": {
+        "routes": { "type": "array", "items": { "$ref": "#/$defs/route" } },
+        "resources": { "type": "array", "items": { "$ref": "#/$defs/resource" } },
+        "navigation": { "type": "array", "items": { "$ref": "#/$defs/navigationGroup" } },
+        "search_surfaces": { "type": "array", "items": { "$ref": "#/$defs/searchSurface" } },
+        "external_targets": { "type": "array", "items": { "$ref": "#/$defs/externalTarget" } }
+      }
+    },
+    "route": {
+      "type": "object",
+      "required": ["key", "path"],
+      "properties": {
+        "key": { "$ref": "#/$defs/token" },
+        "path": { "type": "string", "pattern": "^/" },
+        "title": { "type": "string" },
+        "parent_key": { "$ref": "#/$defs/token" },
+        "resource_key": { "$ref": "#/$defs/token" },
+        "channel": { "enum": ["", "web", "mobile_web", "native_mobile", "email", "messaging", "kiosk", "embedded", "api"] },
+        "locales": { "type": "array", "items": { "type": "string" } },
+        "journey_keys": { "type": "array", "items": { "$ref": "#/$defs/token" } }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "required": ["key", "kind"],
+      "properties": { "key": { "$ref": "#/$defs/token" }, "kind": { "type": "string", "minLength": 1 }, "schema_ref": { "type": "string" }, "content_type_ref": { "type": "string" }, "locale_scoped": { "type": "boolean" } }
+    },
+    "navigationGroup": {
+      "type": "object",
+      "required": ["key", "label"],
+      "properties": { "key": { "$ref": "#/$defs/token" }, "label": { "type": "string", "minLength": 1 }, "parent_key": { "$ref": "#/$defs/token" }, "route_keys": { "type": "array", "items": { "$ref": "#/$defs/token" } }, "order": { "type": "integer" } }
+    },
+    "searchSurface": {
+      "type": "object",
+      "required": ["key", "fields"],
+      "properties": { "key": { "$ref": "#/$defs/token" }, "route_keys": { "type": "array", "items": { "$ref": "#/$defs/token" } }, "resource_keys": { "type": "array", "items": { "$ref": "#/$defs/token" } }, "fields": { "type": "array", "minItems": 1, "items": { "type": "string" } } }
+    },
+    "externalTarget": {
+      "type": "object",
+      "required": ["key", "url"],
+      "properties": { "key": { "$ref": "#/$defs/token" }, "url": { "type": "string", "pattern": "^https?://" }, "description": { "type": "string" } }
+    },
+    "designSystem": {
+      "type": "object",
+      "required": ["version", "tokens"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "tokens": { "$ref": "#/$defs/tokenSet" },
+        "components": { "type": "array", "items": { "$ref": "#/$defs/componentContract" } },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } }
+      }
+    },
+    "tokenSet": {
+      "type": "object",
+      "properties": {
+        "color": { "$ref": "#/$defs/tokenMap" },
+        "typography": { "$ref": "#/$defs/tokenMap" },
+        "spacing": { "$ref": "#/$defs/tokenMap" },
+        "size": { "$ref": "#/$defs/tokenMap" },
+        "border": { "$ref": "#/$defs/tokenMap" },
+        "z_index": { "$ref": "#/$defs/tokenMap" },
+        "motion": { "$ref": "#/$defs/tokenMap" },
+        "breakpoint": { "$ref": "#/$defs/tokenMap" }
+      }
+    },
+    "tokenMap": { "type": "object", "additionalProperties": { "type": "string", "minLength": 1 } },
+    "componentContract": {
+      "type": "object",
+      "required": ["key", "version", "states", "accessibility"],
+      "properties": {
+        "key": { "$ref": "#/$defs/token" },
+        "version": { "$ref": "#/$defs/version" },
+        "slots": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "required": { "type": "boolean" }, "allowed_components": { "type": "array", "items": { "$ref": "#/$defs/token" } } } } },
+        "variants": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "properties": { "type": "object", "additionalProperties": { "type": "string" } } } } },
+        "properties": { "type": "array", "items": { "type": "object", "required": ["name", "type"], "properties": { "name": { "type": "string" }, "type": { "type": "string" }, "required": { "type": "boolean" }, "enum": { "type": "array", "items": { "type": "string" } } } } },
+        "states": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/token" } },
+        "defaults": { "type": "object", "additionalProperties": { "type": "string" } },
+        "token_refs": { "type": "array", "items": { "type": "string" } },
+        "accessibility": { "type": "object", "required": ["name", "role"], "properties": { "name": { "type": "string", "minLength": 1 }, "role": { "type": "string", "minLength": 1 }, "keyboard": { "type": "array", "items": { "type": "string" } }, "focus": { "type": "string" }, "notes": { "type": "array", "items": { "type": "string" } } } },
+        "responsive": { "type": "array", "items": { "type": "object", "required": ["breakpoint", "behavior"], "properties": { "breakpoint": { "type": "string" }, "behavior": { "type": "string" } } } }
+      }
+    },
+    "integration": {
+      "type": "object",
+      "required": ["key", "direction", "external_system", "operations", "data_categories", "trust_level", "failure_mode"],
+      "properties": {
+        "key": { "$ref": "#/$defs/token" },
+        "direction": { "enum": ["inbound", "outbound", "bidirectional"] },
+        "external_system": { "type": "string", "minLength": 1 },
+        "operations": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "data_categories": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "auth_scopes": { "type": "array", "items": { "type": "string" } },
+        "trust_level": { "enum": ["internal", "partner", "public"] },
+        "rate_limit": { "type": "string" },
+        "failure_mode": { "type": "string", "minLength": 1 },
+        "capability_key": { "$ref": "#/$defs/token" }
+      }
+    },
+    "quality": {
+      "type": "object",
+      "required": ["profile_key", "dimensions"],
+      "properties": {
+        "profile_key": { "$ref": "#/$defs/token" },
+        "policy": { "enum": ["", "fail_closed", "warn"] },
+        "dimensions": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["name", "required"], "properties": { "name": { "type": "string" }, "required": { "type": "boolean" }, "threshold": { "type": "string" }, "rule": { "type": "string" } } } }
+      }
+    },
+    "acceptanceCase": {
+      "type": "object",
+      "required": ["key", "title", "steps", "expected", "evidence_types", "mode"],
+      "properties": {
+        "key": { "$ref": "#/$defs/token" },
+        "title": { "type": "string", "minLength": 1 },
+        "requirement": { "type": "string" },
+        "journey_keys": { "type": "array", "items": { "$ref": "#/$defs/token" } },
+        "goal_keys": { "type": "array", "items": { "$ref": "#/$defs/token" } },
+        "quality_dimensions": { "type": "array", "items": { "type": "string" } },
+        "preconditions": { "type": "array", "items": { "type": "string" } },
+        "steps": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "expected": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "evidence_types": { "type": "array", "minItems": 1, "items": { "enum": ["screenshot", "dom", "network", "accessibility", "performance", "seo", "content", "manual_review", "log"] } },
+        "mode": { "enum": ["automated", "manual"] }
+      }
+    }
+  }
+}

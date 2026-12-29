@@ -43,3 +43,9 @@
 - CloudEvents Releases：<https://github.com/cloudevents/spec>
 - OpenTelemetry Semantic Conventions：<https://opentelemetry.io/docs/specs/otel/semantic-conventions/>
 - OWASP：<https://owasp.org/>
+
+## P3 Acceptance 契约（2026-12-29）
+
+- 设计阶段必须产出 `AcceptanceCase`，覆盖每条 Journey，并绑定 Goal；证据类型限定为 screenshot/dom/network/accessibility/performance/seo/content/manual_review/log。
+- 集成需求只声明 `auth_scopes` 名称，不得内嵌秘密；`experience.Validate` 会拒绝含 secret/password/api_key/token 等字段名的 Blueprint。
+- 自动化验收优先 `mode=automated`，人工审查使用 `mode=manual` 且必须绑定 `manual_review` 证据。

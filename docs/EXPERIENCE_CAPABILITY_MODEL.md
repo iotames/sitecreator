@@ -89,3 +89,16 @@ Manifest 至少包含 Pack Key/Version/Owner/Description/License、支持的 Kin
 首个试点为 B2B 纺织品发现与询盘，组合 `product_catalog`、`brand_experience`、`content_site` 和 `workflow_experience`，以及素材管理、分类、规格、服装应用指南、线索表单、联系方式和人工销售跟进。
 
 没有真实需求证据前，排除 Cart、Checkout、Payment、Tax、Inventory Reservation、Order Fulfillment 和 ERP；这些属于独立 Commerce/Operations 边界。
+
+## 八、Blueprint 工程规格（P3 落地）
+
+`lib/experience` 现状（2026-12-29）：
+
+- `Blueprint` 信封（`schema_version=1`）：Project/Experience 标识、Kind、Channels、Locales、Environments、Goals、Audiences、Journeys、Capabilities、Constraints、Components 需求、InformationArchitecture、DesignSystem、Integrations、Quality、Acceptance、Evidence。
+- 结构校验：`schema/blueprint.schema.json`（JSON Schema 2020-12，内嵌），`ValidateBlueprintJSON` / `Blueprint.ValidateSchema` 返回 `*SchemaError`；业务完整性由 `Blueprint.Validate(catalog)` 返回普通 error；`Blueprint.Report(catalog)` 把错误与警告（如 `GOAL_WITHOUT_ACCEPTANCE`、`AUDIENCE_WITHOUT_EVIDENCE`）分开。
+- 规范化与摘要：`Normalize` 对实体/集合排序（保留 Journey.Steps 与验收步骤顺序），`CanonicalJSON`、`Blueprint.Digest()` 为 SHA-256；`BlueprintVersion` 不可变、带 digest 与 `candidate` 状态，`BlueprintRepository`/`MemoryRepository` 为版本仓储端口与内存实现（相同最新 digest 拒绝重复候选）。
+- Audience/Journey/IA：Audience 含 Needs/Constraints/AccessClass/Locales/Evidence；Journey 含 Actor/Trigger/Steps/AudienceKeys/Channels/StepBindings/DecisionPoints/Alternatives/FailurePaths/Outcomes/Evidence；IA 含 Routes/Resources/Navigation/SearchSurfaces/ExternalTargets，校验唯一 Key、重复 Route、父级循环、孤儿引用、Locales 范围；提供 IA 时每个 Journey 至少一条步骤绑定且至少一条失败或替代路径。
+- Design System：`DesignSystem{Version, Tokens, Components, Evidence}`；Token 分组 color/typography/spacing/size/border/z_index/motion/breakpoint；`ComponentContract` 含版本、Slots、Variants、Properties、States、Defaults（组件局部默认值）、TokenRefs、Accessibility（Name/Role/Keyboard/Focus）、Responsive；Blueprint 的 `Components` 需求按版本（精确或主版本）解析到组件 Manifest。
+- 集成/质量/验收：`IntegrationRequirement`（方向/外部系统/操作/数据类别/AuthScopes/信任级别/限速/失败模式/Capability 引用，禁止嵌入秘密字段）；`QualityProfile` 必须覆盖 functional、visual、accessibility、performance、discoverability、content_data、security_privacy、localization、resilience 九个基础维度（`BaseQualityProfile()`）；`AcceptanceCase` 绑定 Journey/Goal、步骤、预期、证据类型（screenshot/dom/network/accessibility/performance/seo/content/manual_review/log）与 automated/manual 模式，提供 Acceptance 时每个 Journey 必须被至少一个用例覆盖；`Blueprint.ImplementationPlan()` 推导实施工作项。
+- 审查与审批：`DiffBlueprints` 生成结构化章节差异（envelope/goals/audiences/journeys/routes/resources/navigation/search_surfaces/external_targets/design_tokens/design_components/integrations/quality/acceptance/evidence）；`BlueprintGovernance.Review` 只追加记录，`approve` 仅允许 `kind=human` 且具备 `blueprint-approver` 角色，审批绑定版本号与精确 digest（`ErrDigestMismatch`），新候选不继承旧审批，`IsApproved` 只认精确版本 + digest；`Summary` 分开未解决假设、缺失证据与审批历史。
+- Fixture：`experience.Fixtures()` 提供目录（Jianye B2B 产品目录）、知识库、客户门户、工作流四个完整 Blueprint。

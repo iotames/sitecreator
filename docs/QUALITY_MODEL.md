@@ -64,3 +64,11 @@ Build 成功不代表体验成功。质量必须依据已接受的 Blueprint 和
 - Release Candidate Approval 前完成功能、视觉、无障碍、数据、安全和 SEO 检查。
 - Production Publish、Domain/DNS 变更、凭证披露、破坏性数据操作及具有不可逆后果的外部动作必须人工批准。
 - 回滚必须指向先前已批准的不可变 Release，并验证回滚行为。
+
+## 六、P3 Quality Profile 与 Acceptance 模型（2026-12-29）
+
+- `experience.QualityProfile` 是设计输入：`profile_key`、`policy`（`fail_closed` 默认 / `warn`）、`dimensions[]` 每项含 name、required、threshold、rule。
+- 九个基础维度必须全部出现：functional、visual、accessibility、performance、discoverability、content_data、security_privacy、localization、resilience；未知或重复维度被拒绝（`Blueprint.Validate` 返回错误）。
+- `experience.BaseQualityProfile()` 返回覆盖九维度的默认 fail-closed 配置。
+- `experience.AcceptanceCase` 把 Journey/Goal 与验收步骤、预期结果、证据类型（screenshot/dom/network/accessibility/performance/seo/content/manual_review/log）和 automated/manual 模式绑定；只要 Blueprint 声明了验收用例，每个 Journey 必须至少被一个用例覆盖。
+- 质量 Runner 与浏览器证据在 P6 STEP3–4 落地，读取同一 QualityProfile/Acceptance 契约。

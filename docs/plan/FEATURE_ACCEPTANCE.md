@@ -13,7 +13,7 @@
 | Factory 与平台只读接口 | `apps/factory`、`apps/agent`、`apps/experience` | 现有 Go 单测 | 自动化通过 | 不代表所有 Runtime/Tool 已装配 |
 | Agent Runtime 基础 | `lib/agent`、`internal/agentstore`、`internal/tooldispatch`、`internal/agenttask` | 现有 Registry、Dispatcher、SQLite 与 PersistedCenter 集成测试 | 自动化/集成通过 | Executor 为 Test Double；真实 Policy/Approval/Provider/MCP 未接入 |
 | 参考站点采集 | `lib/capture`、`capture` 子命令 | 单元测试与 Jianye 基线实采（20 页、600 资源） | 已实跑 | 只作为不可信参考输入，不认定素材权利 |
-| 结构分析与 Blueprint | `lib/analysis`、`analyze` 子命令 | 单元测试与 Jianye 基线 20 页/72 区块结果 | 自动化与案例实跑通过 | Audience/Journey/Diff/Approval 未完成 |
+| 结构分析与 Blueprint | `lib/analysis`、`analyze` 子命令；`lib/experience`（Blueprint 工程规格） | `lib/analysis` 单测与 Jianye 基线 20 页/72 区块；`cd lib/experience && go test ./...`：Schema 拒绝非法结构、Digest 跨顺序/往返稳定、IA 循环/重复路径/孤儿引用、DesignSystem Token/组件版本、Quality 九维度、Acceptance 覆盖、仓储并发与不可变、Governance 仅人类批准 + digest 绑定、结构化 Diff、四类 Fixture | 自动化通过 | 审批与版本仓储当前为进程内 MemoryRepository，未落 SQL 表与 HTTP API；未接 P1 Policy/Approval Verifier |
 | 镜像采集与文本块标记 | `tools/mirror/build.py` | `python tools/mirror/build.py` 全量重建 64 路由：64 个镜像模板、1006 个静态文件（约 241 MB）、3439 条页面文本块、45 条全局文本块；4 个源站 404 资源以空 data URI 兜底 | 已实跑 | 依赖本机 Edge 与 `7897` 代理；素材权利待确认 |
 | 站点实例与静态预览 | `lib/rendering`、`generate` 子命令 | `render_test.go`、`mirror_test.go`；Jianye 64 路由与 `dist/` 输出 | 自动化与案例实跑通过 | 未形成不可变 Release |
 | Jianye 仿站复原 | `templates/mirror/*`、`apps/cms/site_server.go`、运行数据 `data/sites/jianyetextiles` | 128 个页面（64 路由 × 中英）均返回 200，无 `@@CMS:` 残留；945 个静态资源引用、384 个站内链接均返回 200；Edge/Playwright 10 个关键页 × 1440/390 视口 0 破图、0 控制台错误、0 失败请求、0 横向溢出 | 本地验收通过 | 无障碍与视觉回归尚未自动化；素材权利待确认 |

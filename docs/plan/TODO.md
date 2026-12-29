@@ -16,6 +16,7 @@
 - 管理后台 Codex 智能助手（2026-12-28）：站点装修工作台「智能助手」（`/sitecreator/cms?tab=agent`），本机 `codex` CLI 子进程（`codex exec --json`，`data/` 工作根，`workspace-write`）以自然语言修改 `templates/**`、`static/**` 并通过 `sitecreator export` / `import` 修改 CMS 内容；单并发槽、运行前站点文件与 CMS 快照、变更清单、事件时间线、取消运行与一键回滚；`lib/codexcli`、`internal/agentchatstore`（`sc_chat_*` 三表）、`apps/agentchat`（7 个 API）、`cms/views/agent.js`；真实 Codex 隔离验收文件修改/回滚 10/10、CMS 修改/回滚 10/10（`docs/done/AGENT_WORKBENCH_DESIGN_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`）。
 - Windows 桌面启动器（2026-12-29）：独立目录（`sitecreator.exe` + `data/`）一律以 exe 所在目录为运行目录；服务监听就绪 3 秒后自动用系统默认浏览器打开管理后台，存在启用超管时凭一次性本机登录票据（120 秒、单次、仅回环同源）直接进入后台，无超管/未初始化时进入首次初始化页；监听失败不打开。`lib/easyadmin` 新增 `ReadyInfo`/`WithReady` 与 `POST /api/auth/desktop-login`，`webui` 启动时读取并清除 fragment 票据；`docs/done/DESKTOP_LAUNCHER_DESIGN_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`。
 
+- P3 Blueprint 工程规格（2026-12-29）：`lib/experience` 落地 JSON Schema 2020-12（`schema/blueprint.schema.json`）与 `*SchemaError`、规范化 SHA-256 Digest、不可变 `BlueprintVersion` + `BlueprintRepository`/`MemoryRepository`、Audience/Journey/IA（循环/重复 Route/孤儿引用校验）、Design System（Token 分组、ComponentContract 版本/Slots/States/Accessibility/Responsive、组件需求版本解析）、Integration/QualityProfile（九维度）/AcceptanceCase（Journey/Goal 绑定与证据类型）、结构化 `DiffBlueprints`、只追加 `BlueprintGovernance`（仅人类 `blueprint-approver` 可批准，绑定精确版本 + digest）、四个 Fixture（目录/知识库/门户/工作流）；`cd lib/experience && go test ./...` 通过（`docs/done/P3_BLUEPRINT_DESIGN_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`）。
 
 ### 在办 STEP
 
@@ -27,11 +28,6 @@
 | 4 | P2_DISCOVERY/STEP1_SOURCE_REGISTRY_SSRF.md | 来源登记与采集范围 | — | 实施中(`lib/capture` 已承载采集参数与范围规则；来源登记持久化待接入) |
 | 5 | P2_DISCOVERY/STEP3_EVIDENCE_STORAGE.md | 不可变采集件与证据存储 | STEP1–2 | 待实施 |
 | 6 | P2_DISCOVERY/STEP4_MULTI_SOURCE_ADAPTERS.md | 文档/仓库/数据集/API 多源适配器 | STEP3 | 待实施 |
-| 7 | P3_BLUEPRINT/STEP1_BLUEPRINT_SCHEMA_VERSIONING.md | Blueprint Schema 与版本化 Repository | P2 | 待实施 |
-| 8 | P3_BLUEPRINT/STEP2_AUDIENCE_JOURNEY_IA.md | Audience、Journey 与信息架构 | P3 STEP1 | 待实施 |
-| 9 | P3_BLUEPRINT/STEP3_DESIGN_SYSTEM_CONTRACT.md | Design Token 与 Component 契约 | P3 STEP1 | 待实施 |
-| 10 | P3_BLUEPRINT/STEP4_INTEGRATION_QUALITY_ACCEPTANCE.md | 集成、质量与验收模型 | P3 STEP1–3 | 待实施 |
-| 11 | P3_BLUEPRINT/STEP5_BLUEPRINT_REVIEW_APPROVAL.md | Blueprint Diff、审查与审批 | P3 STEP1–4 | 待实施 |
 | 12 | P4_CONTENT/STEP1_CONTENT_SCHEMA_REGISTRY.md | Content Type 与 Schema Registry | P3 | 待实施 |
 | 13 | P4_CONTENT/STEP2_CONTENT_ENTRIES_REVISIONS.md | Content Entry、Revision 与关系 | P4 STEP1 | 待实施 |
 | 14 | P4_CONTENT/STEP3_ASSET_RIGHTS_PROVENANCE.md | Asset 权利、来源与 Rendition | P4 STEP1 | 待实施 |
