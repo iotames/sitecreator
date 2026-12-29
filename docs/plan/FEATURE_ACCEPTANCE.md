@@ -61,3 +61,4 @@
 - 新提交必须重新执行受影响门禁；旧提交的绿色结果不能复用。
 - 已失去时效的交接、日志和分支流水账不保留在本台账中。
 | 通用内容、素材与工作流 | `lib/content`、`lib/solutionpacks/b2b-catalog`、`db/migrations/sqlite/0001_content_core.sql` | `cd lib/content && go test ./...`：Schema 注册/校验与四类兼容性分类、Migration 仅写新 Revision、乐观并发/Scope 隔离/关系与 Taxonomy 归属、MIME 伪造/超限/权利/过期/授权读取/Rendition/引用删除与审计、Workflow 状态机与定时发布、Locale 审查/批准/显式回退；`cd lib/solutionpacks/b2b-catalog && go test ./...`：SKU 唯一、成分合计、未知测量保持 unverified、采样策略完整性、认证过期、JSON Schema、询盘提交生成人工跟进任务 | 自动化通过 | 仓储为进程内 MemoryRepository，SQLite Repository/HTTP API/WebUI 未接入；素材图片缩放为最近邻测试实现 |
+| P5 Runtime 基础（STEP1/2/3/5） | `lib/rendering/runtime.go`、`assetsource.go`、`registry.go`、`seo.go` | `cd lib/rendering && go test ./...`：Runtime/Host/Locale/Channel/Route 解析与生产不可变约束、歧义 Route 拒绝、工作区路径穿越与 Symlink 逃逸拒绝、模板保存后免重启热重载、ReleaseSource 拒绝监听、组件版本/属性 Schema/Slot/嵌套校验与确定性 Fixture 渲染、SEO/JSON-LD 空数据不输出、Sitemap hreflang | 自动化通过 | 尚未接入 apps/cms 的 HTTP 路由（现有自定义 Router 未改）；浏览器截图对比与 WCAG 自动验收未做；STEP4 结构化编辑器 UI 待实施 |

@@ -11,3 +11,5 @@
 | 5 | 共享 Renderer、SEO/无障碍和公开预览一致性 | STEP1–4 | 截图一致性、WCAG 检查和 Route 测试 |
 
 不得引入 package.json、Lockfile 或生成式前端 Bundle。Production Release 将源码资源复制到不可变 Snapshot，并记录校验和。
+
+> 2026-12-29：STEP1、STEP2、STEP3、STEP5 已落地于 lib/rendering 并通过单测；STEP4 结构化编辑器 UI 待实施。

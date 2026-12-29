@@ -56,3 +56,10 @@
 - 上传素材必须通过内容嗅探校验 MIME 且扩展名与嗅探一致；禁止 SVG 等可执行内容；素材对象只存私有 BlobStore，读取必须经 `ReadAuthorized`。
 - 权利未知或过期素材禁止进入 production 读取/发布；删除遵循引用策略并保留审计。
 - 内容 Workflow 状态与 Build/Release 审批/Deploy 分离；未审查的 Locale Variant 不得批准，回退内容必须显式标记 fallback。
+## P5 Runtime/组件契约（2026-12-29）
+
+- 生产请求只能解析到不可变 Release（`immutable_release` + `release_digest`）；Preview 可使用可变工作区。
+- 模板/静态资源来源必须经 `AssetSource`；路径必须留在批准根目录内，拒绝 `..`、绝对路径与 Symlink 逃逸；不可变 Release 不监听文件变化。
+- Go html/template 仅允许白名单函数；不使用反射或目录扫描发现组件。
+- Component/Section 使用显式版本 Manifest，Section 必须声明 AllowedComponents；每个 Page Section 引用明确且兼容的 Component 版本。
+- SEO 结构化数据仅由已有数据生成，缺失/不确定数据不得转换为无依据的结构化声明。

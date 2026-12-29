@@ -221,3 +221,9 @@ TaskLink -> EasyAdmin Task Center
 - Workflow：默认状态机 draft → in_review → (changes_requested | approved) → (scheduled → published) → archived，角色 Author/Reviewer/Approver/Publisher；迁移历史只追加；`Schedule` + `PublishDue` 定时发布；内容状态与 Build/Release 审批/Deploy 分离。
 - Localization：BCP 47 校验、`LocaleVariant` 记录源语言/翻译 Revision/Reviewer/状态；`MarkReviewed` → `ApproveLocale` 顺序约束；`Resolve` 缺失时显式 `fallback`（`FallbackUsed=true`、`EffectiveStatus=fallback`），不继承被回退变体的已批准状态。
 - Jianye 领域包 `lib/solutionpacks/b2b-catalog`：`FabricProduct`（Key/SKU 唯一）、有序 `FiberComposition`、`FabricConstruction`、`FabricMeasurement`（Value/Unit/Basis/Scope/Verification/Evidence；未知依据必须 unverified；总宽 `fabric.width.total` 与可用宽 `fabric.width.usable` 分列）、`SamplingPolicy`（in-force 需完整字段与证据）、`GarmentApplication`/`BuyingGuide`/`CompanyClaim`/`CertificationEvidence`/`ContactPerson`、`Inquiry` 与 `InquiryService.SubmitSwatchRequest` 生成 `sales-manual-followup` 人工任务；不包含 Order/库存/Payment/ERP。JSON Schema：`schema/fabric-product.schema.json`、`schema/inquiry.schema.json`。
+### Runtime 解析与模板资源来源（P5 落地，2026-12-29）
+
+- `RuntimeManifest`：schema_version=1、runtime_version(major.minor.patch)、channels、component_contracts[{key,version}]、template_capabilities。
+- `EnvironmentBinding`：environment(preview|staging|production)、hosts、locales、default_locale、pack_set_digest、runtime_version、content_snapshot_policy(immutable_release|workspace)、release_digest、immutable。production 绑定必须 immutable_release 且带 release_digest。
+- `RouteRecord` 增加可选 `channel` 与 `access` 字段（向后兼容）。
+- 模板/资源版本以内容 SHA-256 作为缓存版本；`ReleaseAssetSource` 为不可变快照，`WorkspaceAssetSource` 为受控根目录。

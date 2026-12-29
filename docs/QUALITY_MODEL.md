@@ -72,3 +72,9 @@ Build 成功不代表体验成功。质量必须依据已接受的 Blueprint 和
 - `experience.BaseQualityProfile()` 返回覆盖九维度的默认 fail-closed 配置。
 - `experience.AcceptanceCase` 把 Journey/Goal 与验收步骤、预期结果、证据类型（screenshot/dom/network/accessibility/performance/seo/content/manual_review/log）和 automated/manual 模式绑定；只要 Blueprint 声明了验收用例，每个 Journey 必须至少被一个用例覆盖。
 - 质量 Runner 与浏览器证据在 P6 STEP3–4 落地，读取同一 QualityProfile/Acceptance 契约。
+## 七、共享 Renderer 与 SEO/无障碍验收（P5 STEP5，2026-12-29）
+
+- Editor Preview、视觉 QA 与 Production 复用同一 `rendering.Renderer` 渲染路径（预览仅追加定位注释与剥离脚本，见 `apps/cms/preview.go`）。
+- `BuildSEOMetadata` + `InjectSEOHead` 生成 canonical、meta description、Open Graph、Twitter Card 与 Schema.org `WebPage` JSON-LD；所有字段仅来自页面/站点已有数据，缺失时不输出。
+- `SitemapXML` 生成含 `hreflang` 的 sitemap；`RobotsTxt` 指向 sitemap。
+- 无障碍 Hook：`ComponentRegistry.AccessibilityContract(key, version)` 返回 Name/Role/Keyboard/Focus，供浏览器验收脚本使用。

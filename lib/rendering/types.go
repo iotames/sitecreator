@@ -37,6 +37,8 @@ type RouteRecord struct {
 	Path     string `json:"path"`
 	Template string `json:"template"`
 	Title    string `json:"title"`
+	Channel  string `json:"channel,omitempty"`
+	Access   string `json:"access,omitempty"`
 }
 
 // SiteContent 是站点级设置。
