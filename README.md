@@ -51,28 +51,47 @@ P0 平台基础、P1 Agent Runtime 初始实现和 P2 的采集/分析/站点实
 
 ## 快速开始
 
-克隆父仓库后执行 `make lib`，获取 EasyAdmin 及其嵌套依赖：
+前置：Go 1.26.0（见 `go.mod`）；`make` 目标需 POSIX shell（Linux / macOS / Git Bash）。克隆父仓库后执行 `make lib` 获取 EasyAdmin 及其嵌套依赖，再构建并从 `bin/` 运行：
 
 ```bash
 git clone https://github.com/iotames/sitecreator.git
 cd sitecreator
-make lib
-go run ./cmd/sitecreator --listen 127.0.0.1:19527 --data-dir data
+make lib              # 克隆或更新 lib/easyadmin 及嵌套子模块，刷新 lib.lock
+make build            # Linux / macOS 产出 bin/sitecreator；Windows 产出 bin/sitecreator.exe
+cd bin
+./sitecreator          # Linux / macOS；Windows Git Bash 用 ./sitecreator.exe
 ```
 
-`make lib` 会将 `lib/easyadmin` 克隆或拉取到远程最新 `main`，同步其嵌套子模块，并刷新 `lib.lock`。
+Windows PowerShell 不装 make 时的等价命令：
 
-CMS 启动时要求站点实例目录存在 `runtime-manifest.json`；首次运行前先执行下面的采集、分析、生成步骤，默认输出到 `data/sites/jianyetextiles`。启动后：
+```powershell
+git clone https://github.com/iotames/easyadmin.git lib\easyadmin
+git -C lib\easyadmin submodule update --init --recursive
+go build -trimpath -o bin\sitecreator.exe .\cmd\sitecreator
+cd bin
+.\sitecreator.exe
+```
+
+`make lib` 会将 `lib/easyadmin` 克隆或拉取到远程最新 `main`，同步其嵌套子模块，并刷新 `lib.lock`。其余 Go 依赖由 `go build` 自动下载，也可在根目录先执行 `go mod download`。
+
+运行目录：开发态（源码仓库内）固定为 `bin/`，从仓库内任意目录启动（`bin\sitecreator.exe` 或 `go run ./cmd/sitecreator`）都会先切换到 `bin/`；产品运行态（可执行文件不在源码仓库内）一律以可执行文件所在目录为运行目录，不看启动时的工作目录。启动时会在 stderr 打印 `运行目录: ...`，`.env`、`data/` 等相对路径均相对运行目录解析。
+
+独立目录运行：把 `sitecreator.exe` 与完整的 `data/`（含 `data/easyadmin.db` 与 `data/sites/jianyetextiles/` 站点资源包）放到同一目录，双击 exe 即可；`.env` / `default.env` 首次启动自动生成。Windows 下服务开始监听 3 秒后会自动用系统默认浏览器打开管理后台（监听 `0.0.0.0` 时地址取 `127.0.0.1`）：已有启用中的超级管理员时凭一次性本机票据直接进入后台，空库则进入“首次初始化”页；非 Windows 不自动打开。
+
+首次启动前必须单独准备站点资源包 `bin/data/sites/jianyetextiles/`（源码仓库不含，属于本地运行数据）：从已有部署复制整个目录，或用下文 `python tools/mirror/build.py` 重建；至少含 `runtime-manifest.json`、`templates/`、`content/site.json`、`content/pages.json`、`static/`，`dist/` 可省略。数据库不用手工建：首次启动自动创建 `bin/data/easyadmin.db`，把 `content/*.json` 中不存在的站点和页面灌入（已有页面不覆盖）；已有快照或整库则用 `sitecreator import` / 直接复制 `data/easyadmin.db`，详见 [部署与运维](docs/DEPLOY.md)。`.env` 与 `default.env` 也在首次启动时于 `bin/` 自动生成。
+
+以下采集、分析、生成与内容命令均在 `bin/` 目录执行（`go run ../cmd/sitecreator` 用于运行最新源码，也可直接使用 `.\sitecreator.exe`）。启动后：
 
 - 管理后台：<http://127.0.0.1:19527>；首次访问按页面引导创建管理员账号，之后从并列菜单进入：“SiteCreator / 站点装修”（`/sitecreator/cms`，视图模板与全局）或“SiteCreator / 数据管理”（`/sitecreator/data`，结构化内容）；旧地址 `/sitecreator/cms/visual` 自动跳转到页面装修域。
+- Windows 自动打开浏览器：监听就绪 3 秒后打开默认浏览器；已初始化（存在启用超管）时凭一次性本机登录票据直接进入后台，未初始化时显示“首次初始化”页；监听失败（如端口被占用）不打开。
 - 智能助手：工作台「智能助手」标签（`/sitecreator/cms?tab=agent`），需要本机已安装且在 PATH 中可用的 `codex` CLI（`codex --version` 可探测）；服务通过子进程调用，无需重新编译 Go 二进制。
 - 公开仿站：<http://127.0.0.1:19528>。
-- CMS 相关配置项：`SITECREATOR_SITE_DIR`（默认 `data/sites/jianyetextiles`）、`SITECREATOR_SITE_KEY`（默认 `jianyetextiles`）、`SITECREATOR_SITE_LISTEN`（默认 `127.0.0.1:19528`）；修改后需重启。EasyAdmin 会在工作目录生成 `.env` 与 `default.env`，二者是本地运行产物，不提交到仓库。
+- CMS 相关配置项：`SITECREATOR_SITE_DIR`（默认 `data/sites/jianyetextiles`，相对 `bin/`）、`SITECREATOR_SITE_KEY`（默认 `jianyetextiles`）、`SITECREATOR_SITE_LISTEN`（默认 `127.0.0.1:19528`）；修改后需重启。启动时 EasyAdmin 会在运行目录 `bin/` 生成 `.env` 与 `default.env`：`default.env` 覆盖全部已注册配置项的默认值，`.env` 保存本地覆盖值；也可用 `EASYADMIN_CONFIG` 指定额外配置文件。二者是本地运行产物，不提交到仓库。
 
 参考站点采集（浏览器渲染，可选代理）：
 
 ```bash
-go run ./cmd/sitecreator capture https://jianyetextiles.com/ \
+go run ../cmd/sitecreator capture https://jianyetextiles.com/ \
   --render --proxy http://127.0.0.1:7897 \
   --out data/captures/jianyetextiles \
   --max-pages 20 --max-depth 2 --max-assets 600
@@ -83,7 +102,7 @@ go run ./cmd/sitecreator capture https://jianyetextiles.com/ \
 结构分析并生成 Blueprint：
 
 ```bash
-go run ./cmd/sitecreator analyze data/captures/jianyetextiles \
+go run ../cmd/sitecreator analyze data/captures/jianyetextiles \
   --project jianyetextiles --name "Jianye Textiles"
 ```
 
@@ -92,7 +111,7 @@ go run ./cmd/sitecreator analyze data/captures/jianyetextiles \
 生成独立免编译站点实例与静态预览：
 
 ```bash
-go run ./cmd/sitecreator generate data/captures/jianyetextiles \
+go run ../cmd/sitecreator generate data/captures/jianyetextiles \
   --out data/sites/jianyetextiles \
   --project jianyetextiles --name "Jianye Textiles"
 ```
@@ -109,7 +128,7 @@ python tools/mirror/build.py --only /,/about-us-3
 
 脚本依赖 Python 3.11+、`playwright`、`lxml`、`requests` 与本机 Microsoft Edge，默认经 `http://127.0.0.1:7897` 代理访问 `https://jianyetextiles.com/`。产出 `templates/mirror/*.html`、`static/source/**`、`content/pages.json`、`content/site.json`、`content/assets.json` 与带 `mirror_templates` 的 `runtime-manifest.json`；重复执行会保留 CMS 中已保存的文本修改，规则见 `tools/mirror/README.md`。
 
-注意：CMS 首次灌库只补齐不存在的页面（`INSERT OR IGNORE`），不会覆盖已存在的页面文档。镜像内容基线重建（文本块结构变化）后，需要清空 `sc_cms_*` 表（或删除本地 `data/easyadmin.db`）再重启服务，让 CMS 重新灌入 `pages.json` / `site.json`。
+注意：CMS 首次灌库只补齐不存在的页面（`INSERT OR IGNORE`），不会覆盖已存在的页面文档。镜像内容基线重建（文本块结构变化）后，需要清空 `sc_cms_*` 表（或删除运行目录下的 `data/easyadmin.db`，即 `bin/data/easyadmin.db`）再重启服务，让 CMS 重新灌入 `pages.json` / `site.json`。
 
 ## 内容备份与恢复
 
@@ -117,10 +136,10 @@ python tools/mirror/build.py --only /,/about-us-3
 
 ```bash
 # 默认输出到 data/backups/<project>-<UTC时间>.json
-go run ./cmd/sitecreator export --project jianyetextiles --out data/backups/jianyetextiles-content.json
+go run ../cmd/sitecreator export --project jianyetextiles --out data/backups/jianyetextiles-content.json
 
 # 导入到空项目，或加 --replace 覆盖已有当前内容；同时同步 content/ 并重建 dist/
-go run ./cmd/sitecreator import \
+go run ../cmd/sitecreator import \
   --from data/backups/jianyetextiles-content.json \
   --site-dir data/sites/jianyetextiles --replace
 ```

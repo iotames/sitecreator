@@ -88,11 +88,13 @@ func run(ctx context.Context) (runErr error) {
 				},
 			})
 		}).
-		WithWebAssets(appwebui.Assets())
+		WithWebAssets(appwebui.Assets()).
+		WithReady(openDesktopBrowserOnReady)
 	return app.Run(ctx)
 }
 
 func main() {
+	enterRuntimeDir()
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "capture":
@@ -131,6 +133,78 @@ func main() {
 		slog.Error("SiteCreator stopped with an error", "error", err)
 		os.Exit(1)
 	}
+}
+
+// runtimeDir 判定进程运行目录：
+//   - 开发态（可执行文件或当前目录位于 SiteCreator 源码仓库内）：<repo>/bin；
+//   - 产品运行态（其余情况）：一律取可执行文件所在目录，不看当前工作目录。
+func runtimeDir(cwd, exePath string) string {
+	if root, ok := repoRoot(filepath.Dir(exePath)); ok {
+		return filepath.Join(root, "bin")
+	}
+	if root, ok := repoRoot(cwd); ok {
+		return filepath.Join(root, "bin")
+	}
+	return filepath.Dir(exePath)
+}
+
+// repoRoot 从 dir 向上查找 SiteCreator 源码仓库根目录。
+func repoRoot(dir string) (string, bool) {
+	for {
+		if isSiteCreatorRepoRoot(dir) {
+			return dir, true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", false
+		}
+		dir = parent
+	}
+}
+
+func isSiteCreatorRepoRoot(dir string) bool {
+	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err != nil {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cmd", "sitecreator", "main.go")); err != nil {
+		return false
+	}
+	return true
+}
+
+func enterRuntimeDir() {
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return
+	}
+	dir := runtimeDir(cwd, exe)
+	if dir == "" || sameDir(cwd, dir) {
+		return
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		fmt.Fprintln(os.Stderr, "创建运行目录失败:", err)
+		os.Exit(1)
+	}
+	if err := os.Chdir(dir); err != nil {
+		fmt.Fprintln(os.Stderr, "切换运行目录失败:", err)
+		os.Exit(1)
+	}
+	fmt.Fprintln(os.Stderr, "运行目录:", dir)
+}
+func sameDir(a, b string) bool {
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	bi, err := os.Stat(b)
+	if err != nil {
+		return false
+	}
+	return os.SameFile(ai, bi)
 }
 
 const captureUsageLine = "usage: sitecreator capture <start-url> [--out dir] [--render] [--browser path] [--proxy url] [--max-pages N] [--max-depth N] [--max-assets N] [--allowed-hosts a,b] [--timeout 20s]"

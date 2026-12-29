@@ -35,6 +35,54 @@ func TestSQLiteCLIDSN(t *testing.T) {
 	}
 }
 
+func TestResolveImportSiteDirUsesConfigSources(t *testing.T) {
+	dir := t.TempDir()
+	old, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(old) }()
+
+	if err := os.WriteFile(".env", []byte("SITECREATOR_SITE_DIR = \"from-env-file\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	manager, err := conf.Load(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := resolveImportSiteDir("", "demo", manager)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "from-env-file" {
+		t.Fatalf("import 未读取 .env 中的站点目录，实际 %q", got)
+	}
+
+	t.Setenv("SITECREATOR_SITE_DIR", "from-process-env")
+	manager, err = conf.Load(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = resolveImportSiteDir("", "demo", manager)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "from-process-env" {
+		t.Fatalf("环境变量应覆盖 .env，实际 %q", got)
+	}
+
+	got, err = resolveImportSiteDir("explicit-dir", "demo", manager)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "explicit-dir" {
+		t.Fatalf("--site-dir 应优先，实际 %q", got)
+	}
+}
+
 func TestSnapshotFileRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "backups", "example.json")
 	snapshot := cmsstore.ContentSnapshot{

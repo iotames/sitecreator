@@ -108,12 +108,13 @@ func runImport(args []string) error {
 	if err := cmsstore.ValidateSnapshot(snapshot); err != nil {
 		return fmt.Errorf("内容快照校验失败: %w", err)
 	}
-	resolvedSiteDir := strings.TrimSpace(*siteDir)
-	if resolvedSiteDir == "" {
-		resolvedSiteDir = strings.TrimSpace(os.Getenv("SITECREATOR_SITE_DIR"))
+	manager, err := loadCLIManager(flags)
+	if err != nil {
+		return err
 	}
-	if resolvedSiteDir == "" {
-		resolvedSiteDir = filepath.Join("data", "sites", strings.TrimSpace(snapshot.ProjectKey))
+	resolvedSiteDir, err := resolveImportSiteDir(*siteDir, snapshot.ProjectKey, manager)
+	if err != nil {
+		return err
 	}
 	previewEnabled := !*noPreview
 	if previewEnabled {
@@ -121,10 +122,7 @@ func runImport(args []string) error {
 			return fmt.Errorf("站点目录 %s 缺少 runtime-manifest.json；请先准备模板与静态资源，或加 --no-preview 仅恢复数据库: %w", resolvedSiteDir, err)
 		}
 	}
-	cfg, err := loadCLIConfig(flags)
-	if err != nil {
-		return err
-	}
+	cfg := manager.Current()
 	database, store, err := openCMSStore(cfg)
 	if err != nil {
 		return err
@@ -175,6 +173,14 @@ func registerConfigFlags(flags *flag.FlagSet) {
 
 // loadCLIConfig 复用 EasyAdmin 的 .env / 环境变量 / 命令行优先级，只传入配置相关参数。
 func loadCLIConfig(flags *flag.FlagSet) (*conf.Config, error) {
+	manager, err := loadCLIManager(flags)
+	if err != nil {
+		return nil, err
+	}
+	return manager.Current(), nil
+}
+
+func loadCLIManager(flags *flag.FlagSet) (conf.Manager, error) {
 	var args []string
 	flags.Visit(func(item *flag.Flag) {
 		switch item.Name {
@@ -186,7 +192,20 @@ func loadCLIConfig(flags *flag.FlagSet) (*conf.Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("加载 EasyAdmin 配置: %w", err)
 	}
-	return manager.Current(), nil
+	return manager, nil
+}
+
+// resolveImportSiteDir 按 --site-dir > 环境变量 > .env/--config > 默认目录解析站点目录。
+func resolveImportSiteDir(explicit, projectKey string, manager conf.Manager) (string, error) {
+	if resolved := strings.TrimSpace(explicit); resolved != "" {
+		return resolved, nil
+	}
+	defaultDir := filepath.Join("data", "sites", strings.TrimSpace(projectKey))
+	var resolved string
+	if err := manager.Register(&resolved, "SITECREATOR_SITE_DIR", defaultDir, "站点实例目录"); err != nil {
+		return "", fmt.Errorf("加载 SITECREATOR_SITE_DIR: %w", err)
+	}
+	return strings.TrimSpace(resolved), nil
 }
 
 func sqliteCLIDSN(cfg *conf.Config) (dsn, path string, err error) {

@@ -70,9 +70,15 @@ vet:
 		(cd "$$module" && go vet ./...); \
 	done
 
+# Windows 下 PowerShell/cmd 只按 .exe 查找可执行文件，构建产物名跟随平台。
+EXE_SUFFIX :=
+ifeq ($(OS),Windows_NT)
+EXE_SUFFIX := .exe
+endif
+
 build:
 	@mkdir -p bin
-	go build -trimpath -o bin/sitecreator ./cmd/sitecreator
+	go build -trimpath -o bin/sitecreator$(EXE_SUFFIX) ./cmd/sitecreator
 
 # Check the committed patch itself and, on PRs/feature branches, the full diff from main.
 # The latter requires Actions checkout to fetch full history.

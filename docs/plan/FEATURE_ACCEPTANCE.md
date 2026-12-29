@@ -1,7 +1,7 @@
 # SiteCreator 功能验收台账
 
-**状态日期**：2026-12-28
-**适用基线**：`main` 已包含 CMS 双入口（站点装修 / 数据管理）与集合模板层、图片槽位与品牌套装、素材库、内容快照导出/导入、部署文档、CMS 可视化装修改动与管理后台 Codex 智能助手；远程 CI 只对精确提交 SHA 有效。
+**状态日期**：2026-12-29
+**适用基线**：`main` 已包含 CMS 双入口（站点装修 / 数据管理）与集合模板层、图片槽位与品牌套装、素材库、内容快照导出/导入、部署文档、CMS 可视化装修改动与管理后台 Codex 智能助手、Windows 桌面启动器；远程 CI 只对精确提交 SHA 有效。
 
 本台账只记录当前可验证事实。单元测试、真实依赖集成测试、浏览器验收和生产验收分别记录，不把 CI 通过等同于完整产品交付。
 
@@ -30,6 +30,7 @@
 | 结构化内容 CRUD 与统一素材选择器 | `apps/cms/entries.go`、`internal/cmsstore/page_ops.go`、`apps/webui/assets/pages/sitecreator/cms/views/content.js`、`cms/core.js`（素材选择器）、`cmd/sitecreator/sqlite_tune.go` | 单测 `entries_test.go`（集合归属、条目检索、字段提取、公开站同步与中文回退、409 版本冲突、未知字段 422、新建产品克隆模板/清单/公开访问、重复 slug 422、原始产品删除、单页与导航引用删除保护、素材查询参数）、`page_ops_test.go`（页面新建/冲突/修订/删除/创建标记）、`sqlite_tune_test.go`（WAL、busy_timeout、并发读写下无 SQLITE_BUSY）；隔离临时实例 Edge/Playwright 浏览器验收：五域标签、集合计数 34/13/6/11、产品字段编辑保存后公开站同步并恢复、内容管理 ↔ 页面装修往返定位、表单改文案 → 内容管理同一值、新建产品/文章/分类公开访问与删除 404、原始产品删除 34→33、品牌全局文案修改公开生效并恢复、上传入素材库、选择器搜索/筛选/排序/键盘 Enter/当前高亮、已引用素材删除禁用、删除未引用素材 | 自动化 + 浏览器验收通过 | 无通用 Content Type 注册与自定义字段；无批量操作 |
 | 集合区块与动态列表收录 | `lib/rendering/collection_block.go`、`lib/rendering/render.go`、`apps/cms/collection_blocks.go`、`apps/webui/assets/pages/sitecreator/cms/views/pages.js`（表单“集合区块（动态列表）”面板）、`cms/core.js`（`openContentCollection`） | 单测 `lib/rendering/collection_block_test.go`（绑定渲染、limit、本地化、未绑定保留静态、空集合提示、跳过头像与 SVG 取大图）、`apps/cms/collection_blocks_test.go`（自动识别列表容器并插入标记、重复绑定 422、新建条目后公开首页自动收录、删除后移除、解绑恢复静态模板）；隔离临时实例 Edge/Playwright 验收：集合区块面板出现且下拉含 products/articles/product-categories → 绑定首页产品区写入成对标记且仅落在产品网格 → 公开首页 12 张动态卡片（原静态产品卡片被替换、分类网格仍保留）→ 条数改 2 保存后 2 张、改回 12 → 跳转内容管理带 collection=products → 新建产品出现在首页且详情 200 → 删除后首页自动移除 → 取消绑定模板标记清零、静态卡片回归、公开首页无动态区块 → 博客列表绑定 articles 后公开 /blog 渲染 6 张文章卡片（无头像误选、大图正常） | 自动化 + 浏览器验收通过 | 集合区块不按分类/标签做关系筛选（绑定分类页会显示集合全部条目）；未绑定列表页需手动绑定一次 |
 | 管理后台 Codex 智能助手 | `lib/codexcli`、`internal/agentchatstore`、`apps/agentchat`、`apps/webui/assets/pages/sitecreator/cms/views/agent.js` | `go test ./lib/codexcli ./internal/agentchatstore ./apps/agentchat ./apps/cms ./cmd/sitecreator`；隔离实例真实 `codex-cli 0.170.0` + Edge/Playwright 验收：文件创建/变更清单/回滚 10/10、CMS 文本块 export/import 修改/公开站同步/回滚 10/10，console error 0、HTTP≥400 为 0 | 自动化 + 真实 Codex 浏览器验收通过 | 仅本机已安装 Codex CLI 的适配器；不替代 P1 通用 Provider/Policy/Approval/MCP；单并发槽、无多用户隔离 |
+| Windows 桌面启动器 | `lib/easyadmin/apps/system/desktop.go`、`lib/easyadmin/easyadmin.go`（`ReadyInfo`/`WithReady`）、`lib/easyadmin/webui/assets/core/boot.js`、`desktop-login.js`、`cmd/sitecreator/desktop.go`、`browser_windows.go` | `go test ./apps/system/ -run 'Desktop|TestRoutesMatchCompatibilityDoc'`、`go test . -run TestWithReadyCalledOnceAfterListen`、`go test ./cmd/sitecreator/...`；`webui/_test` 53/53（含 fragment 票据解析/清除）；独立目录实机：监听就绪 3 秒后自动打开默认浏览器、`POST /api/auth/desktop-login` 200、审计 `auth.desktop_login=success`；空库 `initialized=false` 打开首次初始化页；端口占用退出码 1 不打开 | 自动化 + Windows 实机验收通过 | 仅 Windows 自动打开；无单实例/托盘/服务化；非回环来源拒绝 |
 
 ## 二、最近一次完整门禁结论
 
@@ -42,6 +43,7 @@
 - 集合区块与动态列表收录浏览器验收（2026-12-28，隔离临时实例 `tmp/accept-col-1`，非默认端口 19537/19538，Edge/Playwright 真实交互）：21/21 检查通过——首页表单出现“集合区块（动态列表）”面板；绑定 products 后 `home.html` 在 `jy-grid` 容器内写入 `<!--CMS:collection:start:products-1-->` / `end` 标记（不整页重序列化）；公开首页渲染 12 张动态卡片（`data-site-collection="products"`），原静态产品卡片被替换、另一组分类网格仍保留；显示条数改为 2 保存后公开首页只剩 2 张，改回 12 恢复；点击“管理产品条目 →”跳到内容管理且 URL 带 `collection=products`；新建 `/product/collection-test-knit` 后首页自动出现该卡片、详情页 200；删除后首页自动移除；取消绑定后模板标记清零、静态卡片回归、公开首页不再渲染动态区块；博客列表绑定 articles 后公开 `/blog` 渲染 6 张文章卡片。console error 0、页面异常 0、HTTP≥400 为 0。修复：卡片配图改为按宽高面积取最大内容图并跳过 SVG 与头像，避免文章列表卡片误用 22px 作者头像。
 - 管理后台 Codex 智能助手文件修改验收（2026-12-28，隔离实例 `tmp/accept-chat-1`，端口 19537/19538，真实 `codex-cli 0.170.0` + Edge/Playwright，10/10）：工作台第六标签「智能助手」显示“已连接 codex-cli 0.170.0”；发送自然语言请求后 Codex 创建 `static/agent-accept.txt`（内容 `hello-from-codex`），界面显示新增改动清单与助手回复“完成”；点击回滚（请求超时 180 秒）后文件被删除、界面显示绿色“本次运行已回滚”提示；无 console error、无页面异常、无 HTTP≥400。修复：`cms.Module.Store()` 共享同一 `cmsstore.Store` 解决 SQLite 源重复注册；新建对话后立即发送的会话竞态；回滚后改动卡片重复渲染。
 - 管理后台 Codex 智能助手 CMS 内容修改验收（2026-12-28，隔离实例 `tmp/accept-chat-1`，真实 `codex-cli 0.170.0` + Edge/Playwright，10/10）：自然语言请求触发 Codex 通过 `sitecreator export` / `import --replace` 修改首页文本块 `p:home:f125e2e5b9`，数据库值变为 `Codex-CMS-Accept-2026`、中文变为 `Codex-CMS-验收-2026`，公开首页同步显示新文案；回滚后数据库与公开首页恢复原文案，界面显示已回滚；无 console error、无页面异常、无 HTTP≥400。修复：仅 CMS 修改（文件变更清单为空）时按 `cms_rollback_ready` 显示回滚入口。
+- Windows 桌面启动器验收（2026-12-29，Windows 实机）：独立目录（仅 `sitecreator.exe` + `data/`）从 `C:\Windows\Temp` 启动，stderr 打印 `运行目录: <独立目录>`；监听就绪 3 秒后日志 `已在系统默认浏览器打开管理后台 ... desktop_login=true`，浏览器自动进入后台，`POST /api/auth/desktop-login` 返回 200，`sys_audit_log` 新增 `auth.desktop_login=success`，`sys_session` 新增 1 条；空库启动 `/api/meta initialized=false` 并打开首次初始化页；19527 被占用时退出码 1 且不打开浏览器；真实 `bin/`（监听 `0.0.0.0:19527`）从其它工作目录启动后打开 `http://127.0.0.1:19527/` 并完成票据登录。自动化：`cd lib/easyadmin && go test ./...` 通过；`go test ./cmd/sitecreator/...` 通过；`webui/_test` 53/53 通过；Linux 交叉编译通过。
 
 ## 三、尚未验收或未实现
 

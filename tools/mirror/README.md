@@ -23,14 +23,14 @@ python tools/mirror/build.py
 python tools/mirror/build.py --only /,/about-us-3
 ```
 
-## 产出（运行数据，已被 .gitignore 忽略）
+## 产出（运行数据，位于 `bin/` 运行目录，已被 .gitignore 忽略）
 
-- `data/sites/jianyetextiles/templates/mirror/*.html`：带 `@@CMS:*@@` 文本标记的镜像模板
-- `data/sites/jianyetextiles/static/source/**`：按源 URL 摘要命名的本地 CSS、图片、字体、图标
-- `data/sites/jianyetextiles/content/pages.json`：镜像页面文档与文本块（英文 + 预填中文）
-- `data/sites/jianyetextiles/content/site.json`：`mirror_blocks` 全局页头/页脚文案
-- `data/sites/jianyetextiles/content/assets.json`：镜像资源来源与校验记录
-- `data/sites/jianyetextiles/runtime-manifest.json`：`mirror_templates` 与路由表
+- `bin/data/sites/jianyetextiles/templates/mirror/*.html`：带 `@@CMS:*@@` 文本标记的镜像模板
+- `bin/data/sites/jianyetextiles/static/source/**`：按源 URL 摘要命名的本地 CSS、图片、字体、图标
+- `bin/data/sites/jianyetextiles/content/pages.json`：镜像页面文档与文本块（英文 + 预填中文）
+- `bin/data/sites/jianyetextiles/content/site.json`：`mirror_blocks` 全局页头/页脚文案
+- `bin/data/sites/jianyetextiles/content/assets.json`：镜像资源来源与校验记录
+- `bin/data/sites/jianyetextiles/runtime-manifest.json`：`mirror_templates` 与路由表
 
 ## 处理规则
 
@@ -39,7 +39,7 @@ python tools/mirror/build.py --only /,/about-us-3
 - 源站 CSS 中的 `url()`、`@import` 全部改写为本地哈希资源；资源抓取失败时写入空 data URI，避免运行时回源。
 - 页头/页脚文本使用 `g:` 全局 key，修改一次全站生效；正文使用 `p:<slug>:<hash>` key。
 - 所有文本块中文默认值先填充英文，留空时渲染层自动回退英文。
-- 重复执行会保留已有页面与全局文本块的编辑值；彻底重建前先用 `sitecreator export` 备份内容快照，再删除 `data/easyadmin.db` 让 CMS 重新灌入种子（数据库中的旧修订历史也会一并丢失）。
+- 重复执行会保留已有页面与全局文本块的编辑值；彻底重建前先用 `sitecreator export` 备份内容快照，再删除 `bin/data/easyadmin.db` 让 CMS 重新灌入种子（数据库中的旧修订历史也会一并丢失）。
 - 源站未声明 favicon 时模板会写入 `<link rel="icon" href="data:,">`，避免浏览器自动请求 `/favicon.ico` 得到 404。
 
 ## 源站 JS 移除后的受控交互

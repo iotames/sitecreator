@@ -20,7 +20,8 @@ from lxml import etree, html
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-SITE_DIR = ROOT / "data" / "sites" / "jianyetextiles"
+RUNTIME_DIR = ROOT / "bin"
+SITE_DIR = RUNTIME_DIR / "data" / "sites" / "jianyetextiles"
 SOURCE_STATIC = SITE_DIR / "static" / "source"
 MIRROR_TEMPLATES = SITE_DIR / "templates" / "mirror"
 CONTENT_DIR = SITE_DIR / "content"

@@ -1,13 +1,14 @@
 # SiteCreator 部署与运维
 
-本文说明如何部署当前 Jianye 仿站（EasyAdmin 管理后台 + CMS + 公开站点运行时），以及运行所需的文件、数据、配置、备份和更新方式。仓库中的 `bin/`、`data/`、`tmp/`、`.env`、`default.env` 都是本地产物，不进入 Git。
+本文说明如何部署当前 Jianye 仿站（EasyAdmin 管理后台 + CMS + 公开站点运行时），以及运行所需的文件、数据、配置、备份和更新方式。仓库根目录只放源码；`bin/`（二进制、`.env`、`default.env`、`data/`、`tmp/`）是仓库开发布局下的唯一运行目录，均为本地产物，不进入 Git。
 
 ## 一、部署形态
 
 - 运行产物是一个 Go 进程 `sitecreator`（Windows 为 `sitecreator.exe`），同时提供 EasyAdmin 管理后台、SiteCreator CMS 和公开仿站 HTTP 服务，数据默认存 SQLite。
 - 管理后台与 CMS API 默认监听 `127.0.0.1:19527`，公开仿站默认监听 `127.0.0.1:19528`。对公网提供服务时放在带 TLS 的反向代理之后，不要直接暴露管理后台。
 - 管理后台的 WebUI 与 EasyAdmin 页面资源已内嵌在二进制中；公开站点的模板与静态资源由站点目录提供。运行不需要 Node.js、npm、Python、Edge 或源码目录。
-- 进程以当前工作目录为根读取 `.env`，默认数据目录和站点目录都相对当前工作目录解析。下文以工作目录 `/opt/sitecreator` 为例，Windows 下对应 `D:\sitecreator`。
+- 进程运行目录：产品运行态一律以可执行文件所在目录为运行目录（不看启动时的工作目录）；源码仓库内（开发态）固定为仓库的 `bin/`。启动时在 stderr 打印 `运行目录: ...`；`.env`、`data/` 与站点目录均相对运行目录解析。下文以运行目录 `/opt/sitecreator` 为例，Windows 下对应 `D:\sitecreator`。
+- 独立目录运行（Windows 桌面形态）：目录里只有 `sitecreator.exe` 与 `data/`（含 `easyadmin.db` 与 `data/sites/<project>/` 资源包）即可，`.env` / `default.env` 首次启动自动生成。服务开始监听 3 秒后自动用系统默认浏览器打开 `http://127.0.0.1:<端口>/`（监听 `0.0.0.0` 时取 `127.0.0.1`）：存在启用中的超级管理员时签发一次性本机登录票据（120 秒有效、仅可使用一次、只认回环来源）直接进入后台；没有超管或未初始化时打开首页（首次初始化页）。监听失败不打开；非 Windows 不自动打开。
 
 ## 二、运行需要的文件和数据
 
@@ -35,19 +36,21 @@
 
 ## 三、配置项
 
-EasyAdmin 按“命令行 > 环境变量 > `.env` > `default.env` > 代码默认值”读取配置。常用项：
+EasyAdmin 按“命令行 > 环境变量 > 活动配置文件 > `.env` > `default.env` > 代码默认值”读取配置。`EASYADMIN_CONFIG` 非空时，指定的配置文件优先级高于工作目录 `.env`；全部已注册配置项（含后注册的业务模块项）如下：
 
 | 配置项 | 默认值 | 说明 |
 |---|---|---|
 | `EASYADMIN_LISTEN` | `127.0.0.1:19527` | 管理后台与 CMS API 监听地址 |
-| `EASYADMIN_ADMIN` | 空 | 独立管理接口地址；空表示与 `EASYADMIN_LISTEN` 共用端口 |
-| `EASYADMIN_DATA_DIR` | `./data` | 运行数据目录 |
+| `EASYADMIN_CONFIG` | 空 | 额外配置文件路径；空表示使用工作目录 `.env` 与 `default.env`，非空时覆盖工作目录 `.env` |
+| `EASYADMIN_DATA_DIR` | `./data` | 运行数据目录；未显式覆盖 DSN 或日志文件时，默认数据库和日志路径跟随该目录 |
 | `EASYADMIN_DB_DRIVER` | `sqlite` | 当前仅支持并验证 SQLite |
 | `EASYADMIN_DB_DSN` | `data/easyadmin.db` | SQLite 文件路径；显式传 `--data-dir` 且 DSN 仍为默认值时会解析为 `<data-dir>/easyadmin.db` |
 | `EASYADMIN_LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
-| `EASYADMIN_LOG_TO_FILE` | `false` | 是否写文件日志 |
-| `EASYADMIN_LOG_FILE` | `data/logs/easyadmin.log` | 日志文件路径 |
-| `EASYADMIN_LOG_MAX_SIZE` | `50` | 单个日志文件上限（MB，0 表示不限） |
+| `EASYADMIN_LOG_TO_FILE` | `false` | 是否同时写入文件日志；关闭时仅输出标准输出，开启后日志文件无法打开会启动失败 |
+| `EASYADMIN_LOG_FILE` | `data/logs/easyadmin.log` | 日志文件路径；默认值跟随 `EASYADMIN_DATA_DIR` 解析为 `<data-dir>/logs/easyadmin.log`，显式配置后按原路径 |
+| `EASYADMIN_LOG_MAX_SIZE` | `50` | 单个日志文件上限（MB，0 表示不限）；超限清空后继续写入，不保留历史备份 |
+| `EASYADMIN_ADMIN_PASSWORD` | 空 | 非回环地址首次初始化管理员时必填，同时作为确认口令；敏感项不回显 |
+| `APP_CREDENTIAL_KEY` | 空 | base64 编码的 32 字节随机值，服务器密码凭据加密用；敏感项不回显 |
 | `SITECREATOR_SITE_DIR` | `data/sites/jianyetextiles` | 站点实例目录，必须存在 `runtime-manifest.json` |
 | `SITECREATOR_SITE_KEY` | `jianyetextiles` | CMS 站点项目标识 |
 | `SITECREATOR_SITE_LISTEN` | `127.0.0.1:19528` | 公开仿站监听地址 |
@@ -64,21 +67,38 @@ SITECREATOR_SITE_KEY = "jianyetextiles"
 SITECREATOR_SITE_LISTEN = "127.0.0.1:19528"
 ```
 
-`SITECREATOR_*` 修改后需要重启进程生效。`.env` 可能包含环境相关路径和后续凭证，不提交到 Git。
+`SITECREATOR_*` 修改后需要重启进程生效。启动时会把全部已注册配置项的默认值写入 `default.env`，并把缺失项追加到活动配置文件；已有值不会被覆盖，环境变量和命令行覆盖值也不会被写入文件。`.env` 可能包含环境相关路径和后续凭证，不提交到 Git。
 
-## 四、构建
+## 四、从 git clone 到构建
 
-在源码目录执行（Windows 本地需在 Git Bash 中运行 `make`）：
+在仓库根目录执行（前置：Go 1.26.0，见 `go.mod`；`make` 目标需 POSIX shell，Windows 本地在 Git Bash 中运行）：
 
 ```bash
+git clone https://github.com/iotames/sitecreator.git
+cd sitecreator
 make lib      # 拉取 EasyAdmin 及其嵌套依赖，刷新 lib.lock
 make ci       # 完整质量门禁，包含 fmt、tidy、vet、test、race、build、diff-check
-make build    # 产出 bin/sitecreator（Linux/macOS 与 Windows Git Bash 均为无后缀文件）
+make build    # 产出 bin/sitecreator（Linux/macOS）或 bin/sitecreator.exe（Windows；make 目标需 POSIX shell）
 ```
 
-只构建二进制时，确保已执行 `make lib`，再运行 `go build -trimpath -o bin/sitecreator ./cmd/sitecreator`。Windows 下若要生成可按文件名直接启动的 `bin/sitecreator.exe`（PowerShell/cmd 会优先查找 `.exe`），先停止占用该文件的进程，再执行 `go build -trimpath -o bin/sitecreator.exe ./cmd/sitecreator`；否则 PowerShell 可能启动同目录下旧的 `sitecreator.exe`。二进制已内嵌 WebUI 资源，可单独拷贝到目标机器。
+Windows PowerShell 不装 make 时，用等价命令取依赖再构建（Go 依赖由 `go build` 自动下载，也可先在根目录执行 `go mod download`）：
+
+```powershell
+git clone https://github.com/iotames/easyadmin.git lib\easyadmin
+git -C lib\easyadmin submodule update --init --recursive
+go build -trimpath -o bin\sitecreator.exe .\cmd\sitecreator
+```
+
+只构建二进制时，确保已执行 `make lib`，再运行 `go build -trimpath -o bin/sitecreator ./cmd/sitecreator`；Windows PowerShell 下用 `go build -trimpath -o bin\sitecreator.exe .\cmd\sitecreator`（先停止占用该文件的进程）。二进制已内嵌 WebUI 资源，可单独拷贝到目标机器。源码仓库开发布局下，采集、分析、生成、导入导出等命令都在 `bin/` 下执行，命令参数与配置里的相对路径均相对 `bin/` 解析。
 
 ## 五、首次部署
+
+源码仓库不包含站点资源包与数据库，`bin/`（源码布局下的运行目录）首次启动前须具备：
+
+1. 二进制 `sitecreator` / `sitecreator.exe`（见第四节）。
+2. 站点资源包 `data/sites/jianyetextiles/`：从已有部署复制，或用 `python tools/mirror/build.py` 重建；至少含 `runtime-manifest.json`、`templates/`、`content/site.json`、`content/pages.json`、`static/`，`dist/` 可省略。缺少 `runtime-manifest.json` 时 CMS 启动报“站点目录 ... 尚未生成”。
+3. 数据库 `data/easyadmin.db`：不用手工创建。首次启动自动生成，并把 `content/*.json` 中不存在的站点和页面灌入（方式 B）；需要已有内容、账号或历史时用方式 A 或 C。
+4. `.env`：首次启动自动在运行目录生成 `.env` 与 `default.env`，需要改端口/路径时再编辑。
 
 ### 方式 A：用内容快照初始化（推荐）
 
@@ -149,7 +169,7 @@ make build    # 产出 bin/sitecreator（Linux/macOS 与 Windows Git Bash 均为
 - 目标项目不存在：直接导入为 v1；不需要 `--replace`。
 - 目标项目已存在且未传 `--replace`：拒绝导入，数据库不变。
 - 传入 `--replace`：站点和同名页面追加新版本写入，快照中不存在的当前页面被移除；页面历史版本保留（重新导入同一路由时版本号会接在历史最大版本之后）。快照本身不携带历史版本。
-- 导入成功后，如果 `--site-dir` 存在 `runtime-manifest.json`（未指定时取进程环境变量 `SITECREATOR_SITE_DIR`，否则为 `data/sites/<project>`；`.env` 中的自定义路径需显式传 `--site-dir`），命令会把数据库当前内容写回 `content/`，清理并重建 `dist/`。加 `--no-preview` 可只导入数据库。
+- 导入成功后，如果 `--site-dir` 存在 `runtime-manifest.json`（未指定时按 `SITECREATOR_SITE_DIR` 解析，来源优先级为命令行 > 环境变量 > 活动配置文件/`.env`；仍未配置时默认 `data/sites/<project>`），命令会把数据库当前内容写回 `content/`，清理并重建 `dist/`。加 `--no-preview` 可只导入数据库。
 - 建议恢复时先停服务，再执行导入并重启；在线导入虽然会被公开站点在后续请求中按数据库版本感知，但与 CMS 保存并发时仍可能产生写竞争。
 - 如果快照页面引用的镜像模板在目标站点目录中不存在，导入的数据库写入仍会完成，但渲染/静态重建会报错；应先把匹配版本的 `templates/` 与 `static/` 部署到位并验证。
 
@@ -185,3 +205,4 @@ make build    # 产出 bin/sitecreator（Linux/macOS 与 Windows Git Bash 均为
 - `目标项目已有内容`：确认目标正确后再加 `--replace`；该操作会替换当前内容，但不会删除历史版本。
 - 样式、图片 404：确认 `data/sites/<project>/static/source/**` 与 `static/js/mirror.js` 已复制；仅部署 `dist/` 时确认 `dist/static/**` 完整。
 - `dist/` 缺失或过期：公开动态站点不依赖它；保存任一 CMS 页面或执行不带 `--no-preview` 的 `import` 即可重建。
+- 浏览器没有自动打开：仅 Windows 支持自动打开；端口被占用等监听失败会直接报错退出、不会打开；监听就绪后有 3 秒固定等待。可查看 stderr 的 运行目录: ... 与 已在系统默认浏览器打开管理后台 日志，或手动访问 http://127.0.0.1:19527/（以 .env 的 EASYADMIN_LISTEN 端口为准）。
