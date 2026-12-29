@@ -29,10 +29,10 @@ require (
 	github.com/iotames/easydb v0.7.0 // indirect
 	github.com/iotames/easyserver v1.8.0 // indirect
 	github.com/iotames/miniutils v1.0.11 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/net v0.62.0
-	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/net v0.65.0
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	modernc.org/sqlite v1.34.5
 )
 
@@ -49,7 +49,7 @@ replace (
 	github.com/iotames/sitecreator/lib/delivery => ./lib/delivery
 	github.com/iotames/sitecreator/lib/experience => ./lib/experience
 	github.com/iotames/sitecreator/lib/quality => ./lib/quality
-	github.com/iotames/sitecreator/lib/solutionpacks/b2b-catalog => ./lib/solutionpacks/b2b-catalog
 	github.com/iotames/sitecreator/lib/rendering => ./lib/rendering
 	github.com/iotames/sitecreator/lib/solutionpacks => ./lib/solutionpacks
+	github.com/iotames/sitecreator/lib/solutionpacks/b2b-catalog => ./lib/solutionpacks/b2b-catalog
 )
