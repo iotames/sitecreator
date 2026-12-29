@@ -17,6 +17,7 @@
 - Windows 桌面启动器（2026-12-29）：独立目录（`sitecreator.exe` + `data/`）一律以 exe 所在目录为运行目录；服务监听就绪 3 秒后自动用系统默认浏览器打开管理后台，存在启用超管时凭一次性本机登录票据（120 秒、单次、仅回环同源）直接进入后台，无超管/未初始化时进入首次初始化页；监听失败不打开。`lib/easyadmin` 新增 `ReadyInfo`/`WithReady` 与 `POST /api/auth/desktop-login`，`webui` 启动时读取并清除 fragment 票据；`docs/done/DESKTOP_LAUNCHER_DESIGN_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`。
 
 - P3 Blueprint 工程规格（2026-12-29）：`lib/experience` 落地 JSON Schema 2020-12（`schema/blueprint.schema.json`）与 `*SchemaError`、规范化 SHA-256 Digest、不可变 `BlueprintVersion` + `BlueprintRepository`/`MemoryRepository`、Audience/Journey/IA（循环/重复 Route/孤儿引用校验）、Design System（Token 分组、ComponentContract 版本/Slots/States/Accessibility/Responsive、组件需求版本解析）、Integration/QualityProfile（九维度）/AcceptanceCase（Journey/Goal 绑定与证据类型）、结构化 `DiffBlueprints`、只追加 `BlueprintGovernance`（仅人类 `blueprint-approver` 可批准，绑定精确版本 + digest）、四个 Fixture（目录/知识库/门户/工作流）；`cd lib/experience && go test ./...` 通过（`docs/done/P3_BLUEPRINT_DESIGN_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`）。
+- P4 通用内容/素材/工作流（2026-12-29）：`lib/content`（ContentType Schema Registry + 兼容性分类 + Migration 预览、Entry/不可变 Revision/乐观并发/Revision Diff/恢复、类型化关系与 Taxonomy、Asset 权利/来源/MIME 嗅探/授权读取/受控 Rendition/软删除审计、Editorial 状态机 + 定时发布、BCP 47 Locale Variant + 显式回退）与 `lib/solutionpacks/b2b-catalog`（FabricProduct/成分/测量/采样策略/认证/询盘 → `sales-manual-followup` 人工任务，无 Order/Payment）；SQLite DDL `db/migrations/sqlite/0001_content_core.sql`；`cd lib/content && go test ./...`、`cd lib/solutionpacks/b2b-catalog && go test ./...` 通过（`docs/done/P4_CONTENT_DESIGN_PLAN.md`、`docs/plan/FEATURE_ACCEPTANCE.md`）。
 
 ### 在办 STEP
 
@@ -28,11 +29,6 @@
 | 4 | P2_DISCOVERY/STEP1_SOURCE_REGISTRY_SSRF.md | 来源登记与采集范围 | — | 实施中(`lib/capture` 已承载采集参数与范围规则；来源登记持久化待接入) |
 | 5 | P2_DISCOVERY/STEP3_EVIDENCE_STORAGE.md | 不可变采集件与证据存储 | STEP1–2 | 待实施 |
 | 6 | P2_DISCOVERY/STEP4_MULTI_SOURCE_ADAPTERS.md | 文档/仓库/数据集/API 多源适配器 | STEP3 | 待实施 |
-| 12 | P4_CONTENT/STEP1_CONTENT_SCHEMA_REGISTRY.md | Content Type 与 Schema Registry | P3 | 待实施 |
-| 13 | P4_CONTENT/STEP2_CONTENT_ENTRIES_REVISIONS.md | Content Entry、Revision 与关系 | P4 STEP1 | 待实施 |
-| 14 | P4_CONTENT/STEP3_ASSET_RIGHTS_PROVENANCE.md | Asset 权利、来源与 Rendition | P4 STEP1 | 待实施 |
-| 15 | P4_CONTENT/STEP4_EDITORIAL_LOCALIZATION.md | Editorial 工作流与本地化 | P4 STEP1–3 | 待实施 |
-| 16 | P4_CONTENT/STEP5_JIANye_CATALOG_INQUIRY.md | Jianye B2B 目录与询盘领域方案 | P4 STEP1–4 | 待实施 |
 | 17 | P5_RUNTIME/STEP1_RUNTIME_MANIFEST_ROUTING.md | Runtime Manifest 与 Route 解析 | P3 | 实施中(实例内 `runtime-manifest.json` 与确定性 Route 渲染已实现；Environment/Host/Locale/Release 解析待实施) |
 | 18 | P5_RUNTIME/STEP2_DYNAMIC_TEMPLATE_ENGINE.md | Runtime Template 加载与开发热重载 | P3、P4 | 实施中(受控目录 Go `html/template` 加载、静态 CSS/原生 ESM 与 `RenderStatic` 已实现；热重载与资源版本缓存失效待实施) |
 | 19 | P5_RUNTIME/STEP3_COMPONENT_SECTION_REGISTRY.md | 带版本的 Component 与 Section Registry | P5 STEP1–2 | 待实施 |

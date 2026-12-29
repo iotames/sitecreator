@@ -60,3 +60,4 @@
 - 浏览器交互验收必须通过真实浏览器执行；API 或 DOM 单测不能替代。
 - 新提交必须重新执行受影响门禁；旧提交的绿色结果不能复用。
 - 已失去时效的交接、日志和分支流水账不保留在本台账中。
+| 通用内容、素材与工作流 | `lib/content`、`lib/solutionpacks/b2b-catalog`、`db/migrations/sqlite/0001_content_core.sql` | `cd lib/content && go test ./...`：Schema 注册/校验与四类兼容性分类、Migration 仅写新 Revision、乐观并发/Scope 隔离/关系与 Taxonomy 归属、MIME 伪造/超限/权利/过期/授权读取/Rendition/引用删除与审计、Workflow 状态机与定时发布、Locale 审查/批准/显式回退；`cd lib/solutionpacks/b2b-catalog && go test ./...`：SKU 唯一、成分合计、未知测量保持 unverified、采样策略完整性、认证过期、JSON Schema、询盘提交生成人工跟进任务 | 自动化通过 | 仓储为进程内 MemoryRepository，SQLite Repository/HTTP API/WebUI 未接入；素材图片缩放为最近邻测试实现 |

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sitecreator.local/schema/solutionpacks/b2b-catalog/inquiry.schema.json",
+  "title": "B2B Swatch / Inquiry Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["key", "project_key", "product_keys", "quantity", "destination", "consent", "contact"],
+  "properties": {
+    "key": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$" },
+    "project_key": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$" },
+    "product_keys": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+    "collection_key": { "type": "string" },
+    "color": { "type": "string" },
+    "garment_requirement": { "type": "string" },
+    "sample_type": { "type": "string" },
+    "quantity": { "type": "string", "pattern": "^\\d{1,4}(\\.\\d{1,3})?$" },
+    "destination": { "type": "string", "minLength": 1 },
+    "required_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "consent": { "const": true },
+    "contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "company": { "type": "string" }
+      }
+    },
+    "notes": { "type": "string" },
+    "created_at": { "type": "string" }
+  }
+}

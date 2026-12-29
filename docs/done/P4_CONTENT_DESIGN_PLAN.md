@@ -44,3 +44,8 @@ FabricProduct、FabricCollection、FiberComposition、FabricMeasurement、Fabric
 - 未知单位和未确认测量口径必须显式保留，并阻止不受支持的标准化。
 - 权利未知的素材在没有明确权利决定前，不得进入已批准的生产 Release。
 - Swatch/Inquiry 捕获足以供人工销售跟进的信息，但不假定存在在线结账。
+
+## 验收结论（2026-12-29）
+
+- STEP1–STEP5 的领域层已落地于 `lib/content` 与 `lib/solutionpacks/b2b-catalog`，验证命令 `cd lib/content && go test ./...`、`cd lib/solutionpacks/b2b-catalog && go test ./...` 通过。
+- 已知边界：版本仓储/内容仓储/素材服务/工作流与本地化为进程内实现，SQLite DDL 已提供但 Repository 适配与 HTTP API/WebUI 尚未接入。

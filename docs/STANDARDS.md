@@ -49,3 +49,10 @@
 - 设计阶段必须产出 `AcceptanceCase`，覆盖每条 Journey，并绑定 Goal；证据类型限定为 screenshot/dom/network/accessibility/performance/seo/content/manual_review/log。
 - 集成需求只声明 `auth_scopes` 名称，不得内嵌秘密；`experience.Validate` 会拒绝含 secret/password/api_key/token 等字段名的 Blueprint。
 - 自动化验收优先 `mode=automated`，人工审查使用 `mode=manual` 且必须绑定 `manual_review` 证据。
+## P4 Content/Asset 契约（2026-12-29）
+
+- ContentType 使用语义版本，Revision 永远绑定精确 ContentType 版本；历史 Revision 不可重写，Schema 变更用 `ClassifyChange` 分类并用 Migration 预览后写新 Revision。
+- 业务实体（Entry）使用稳定公开 Key，不复制到多个 Page；PageComposition 与 Content Entity 分离。
+- 上传素材必须通过内容嗅探校验 MIME 且扩展名与嗅探一致；禁止 SVG 等可执行内容；素材对象只存私有 BlobStore，读取必须经 `ReadAuthorized`。
+- 权利未知或过期素材禁止进入 production 读取/发布；删除遵循引用策略并保留审计。
+- 内容 Workflow 状态与 Build/Release 审批/Deploy 分离；未审查的 Locale Variant 不得批准，回退内容必须显式标记 fallback。
