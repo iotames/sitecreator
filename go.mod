@@ -8,6 +8,7 @@ require (
 	github.com/iotames/sitecreator/lib/analysis v0.0.0
 	github.com/iotames/sitecreator/lib/capture v0.0.0
 	github.com/iotames/sitecreator/lib/codexcli v0.0.0
+	github.com/iotames/sitecreator/lib/content v0.0.0
 	github.com/iotames/sitecreator/lib/discovery v0.0.0
 	github.com/iotames/sitecreator/lib/experience v0.0.0
 	github.com/iotames/sitecreator/lib/rendering v0.0.0

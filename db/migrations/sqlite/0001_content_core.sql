@@ -5,6 +5,8 @@ CREATE TABLE IF NOT EXISTS sc_content_type (
   version          TEXT NOT NULL,
   pack             TEXT NOT NULL,
   lifecycle        TEXT NOT NULL,
+  description      TEXT NOT NULL DEFAULT '',
+  localized        INTEGER NOT NULL DEFAULT 0,
   schema_json      TEXT NOT NULL,
   created_at       TEXT NOT NULL,
   PRIMARY KEY (content_type_key, version)

@@ -21,6 +21,7 @@ import (
 	appwebui "github.com/iotames/sitecreator/apps/webui"
 	"github.com/iotames/sitecreator/internal/agentexecutor"
 	"github.com/iotames/sitecreator/internal/cmsstore"
+	"github.com/iotames/sitecreator/internal/contentstore"
 	"github.com/iotames/sitecreator/lib/agent"
 	"github.com/iotames/sitecreator/lib/analysis"
 	"github.com/iotames/sitecreator/lib/capture"
@@ -64,6 +65,10 @@ func run(ctx context.Context) (runErr error) {
 			if err := tuneSQLite(deps.DB); err != nil {
 				return nil, err
 			}
+			contentBlobs, err := contentstore.NewLocalBlobStore(deps.Storage)
+			if err != nil {
+				return nil, err
+			}
 			return factory.NewWithRuntime(toolRegistry, executorRegistry, deps.DB, deps.Tasks,
 				factory.WithProjectKey(func() string {
 					if cmsModule != nil {
@@ -72,6 +77,7 @@ func run(ctx context.Context) (runErr error) {
 					return ""
 				}),
 				factory.WithEvidenceStorage(deps.Storage),
+				factory.WithContentBlobStore(contentBlobs),
 			)
 		}).
 		UseFactory(func(deps easyadmin.RuntimeDeps) (module.Module, error) {

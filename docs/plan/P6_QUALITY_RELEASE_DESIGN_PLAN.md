@@ -1,6 +1,6 @@
 # P6 — 集成、质量、Release 与运维设计方案
 
-状态：STEP3–5 已实施并验收（2026-12-29）；STEP1 Connector Registry/安全与 STEP2 持久化 Sync/Webhook 经评估延期（无真实外部消费方，Jianye 询盘由人工销售跟进，待批准具体集成需求后再实施）。本文件归档保留为设计依据。
+状态：STEP3–5 领域层已验收（2026-12-29），SQLite Repository/HTTP API/组合根接入与真实站点基线在办（见 docs/plan/TODO.md）；STEP1 Connector Registry/安全与 STEP2 持久化 Sync/Webhook 经评估延期（无真实外部消费方，Jianye 询盘由人工销售跟进，待批准具体集成需求后再实施）。
 
 ## 一、目标
 

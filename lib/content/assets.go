@@ -160,7 +160,7 @@ func containsString(items []string, target string) bool {
 
 // BlobStore 是素材对象的私有存储端口。
 type BlobStore interface {
-	Put(ctx context.Context, key string, data []byte) error
+	Put(ctx context.Context, key string, data []byte) (string, error)
 	Get(ctx context.Context, key string) ([]byte, error)
 }
 
@@ -176,14 +176,14 @@ func NewMemoryBlobStore() *MemoryBlobStore {
 }
 
 // Put 写入对象。
-func (s *MemoryBlobStore) Put(ctx context.Context, key string, data []byte) error {
+func (s *MemoryBlobStore) Put(ctx context.Context, key string, data []byte) (string, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return "", err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.blobs[key] = append([]byte(nil), data...)
-	return nil
+	return key, nil
 }
 
 // Get 读取对象。
@@ -217,11 +217,26 @@ type AssetAuditEvent struct {
 	At      time.Time `json:"at"`
 }
 
+// AssetStore 是素材元数据、派生、引用与审计的持久化端口。
+type AssetStore interface {
+	NextAssetSequence(ctx context.Context) (int, error)
+	SaveAsset(ctx context.Context, asset Asset) error
+	GetAsset(ctx context.Context, projectKey, assetID string) (Asset, error)
+	SaveRendition(ctx context.Context, rendition Rendition) error
+	ListRenditions(ctx context.Context, assetID string) ([]Rendition, error)
+	AddAssetReference(ctx context.Context, assetID, reference string) error
+	RemoveAssetReference(ctx context.Context, assetID, reference string) error
+	ListAssetReferences(ctx context.Context, assetID string) ([]string, error)
+	AppendAssetAudit(ctx context.Context, event AssetAuditEvent) error
+	ListAssetAudit(ctx context.Context, assetID string) ([]AssetAuditEvent, error)
+}
+
 // AssetService 管理素材上传、权利、引用、删除策略与受控 Rendition。
 type AssetService struct {
 	mu                sync.Mutex
 	policy            UploadPolicy
 	blobs             BlobStore
+	store             AssetStore
 	assets            map[string]map[string]*Asset
 	renditions        map[string][]Rendition
 	references        map[string]map[string]int
@@ -231,13 +246,18 @@ type AssetService struct {
 	sequence          int
 }
 
-// NewAssetService 创建素材服务。
+// NewAssetService 创建进程内素材服务。
 func NewAssetService(blobs BlobStore, policy UploadPolicy) *AssetService {
+	return NewAssetServiceWithStore(blobs, policy, nil)
+}
+
+// NewAssetServiceWithStore 创建带持久化仓储的素材服务；store 为 nil 时退化为进程内实现。
+func NewAssetServiceWithStore(blobs BlobStore, policy UploadPolicy, store AssetStore) *AssetService {
 	if blobs == nil {
 		blobs = NewMemoryBlobStore()
 	}
 	return &AssetService{
-		policy: policy, blobs: blobs,
+		policy: policy, blobs: blobs, store: store,
 		assets:     make(map[string]map[string]*Asset),
 		renditions: make(map[string][]Rendition),
 		references: make(map[string]map[string]int),
@@ -256,6 +276,10 @@ func cloneAsset(asset Asset) Asset {
 	if asset.Rights.ExpiresAt != nil {
 		expires := *asset.Rights.ExpiresAt
 		asset.Rights.ExpiresAt = &expires
+	}
+	if asset.Rights.ReviewedAt != nil {
+		reviewed := *asset.Rights.ReviewedAt
+		asset.Rights.ReviewedAt = &reviewed
 	}
 	return asset
 }
@@ -277,21 +301,43 @@ func (s *AssetService) Upload(ctx context.Context, projectKey, actor, fileName, 
 		return Asset{}, err
 	}
 	storageKey := "assets/" + projectKey + "/" + checksum[:2] + "/" + checksum
-	if err := s.blobs.Put(ctx, storageKey, data); err != nil {
+	storedKey, err := s.blobs.Put(ctx, storageKey, data)
+	if err != nil {
 		return Asset{}, err
 	}
+	if storedKey != "" {
+		storageKey = storedKey
+	}
+	if rights.Status == "" {
+		rights.Status = RightsUnknown
+	}
+	now := s.now().UTC()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.sequence++
-	now := s.now().UTC()
+	var sequence int
+	if s.store != nil {
+		sequence, err = s.store.NextAssetSequence(ctx)
+		if err != nil {
+			return Asset{}, err
+		}
+	} else {
+		s.sequence++
+		sequence = s.sequence
+	}
 	asset := Asset{
-		ID: fmt.Sprintf("ast_%s_%04d", checksum[:12], s.sequence), ProjectKey: projectKey,
+		ID: fmt.Sprintf("ast_%s_%04d", checksum[:12], sequence), ProjectKey: projectKey,
 		FileName: fileName, MediaType: mediaType, Size: int64(len(data)), SHA256: checksum,
 		Source: source, StorageKey: storageKey, Rights: rights, Status: "active",
 		CreatedAt: now, UpdatedAt: now, CreatedBy: actor,
 	}
-	if asset.Rights.Status == "" {
-		asset.Rights.Status = RightsUnknown
+	if s.store != nil {
+		if err := s.store.SaveAsset(ctx, cloneAsset(asset)); err != nil {
+			return Asset{}, err
+		}
+		if err := s.store.AppendAssetAudit(ctx, AssetAuditEvent{AssetID: asset.ID, Actor: actor, Action: "upload", Detail: checksum, At: now}); err != nil {
+			return Asset{}, err
+		}
+		return cloneAsset(asset), nil
 	}
 	projectAssets := s.assets[projectKey]
 	if projectAssets == nil {
@@ -307,6 +353,13 @@ func (s *AssetService) Upload(ctx context.Context, projectKey, actor, fileName, 
 func (s *AssetService) Get(ctx context.Context, projectKey, assetID string) (Asset, error) {
 	if err := ctx.Err(); err != nil {
 		return Asset{}, err
+	}
+	if s.store != nil {
+		asset, err := s.store.GetAsset(ctx, projectKey, assetID)
+		if err != nil {
+			return Asset{}, err
+		}
+		return cloneAsset(asset), nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -325,18 +378,32 @@ func (s *AssetService) SetRights(ctx context.Context, projectKey, assetID, actor
 	if strings.TrimSpace(actor) == "" {
 		return fmt.Errorf("%w: actor is required", ErrInvalid)
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	asset, ok := s.assets[projectKey][assetID]
-	if !ok {
-		return fmt.Errorf("%w: asset %s/%s", ErrNotFound, projectKey, assetID)
-	}
 	if len(rights.AllowedUses) == 0 && rights.Status == RightsCleared {
 		return fmt.Errorf("%w: cleared rights require allowed uses", ErrInvalid)
 	}
 	now := s.now().UTC()
 	rights.Reviewer = actor
 	rights.ReviewedAt = &now
+	if s.store != nil {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		asset, err := s.store.GetAsset(ctx, projectKey, assetID)
+		if err != nil {
+			return err
+		}
+		asset.Rights = rights
+		asset.UpdatedAt = now
+		if err := s.store.SaveAsset(ctx, asset); err != nil {
+			return err
+		}
+		return s.store.AppendAssetAudit(ctx, AssetAuditEvent{AssetID: assetID, Actor: actor, Action: "set_rights", Detail: string(rights.Status), At: now})
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	asset, ok := s.assets[projectKey][assetID]
+	if !ok {
+		return fmt.Errorf("%w: asset %s/%s", ErrNotFound, projectKey, assetID)
+	}
 	asset.Rights = rights
 	asset.UpdatedAt = now
 	s.appendAudit(assetID, actor, "set_rights", string(rights.Status))
@@ -367,13 +434,19 @@ func (s *AssetService) ReadAuthorized(ctx context.Context, projectKey, assetID, 
 	return s.blobs.Get(ctx, asset.StorageKey)
 }
 
-// AddReference 记录素材被内容引用。
+// AddReference 记录素材被内容引用（同一引用重复登记幂等）。
 func (s *AssetService) AddReference(ctx context.Context, projectKey, assetID, reference string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if strings.TrimSpace(reference) == "" {
 		return fmt.Errorf("%w: reference is required", ErrInvalid)
+	}
+	if s.store != nil {
+		if _, err := s.store.GetAsset(ctx, projectKey, assetID); err != nil {
+			return err
+		}
+		return s.store.AddAssetReference(ctx, assetID, reference)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -383,28 +456,33 @@ func (s *AssetService) AddReference(ctx context.Context, projectKey, assetID, re
 	if s.references[assetID] == nil {
 		s.references[assetID] = make(map[string]int)
 	}
-	s.references[assetID][reference]++
+	s.references[assetID][reference] = 1
 	return nil
 }
 
 // RemoveReference 移除素材引用。
 func (s *AssetService) RemoveReference(projectKey, assetID, reference string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	_ = projectKey
-	refs := s.references[assetID]
-	if refs == nil {
+	if s.store != nil {
+		_ = s.store.RemoveAssetReference(context.Background(), assetID, reference)
 		return
 	}
-	if refs[reference] <= 1 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if refs := s.references[assetID]; refs != nil {
 		delete(refs, reference)
-	} else {
-		refs[reference]--
 	}
 }
 
 // References 返回当前引用（排序）。
 func (s *AssetService) References(assetID string) []string {
+	if s.store != nil {
+		refs, err := s.store.ListAssetReferences(context.Background(), assetID)
+		if err != nil {
+			return []string{}
+		}
+		return refs
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := make([]string, 0, len(s.references[assetID]))
@@ -421,6 +499,28 @@ func (s *AssetService) References(assetID string) []string {
 func (s *AssetService) Delete(ctx context.Context, projectKey, assetID, actor string, force bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if s.store != nil {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		asset, err := s.store.GetAsset(ctx, projectKey, assetID)
+		if err != nil {
+			return err
+		}
+		refs, err := s.store.ListAssetReferences(ctx, assetID)
+		if err != nil {
+			return err
+		}
+		if len(refs) > 0 && !force {
+			return fmt.Errorf("%w: asset %s is still referenced", ErrInvalid, assetID)
+		}
+		now := s.now().UTC()
+		asset.Status = "deleted"
+		asset.UpdatedAt = now
+		if err := s.store.SaveAsset(ctx, asset); err != nil {
+			return err
+		}
+		return s.store.AppendAssetAudit(ctx, AssetAuditEvent{AssetID: assetID, Actor: actor, Action: "delete", Detail: fmt.Sprintf("force=%t", force), At: now})
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -439,6 +539,13 @@ func (s *AssetService) Delete(ctx context.Context, projectKey, assetID, actor st
 
 // AuditEvents 返回某素材的只追加审计事件。
 func (s *AssetService) AuditEvents(assetID string) []AssetAuditEvent {
+	if s.store != nil {
+		events, err := s.store.ListAssetAudit(context.Background(), assetID)
+		if err != nil {
+			return []AssetAuditEvent{}
+		}
+		return events
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := make([]AssetAuditEvent, 0)
@@ -491,8 +598,14 @@ func (s *AssetService) CreateRendition(ctx context.Context, projectKey, assetID,
 		SHA256: hex.EncodeToString(sum[:]), Transform: policy.Transform + " from " + asset.SHA256,
 		CreatedAt: s.now().UTC(),
 	}
-	if err := s.blobs.Put(ctx, "renditions/"+projectKey+"/"+assetID+"/"+kind, rendered); err != nil {
+	if _, err := s.blobs.Put(ctx, "renditions/"+projectKey+"/"+assetID+"/"+kind, rendered); err != nil {
 		return Rendition{}, err
+	}
+	if s.store != nil {
+		if err := s.store.SaveRendition(ctx, rendition); err != nil {
+			return Rendition{}, err
+		}
+		return rendition, nil
 	}
 	s.mu.Lock()
 	s.renditions[assetID] = append(s.renditions[assetID], rendition)
@@ -502,6 +615,13 @@ func (s *AssetService) CreateRendition(ctx context.Context, projectKey, assetID,
 
 // ListRenditions 返回素材的全部 Rendition。
 func (s *AssetService) ListRenditions(assetID string) []Rendition {
+	if s.store != nil {
+		renditions, err := s.store.ListRenditions(context.Background(), assetID)
+		if err != nil {
+			return []Rendition{}
+		}
+		return renditions
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]Rendition(nil), s.renditions[assetID]...)

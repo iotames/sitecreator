@@ -2,7 +2,7 @@
 
 # 管理后台 Codex 智能助手设计方案
 
-状态：设计已确认并实施（2026-12-28）。本文与 `AGENT_WORKBENCH_IMPL_PLAN.md` 成对；执行状态汇入 `docs/plan/TODO.md`，验收事实见 `docs/plan/FEATURE_ACCEPTANCE.md`。
+状态：已确认并实施（2026-12-28）；验收事实见 `docs/plan/FEATURE_ACCEPTANCE.md`。
 
 ## 一、现状与问题（证据）
 

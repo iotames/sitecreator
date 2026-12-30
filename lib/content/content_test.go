@@ -426,7 +426,7 @@ func TestLocalizationExplicitFallbackAndReview(t *testing.T) {
 	ctx := context.Background()
 	registry := newRegistry(t)
 	repo, _ := NewMemoryRepository(registry)
-	loc := NewLocalizationService(repo)
+	loc := NewLocalizationService(repo, registry)
 	scope := Scope{ProjectKey: "jianye", ExperienceKey: "buyer-catalog"}
 	payload := json.RawMessage(`{"sku":"A","name":"Linen"}`)
 	entry, err := repo.CreateEntry(ctx, scope, CreateEntryInput{Key: "product/a", ContentType: "b2b.product", ContentTypeVersion: "1.0.0", Payload: payload, Actor: "u"})

@@ -79,6 +79,13 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 | POST | /api/sitecreator/agent-chat/cancel | 取消运行 `{ "run_id" }`（终止 Codex 进程树） | 已实现 |
 | POST | /api/sitecreator/agent-chat/rollback | 回滚运行的站点文件与 CMS 快照 `{ "run_id" }`；快照不可用或运行中返回 409 | 已实现 |
 
+### 内容与素材接口规则（P4）
+
+- 前缀 `/api/sitecreator/projects/{project}/content/...`；`project` 必须等于组合根配置的当前项目（否则 404）。读要求 `sitecreator.factory.read`，写要求 `sitecreator.factory.write`；写请求需 `X-Requested-With: fetch` 与同源 `Origin/Referer`，写操作审计 `sitecreator.content.*`。身份与 actor 来自 EasyAdmin 会话。
+- 作用域统一用查询参数 `?experience=<experience_key>`；Entry Key 可含 `/`，条目级操作以 `key` 查询参数或请求体字段传递。
+- 端点：`GET/POST /content/types`；`GET/POST /content/entries`（`content_type`、`status` 过滤）；`GET /content/entry?key=`；`PUT /content/entry/draft`（`key`、`expected_revision`、可选 `content_type_version`、`payload`）；`GET /content/entry/revisions?key=`、`/revision?key=&number=`、`/diff?key=&from=&to=`；`POST /content/entry/restore`、`/transition`、`/schedule`；`GET /content/entry/history?key=`；`POST /content/scheduled/publish`；`GET/POST/DELETE /content/relations`；`GET/POST /content/terms`、`/content/entry/terms`；`GET /content/locales?key=`、`POST /content/locales/variant|review|approve`、`GET /content/locales/resolve?key=&locale=`；`POST /content/assets`（base64 上传，上限 32 MiB 请求体）、`GET/DELETE /content/assets/{assetID}`、`PUT .../rights`、`GET .../content?use=preview|production`、`GET/POST/DELETE .../references`、`GET/POST .../renditions`、`GET .../audit`。
+- 错误映射：`ErrNotFound`→404、`ErrDuplicateKey`/`ErrRevisionConflict`→409、`ErrInvalid`/`ErrScopeDenied`/`ErrLocaleInvalid`/`ErrTransitionDenied`→422、`ErrRightsBlocked`→403。
+
 ### Agent Runtime 接口规则
 
 - Profile/Session/Run 接口复用 EasyAdmin 会话：只读需要 `sitecreator.factory.read`，写入需要 `sitecreator.factory.write`；未认证返回 401，无权限返回 403。写请求必须携带 `X-Requested-With: fetch` 并提供同源 `Origin`/`Referer`。

@@ -85,18 +85,40 @@ type TransitionRecord struct {
 	At           time.Time     `json:"at"`
 }
 
+// ContentStore 是服务层需要的最小仓储契约（MemoryRepository 与 SQLite 仓储都满足）。
+type ContentStore interface {
+	GetEntry(ctx context.Context, scope Scope, key string) (Entry, error)
+	GetRevision(ctx context.Context, scope Scope, key string, number int) (Revision, error)
+	SetStatus(ctx context.Context, scope Scope, key string, expectedRevision int, status string, actor string) (Entry, error)
+	ListEntries(ctx context.Context, scope Scope, filter ListFilter) ([]Entry, error)
+}
+
+// TransitionStore 是 Editorial 迁移历史的持久化端口。
+type TransitionStore interface {
+	AppendTransition(ctx context.Context, scope Scope, record TransitionRecord) error
+	ListTransitions(ctx context.Context, scope Scope, entryKey string) ([]TransitionRecord, error)
+}
+
 // WorkflowService 执行并记录 Editorial 状态迁移；与 Build/Release 审批和 Deploy 分离。
 type WorkflowService struct {
 	mu       sync.Mutex
-	repo     *MemoryRepository
+	repo     ContentStore
 	workflow Workflow
 	history  map[string][]TransitionRecord
+	store    TransitionStore
 	now      func() time.Time
 }
 
-// NewWorkflowService 创建工作流服务。
-func NewWorkflowService(repo *MemoryRepository, workflow Workflow) *WorkflowService {
+// NewWorkflowService 创建工作流服务（进程内迁移历史）。
+func NewWorkflowService(repo ContentStore, workflow Workflow) *WorkflowService {
 	return &WorkflowService{repo: repo, workflow: workflow, history: make(map[string][]TransitionRecord), now: time.Now}
+}
+
+// NewWorkflowServiceWithStore 使用持久化迁移历史。
+func NewWorkflowServiceWithStore(repo ContentStore, workflow Workflow, store TransitionStore) *WorkflowService {
+	service := NewWorkflowService(repo, workflow)
+	service.store = store
+	return service
 }
 
 // Transition 校验角色与迁移合法性后追加迁移历史。
@@ -126,6 +148,12 @@ func (s *WorkflowService) transition(ctx context.Context, scope Scope, entryKey 
 		return TransitionRecord{}, err
 	}
 	record := TransitionRecord{EntryKey: entryKey, From: from, To: to, Actor: actor, Role: role, Reason: reason, ScheduledFor: scheduledFor, At: s.now().UTC()}
+	if s.store != nil {
+		if err := s.store.AppendTransition(ctx, scope, record); err != nil {
+			return TransitionRecord{}, err
+		}
+		return record, nil
+	}
 	key := scope.key() + "|" + entryKey
 	s.mu.Lock()
 	s.history[key] = append(s.history[key], record)
@@ -149,17 +177,14 @@ func (s *WorkflowService) PublishDue(ctx context.Context, scope Scope, now time.
 	}
 	var published []TransitionRecord
 	for _, entry := range entries {
-		key := scope.key() + "|" + entry.Key
+		history := s.History(scope, entry.Key)
 		var due *time.Time
-		s.mu.Lock()
-		history := s.history[key]
 		if len(history) > 0 {
 			last := history[len(history)-1]
 			if last.To == StateScheduled {
 				due = last.ScheduledFor
 			}
 		}
-		s.mu.Unlock()
 		if due == nil || now.Before(*due) {
 			continue
 		}
@@ -174,6 +199,13 @@ func (s *WorkflowService) PublishDue(ctx context.Context, scope Scope, now time.
 
 // History 返回 Entry 的只追加迁移历史。
 func (s *WorkflowService) History(scope Scope, entryKey string) []TransitionRecord {
+	if s.store != nil {
+		items, err := s.store.ListTransitions(context.Background(), scope, entryKey)
+		if err != nil {
+			return nil
+		}
+		return items
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	items := s.history[scope.key()+"|"+entryKey]

@@ -17,10 +17,12 @@ import (
 	"github.com/iotames/sitecreator/internal/agentpolicy"
 	"github.com/iotames/sitecreator/internal/agentstore"
 	agenttask "github.com/iotames/sitecreator/internal/agenttask"
+	"github.com/iotames/sitecreator/internal/contentstore"
 	"github.com/iotames/sitecreator/internal/discoverystore"
 	"github.com/iotames/sitecreator/internal/tooldispatch"
 	"github.com/iotames/sitecreator/internal/toolvalidation"
 	"github.com/iotames/sitecreator/lib/agent"
+	"github.com/iotames/sitecreator/lib/content"
 	"github.com/iotames/sitecreator/lib/discovery"
 	"github.com/iotames/sitecreator/lib/experience"
 )
@@ -36,6 +38,11 @@ type Module struct {
 	kinds           *experience.Catalog
 	agentRepo       agent.AgentRepository
 	sourceRepo      discovery.SourceRepository
+	contentRepo     *contentstore.Store
+	contentRegistry *content.Registry
+	contentWorkflow *content.WorkflowService
+	contentLocale   *content.LocalizationService
+	contentAssets   *content.AssetService
 	evidenceRepo    discovery.EvidenceRepository
 	evidenceService *discovery.EvidenceService
 	runTasks        *agenttask.RunService
@@ -75,6 +82,31 @@ func WithEvidenceStorage(local *storage.Local) Option {
 	}
 }
 
+// WithContentBlobStore 注入素材 Blob 存储（通常复用 EasyAdmin storage.Local 适配器）。
+func WithContentBlobStore(blobs content.BlobStore) Option {
+	return func(m *Module) {
+		if m == nil || m.configErr != nil || m.contentRepo == nil {
+			return
+		}
+		m.contentAssets = content.NewAssetServiceWithStore(blobs, content.DefaultUploadPolicy(), m.contentRepo)
+	}
+}
+
+// attachContent 装配内容核心仓储、Editorial 工作流、本地化与素材服务。
+func (m *Module) attachContent(database *db.DB) error {
+	registry := content.NewRegistry()
+	store, err := contentstore.New(database, registry)
+	if err != nil {
+		return err
+	}
+	m.contentRegistry = registry
+	m.contentRepo = store
+	m.contentWorkflow = content.NewWorkflowServiceWithStore(store, content.DefaultWorkflow(), store)
+	m.contentLocale = content.NewLocalizationServiceWithStore(store, registry, store)
+	m.contentAssets = content.NewAssetServiceWithStore(content.NewMemoryBlobStore(), content.DefaultUploadPolicy(), store)
+	return nil
+}
+
 func New(tools *agent.Registry, executors *agent.ExecutorRegistry) *Module {
 	if tools == nil {
 		tools = agent.NewRegistry()
@@ -105,6 +137,9 @@ func NewWithDB(tools *agent.Registry, executors *agent.ExecutorRegistry, databas
 	m.agentRepo = repository
 	m.sourceRepo = sourceRepository
 	m.evidenceRepo = sourceRepository
+	if err := m.attachContent(database); err != nil {
+		return nil, err
+	}
 	return m, nil
 }
 
@@ -143,6 +178,9 @@ func NewWithRuntime(tools *agent.Registry, executors *agent.ExecutorRegistry, da
 	m.toolDispatcher = dispatcher
 	m.auth = system.NewSystem(database, httpapi.NewCatalog(), nil)
 	m.audit = audit.NewSQLRecorder(database)
+	if err := m.attachContent(database); err != nil {
+		return nil, err
+	}
 	for _, option := range options {
 		if option != nil {
 			option(m)
@@ -240,6 +278,9 @@ func (m *Module) Register(reg module.Registrar) error {
 		return err
 	}
 	if err := m.registerDiscoveryRoutes(reg); err != nil {
+		return err
+	}
+	if err := m.registerContentRoutes(reg); err != nil {
 		return err
 	}
 	return m.registerAgentRuntimeRoutes(reg)

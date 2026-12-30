@@ -1,6 +1,6 @@
 # P4 — 结构化内容、素材与工作流设计方案
 
-状态：已实施并验收（2026-12-29；通用 Content Type/Entry、Asset 权利/来源、Editorial、Localization 与 Catalog/Inquiry 领域层已落地，SQLite Repository/HTTP API/WebUI 接入待办）；归档保留为设计依据。
+状态：已验收归档（2026-12-30）。领域层（2026-12-29）+ 接入（SQLite 仓储 `internal/contentstore`、Workflow/Localization/Asset 持久化、`apps/factory/content_http.go` HTTP API、`cmd/sitecreator` 组合根）均已完成并有自动化测试；P4 范围不含 WebUI 表单与 Jianye 数据迁移。验收台账见 `docs/plan/FEATURE_ACCEPTANCE.md`。
 
 ## 一、目标
 

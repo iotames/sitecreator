@@ -1,6 +1,6 @@
 # P3 — Experience Blueprint 与设计系统设计方案
 
-状态：已实施并验收（2026-12-29；Blueprint 领域层已落地，SQLite Repository/HTTP API 接入待办）；归档保留为设计依据。
+状态：Blueprint 领域层已验收（2026-12-29）；SQLite Repository/HTTP API 与审批接入在办（见 docs/plan/TODO.md）。
 
 ## 一、目标
 

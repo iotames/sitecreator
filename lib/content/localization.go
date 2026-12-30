@@ -56,17 +56,33 @@ type ResolvedLocale struct {
 	Variant         *LocaleVariant    `json:"variant,omitempty"`
 }
 
+// VariantStore 是 Locale Variant 的持久化端口。
+type VariantStore interface {
+	GetVariant(ctx context.Context, scope Scope, entryKey, locale string) (LocaleVariant, error)
+	SaveVariant(ctx context.Context, scope Scope, variant LocaleVariant) error
+	ListVariants(ctx context.Context, scope Scope, entryKey string) ([]LocaleVariant, error)
+}
+
 // LocalizationService 管理 Locale Variant、翻译状态与显式回退。
 type LocalizationService struct {
 	mu       sync.Mutex
-	repo     *MemoryRepository
+	repo     ContentStore
+	registry *Registry
 	variants map[string]map[string]LocaleVariant
+	store    VariantStore
 	now      func() time.Time
 }
 
-// NewLocalizationService 创建本地化服务。
-func NewLocalizationService(repo *MemoryRepository) *LocalizationService {
-	return &LocalizationService{repo: repo, variants: make(map[string]map[string]LocaleVariant), now: time.Now}
+// NewLocalizationService 创建本地化服务（进程内变体表）。
+func NewLocalizationService(repo ContentStore, registry *Registry) *LocalizationService {
+	return &LocalizationService{repo: repo, registry: registry, variants: make(map[string]map[string]LocaleVariant), now: time.Now}
+}
+
+// NewLocalizationServiceWithStore 使用持久化变体表。
+func NewLocalizationServiceWithStore(repo ContentStore, registry *Registry, store VariantStore) *LocalizationService {
+	service := NewLocalizationService(repo, registry)
+	service.store = store
+	return service
 }
 
 func variantKey(scope Scope, entryKey string) string { return scope.key() + "|" + entryKey }
@@ -100,13 +116,19 @@ func (s *LocalizationService) SetVariant(ctx context.Context, scope Scope, entry
 	if len(payload) == 0 {
 		return LocaleVariant{}, fmt.Errorf("%w: variant payload is required", ErrInvalid)
 	}
-	if err := s.repo.registry.ValidatePayload(entry.ContentType, entry.ContentTypeVersion, payload); err != nil {
+	if err := s.registry.ValidatePayload(entry.ContentType, entry.ContentTypeVersion, payload); err != nil {
 		return LocaleVariant{}, err
 	}
 	variant := LocaleVariant{
 		Scope: scope, EntryKey: entryKey, Locale: locale, SourceLocale: sourceLocale, Revision: revision,
 		Status: TranslationDraft, Translated: true, FallbackLocale: fallbackLocale,
 		Payload: append(json.RawMessage(nil), payload...), UpdatedAt: s.now().UTC(),
+	}
+	if s.store != nil {
+		if err := s.store.SaveVariant(ctx, scope, variant); err != nil {
+			return LocaleVariant{}, err
+		}
+		return variant, nil
 	}
 	s.mu.Lock()
 	key := variantKey(scope, entryKey)
@@ -126,7 +148,7 @@ func (s *LocalizationService) MarkReviewed(ctx context.Context, scope Scope, ent
 	if reviewer == "" {
 		return LocaleVariant{}, fmt.Errorf("%w: reviewer is required", ErrInvalid)
 	}
-	return s.mutate(scope, entryKey, locale, func(variant *LocaleVariant) error {
+	return s.mutate(ctx, scope, entryKey, locale, func(variant *LocaleVariant) error {
 		if !variant.Translated || variant.Status == TranslationMissing {
 			return fmt.Errorf("%w: variant is not translated", ErrInvalid)
 		}
@@ -147,7 +169,7 @@ func (s *LocalizationService) ApproveLocale(ctx context.Context, scope Scope, en
 	if approver == "" {
 		return LocaleVariant{}, fmt.Errorf("%w: approver is required", ErrInvalid)
 	}
-	return s.mutate(scope, entryKey, locale, func(variant *LocaleVariant) error {
+	return s.mutate(ctx, scope, entryKey, locale, func(variant *LocaleVariant) error {
 		if variant.Status != TranslationReviewed || variant.Reviewer == "" {
 			return fmt.Errorf("%w: locale %q must be reviewed before approval", ErrInvalid, locale)
 		}
@@ -157,9 +179,22 @@ func (s *LocalizationService) ApproveLocale(ctx context.Context, scope Scope, en
 	})
 }
 
-func (s *LocalizationService) mutate(scope Scope, entryKey, locale string, apply func(*LocaleVariant) error) (LocaleVariant, error) {
+func (s *LocalizationService) mutate(ctx context.Context, scope Scope, entryKey, locale string, apply func(*LocaleVariant) error) (LocaleVariant, error) {
 	if err := ValidateLocale(locale); err != nil {
 		return LocaleVariant{}, err
+	}
+	if s.store != nil {
+		variant, err := s.store.GetVariant(ctx, scope, entryKey, locale)
+		if err != nil {
+			return LocaleVariant{}, err
+		}
+		if err := apply(&variant); err != nil {
+			return LocaleVariant{}, err
+		}
+		if err := s.store.SaveVariant(ctx, scope, variant); err != nil {
+			return LocaleVariant{}, err
+		}
+		return variant, nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -177,6 +212,13 @@ func (s *LocalizationService) mutate(scope Scope, entryKey, locale string, apply
 
 // ListVariants 返回 Entry 的全部 Locale Variant（按 Locale 排序）。
 func (s *LocalizationService) ListVariants(scope Scope, entryKey string) []LocaleVariant {
+	if s.store != nil {
+		items, err := s.store.ListVariants(context.Background(), scope, entryKey)
+		if err != nil {
+			return nil
+		}
+		return items
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	key := variantKey(scope, entryKey)
@@ -199,31 +241,32 @@ func (s *LocalizationService) Resolve(ctx context.Context, scope Scope, entryKey
 	if _, err := s.repo.GetEntry(ctx, scope, entryKey); err != nil {
 		return ResolvedLocale{}, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	key := variantKey(scope, entryKey)
-	if variant, ok := s.variants[key][locale]; ok && variant.Translated {
+	byLocale, err := s.variantMap(ctx, scope, entryKey)
+	if err != nil {
+		return ResolvedLocale{}, err
+	}
+	if variant, ok := byLocale[locale]; ok && variant.Translated {
 		copyVariant := variant
 		return ResolvedLocale{Locale: locale, EffectiveStatus: variant.Status, Variant: &copyVariant}, nil
 	}
 	fallback := ""
-	if variant, ok := s.variants[key][locale]; ok {
+	if variant, ok := byLocale[locale]; ok {
 		fallback = variant.FallbackLocale
 	}
 	if fallback == "" {
 		// 默认回退到任一已登记变体的源语言（通常是内容源语言）。
-		locales := make([]string, 0, len(s.variants[key]))
-		for registered := range s.variants[key] {
+		locales := make([]string, 0, len(byLocale))
+		for registered := range byLocale {
 			locales = append(locales, registered)
 		}
 		sort.Strings(locales)
 		if len(locales) > 0 {
-			fallback = s.variants[key][locales[0]].SourceLocale
+			fallback = byLocale[locales[0]].SourceLocale
 		}
 	}
 	resolved := ResolvedLocale{Locale: locale, EffectiveStatus: TranslationFallback, FallbackUsed: true, FallbackLocale: fallback}
 	if fallback != "" && fallback != locale {
-		if sourceVariant, ok := s.variants[key][fallback]; ok && sourceVariant.Translated {
+		if sourceVariant, ok := byLocale[fallback]; ok && sourceVariant.Translated {
 			copyVariant := sourceVariant
 			// 回退结果强制标记 fallback，不继承被回退变体的 translated/approved 状态。
 			copyVariant.Status = TranslationFallback
@@ -231,4 +274,26 @@ func (s *LocalizationService) Resolve(ctx context.Context, scope Scope, entryKey
 		}
 	}
 	return resolved, nil
+}
+
+func (s *LocalizationService) variantMap(ctx context.Context, scope Scope, entryKey string) (map[string]LocaleVariant, error) {
+	if s.store != nil {
+		items, err := s.store.ListVariants(ctx, scope, entryKey)
+		if err != nil {
+			return nil, err
+		}
+		out := make(map[string]LocaleVariant, len(items))
+		for _, item := range items {
+			out[item.Locale] = item
+		}
+		return out, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	source := s.variants[variantKey(scope, entryKey)]
+	out := make(map[string]LocaleVariant, len(source))
+	for locale, variant := range source {
+		out[locale] = variant
+	}
+	return out, nil
 }
