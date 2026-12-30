@@ -49,6 +49,8 @@ func TestCMSReleaseApprovalIsolationAndRollback(t *testing.T) {
 	m.siteDir = &siteDir
 	m.siteKey = &project
 	m.siteListen = &listen
+	enableReleaseApprovalForTest(m)
+	enableLocalesForTest(m, rendering.LocaleEnglish, rendering.LocaleChinese)
 	if err := m.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -286,6 +288,8 @@ func TestCMSReleasePublishPermissionIsolation(t *testing.T) {
 	m.siteDir = &siteDir
 	m.siteKey = &project
 	m.siteListen = &listen
+	enableReleaseApprovalForTest(m)
+	enableLocalesForTest(m, rendering.LocaleEnglish, rendering.LocaleChinese)
 	if err := m.Start(ctx); err != nil {
 		t.Fatal(err)
 	}

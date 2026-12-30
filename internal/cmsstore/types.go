@@ -98,7 +98,34 @@ type AssetRecord struct {
 }
 
 type Store struct {
-	db *db.DB
+	db             *db.DB
+	localePolicyFn func() []string
+}
+
+// SetLocalePolicy 注入允许启用的语言集合来源；nil 表示允许渲染层支持的全部语言。
+func (s *Store) SetLocalePolicy(fn func() []string) {
+	if s == nil {
+		return
+	}
+	s.localePolicyFn = fn
+}
+
+func (s *Store) localePolicySet() LocalePolicy {
+	if s == nil || s.localePolicyFn == nil {
+		return nil
+	}
+	codes := s.localePolicyFn()
+	set := make(LocalePolicy, len(codes))
+	for _, code := range codes {
+		normalized := rendering.NormalizeLocaleCode(code)
+		if rendering.SupportedLocale(normalized) {
+			set[normalized] = true
+		}
+	}
+	if len(set) == 0 {
+		return nil
+	}
+	return set
 }
 
 func validationError(fields map[string][]string) error {
@@ -198,7 +225,40 @@ func validateTemplateGroups(groups []rendering.TemplateGroup, fields map[string]
 	}
 }
 
-func validateSite(site *rendering.SiteContent) error {
+// LocalePolicy 描述允许启用的语言集合；nil 表示允许渲染层支持的全部语言。
+type LocalePolicy map[string]bool
+
+// Allows 判断语言代码是否属于当前允许启用的集合。
+func (p LocalePolicy) Allows(code string) bool {
+	code = rendering.NormalizeLocaleCode(code)
+	if !rendering.SupportedLocale(code) {
+		return false
+	}
+	if p == nil {
+		return true
+	}
+	return p[code]
+}
+
+func (p LocalePolicy) describe() string {
+	if len(p) == 0 {
+		return "en-US / zh-CN"
+	}
+	ordered := make([]string, 0, len(p))
+	for _, item := range rendering.DefaultLocaleConfigs() {
+		if p[item.Code] {
+			ordered = append(ordered, item.Code)
+		}
+	}
+	if len(ordered) == 0 {
+		for code := range p {
+			ordered = append(ordered, code)
+		}
+	}
+	return strings.Join(ordered, " / ")
+}
+
+func validateSite(site *rendering.SiteContent, policy LocalePolicy) error {
 	fields := map[string][]string{}
 	site.ProjectKey = strings.TrimSpace(site.ProjectKey)
 	site.Name = strings.TrimSpace(site.Name)
@@ -208,10 +268,16 @@ func validateSite(site *rendering.SiteContent) error {
 	}
 	if rawDefault != "" && !rendering.SupportedLocale(rawDefault) {
 		fields["default_locale"] = []string{"默认语言仅支持 en-US 或 zh-CN"}
+	} else if rawDefault != "" && !policy.Allows(rawDefault) {
+		fields["default_locale"] = []string{"默认语言不在当前允许启用的语言范围内（允许：" + policy.describe() + "）"}
 	}
 	for _, locale := range site.Locales {
 		if !rendering.SupportedLocale(locale.Code) {
 			fields["locales"] = []string{"启用的语言仅支持 en-US 与 zh-CN"}
+			break
+		}
+		if locale.Enabled && !policy.Allows(locale.Code) {
+			fields["locales"] = []string{"启用的语言超出当前允许范围（允许：" + policy.describe() + "）"}
 			break
 		}
 	}

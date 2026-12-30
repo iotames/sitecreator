@@ -31,7 +31,7 @@ func (m *Module) prepare(ctx context.Context) error {
 			return fmt.Errorf("cms: 初始页面 %s 组合无效: %w", pages[index].Route, err)
 		}
 	}
-	created, err := m.store.Seed(ctx, m.siteKeyValue(), site, pages, "seed")
+	created, err := m.store.Seed(ctx, m.siteKeyValue(), m.applyLocalePolicy(site), pages, "seed")
 	if err != nil {
 		return fmt.Errorf("cms: 灌入站点初始内容: %w", err)
 	}
@@ -58,7 +58,7 @@ func (m *Module) refreshPreviewFiles(ctx context.Context, projectKey string) (bo
 	}
 	m.annotateCollections(ctx, projectKey, pages)
 	siteDir := m.siteDirValue()
-	if err := rendering.ExportContent(siteDir, site.Document, pages); err != nil {
+	if err := rendering.ExportContent(siteDir, m.applyLocalePolicy(site.Document), pages); err != nil {
 		return false, err
 	}
 	if err := rendering.RenderStaticWithComponents(ctx, siteDir, filepath.Join(siteDir, "dist"), m.components); err != nil {
@@ -80,7 +80,7 @@ func (m *Module) rendererSignature(projectKey string, siteVersion int64, pages [
 	if err != nil {
 		return "", err
 	}
-	parts := []string{projectKey, fmt.Sprintf("site:%d", siteVersion)}
+	parts := []string{projectKey, fmt.Sprintf("site:%d", siteVersion), "locales:" + m.localePolicySignature()}
 	for _, page := range pages {
 		parts = append(parts, fmt.Sprintf("page:%s:%d", page.Route, page.Version))
 	}

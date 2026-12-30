@@ -157,7 +157,7 @@ func (s *Store) Seed(ctx context.Context, projectKey string, site rendering.Site
 		return false, validationError(map[string][]string{"project": {"项目标识不能为空"}})
 	}
 	site.ProjectKey = projectKey
-	if err := validateSite(&site); err != nil {
+	if err := validateSite(&site, s.localePolicySet()); err != nil {
 		return false, err
 	}
 	normalized := make([]rendering.PageContent, len(pages))
@@ -230,7 +230,7 @@ func (s *Store) UpdateSite(ctx context.Context, projectKey string, baseVersion i
 	if baseVersion < 1 {
 		return SiteRecord{}, validationError(map[string][]string{"base_version": {"base_version 必须大于 0"}})
 	}
-	if err := validateSite(&site); err != nil {
+	if err := validateSite(&site, s.localePolicySet()); err != nil {
 		return SiteRecord{}, err
 	}
 	actor = strings.TrimSpace(actor)

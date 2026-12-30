@@ -1,7 +1,10 @@
 ﻿/**
  * 站点设置域：站点名称、默认/启用语言、导航项与完整站点文档 JSON。修改后由顶部“保存草稿”统一提交。
  */
-import { state, esc, clone, errorText, isWritable, defaultLocale, localeOptions, localeLabel, markSiteDirty, onUiRefresh, updateDirtyUI, emitUiRefresh, syncUrl } from '../core.js';
+import {
+  state, esc, clone, errorText, isWritable, defaultLocale, localeOptions, localeLabel,
+  enabledLocaleCodes, normalizeSiteLocales, markSiteDirty, onUiRefresh, updateDirtyUI, emitUiRefresh, syncUrl,
+} from '../core.js';
 
 const view = { host: null };
 
@@ -56,12 +59,13 @@ function render() {
   const target = localeTarget(draft);
   const localeSelect = localeOptions().map((item) =>
     `<option value="${esc(item.code)}"${state.locale === item.code ? ' selected' : ''}>${esc(item.label || item.code)}（${esc(item.code)}）</option>`).join('');
-  const localeChecks = ['en-US', 'zh-CN'].map((code) => {
-    const found = (Array.isArray(draft.locales) ? draft.locales : []).find((item) => item.code === code);
-    const enabled = code === fallbackLocale ? true : (found ? found.enabled !== false : code === 'en-US');
-    const label = code === 'zh-CN' ? '简体中文（zh-CN）' : 'English（en-US）';
-    return `<label class="cms-check"><input type="checkbox" data-locale-enabled="${code}"${enabled ? ' checked' : ''}${code === fallbackLocale || disabled ? ' disabled' : ''}> ${esc(label)}</label>`;
-  }).join('');
+  const allowedCodes = enabledLocaleCodes();
+  const defaultLocaleSelect = allowedCodes.map((code) =>
+    `<option value="${esc(code)}"${fallbackLocale === code ? ' selected' : ''}>${esc(localeLabel(code))}（${esc(code)}）</option>`).join('');
+  const localeSummary = allowedCodes.map((code) => `${esc(localeLabel(code))}（${esc(code)}）`).join('、');
+  const localeHint = allowedCodes.length <= 1
+    ? `当前仅启用 ${localeSummary}。多语言能力已保留，后续可通过配置 SITECREATOR_ENABLED_LOCALES 增加 zh-CN。`
+    : `当前启用：${localeSummary}。语言集合由配置 SITECREATOR_ENABLED_LOCALES 控制。`;
   const navItems = Array.isArray(target.navigation) ? target.navigation : [];
   const navRows = navItems.map((item, index) => `
     <div class="cms-row cms-row-nav cms-nav-row" data-original-index="${index}">
@@ -82,12 +86,9 @@ function render() {
     </div>
     <div class="form-grid" style="margin-top:12px">
       <label class="form-field"><span>默认语言</span>
-        <select class="select" id="cmsw-set-default-locale"${disabled}>
-          <option value="en-US"${fallbackLocale === 'en-US' ? ' selected' : ''}>English（en-US）</option>
-          <option value="zh-CN"${fallbackLocale === 'zh-CN' ? ' selected' : ''}>简体中文（zh-CN）</option>
-        </select>
+        <select class="select" id="cmsw-set-default-locale"${allowedCodes.length <= 1 ? ' disabled' : disabled}>${defaultLocaleSelect}</select>
       </label>
-      <label class="form-field"><span>启用语言（仅支持中英双语）</span><div class="cms-check-row">${localeChecks}</div></label>
+      <div class="form-field"><span>启用语言</span><div class="cms-inline-hint">${localeHint}</div></div>
     </div>
     <div class="form-grid" style="margin-top:12px">
       <label class="form-field"><span>${state.locale && state.locale !== fallbackLocale ? '该语言站点名称' : '基础站点名称'}</span>
@@ -118,23 +119,13 @@ function syncDraft() {
   const host = view.host;
   if (!host || !state.siteDraft) return;
   const draft = state.siteDraft;
+  const allowedCodes = enabledLocaleCodes();
   const defaultSelect = host.querySelector('#cmsw-set-default-locale');
-  if (defaultSelect && ['en-US', 'zh-CN'].includes(defaultSelect.value)) {
+  if (defaultSelect && allowedCodes.includes(defaultSelect.value)) {
     draft.default_locale = defaultSelect.value;
     draft.language = defaultSelect.value;
   }
-  const fallbackLocale = draft.default_locale || draft.language || 'en-US';
-  const existing = new Map((Array.isArray(draft.locales) ? draft.locales : []).map((item) => [item.code, item]));
-  draft.locales = ['en-US', 'zh-CN'].map((code) => {
-    const input = host.querySelector(`[data-locale-enabled="${code}"]`);
-    const base = existing.get(code) || {};
-    return Object.assign({}, base, {
-      code,
-      label: base.label || (code === 'zh-CN' ? '简体中文' : 'English'),
-      short_label: base.short_label || (code === 'zh-CN' ? '中文' : 'EN'),
-      enabled: code === fallbackLocale ? true : !!(input && input.checked),
-    });
-  });
+  normalizeSiteLocales(draft);
   const target = localeTarget(draft);
   const name = host.querySelector('#cmsw-set-name');
   if (name) target.name = name.value;
@@ -198,8 +189,11 @@ function handleClick(event) {
       const parsed = JSON.parse(textarea.value);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('站点 JSON 必须是对象');
       if (!Array.isArray(parsed.navigation)) throw new Error('站点 JSON 必须包含 navigation 数组');
-      if (parsed.default_locale && !['en-US', 'zh-CN'].includes(parsed.default_locale)) throw new Error('默认语言仅支持 en-US 或 zh-CN');
-      state.siteDraft = parsed;
+      const allowedCodes = enabledLocaleCodes();
+      if (parsed.default_locale && !allowedCodes.includes(parsed.default_locale)) {
+        throw new Error('默认语言必须在当前启用语言范围内：' + allowedCodes.join(' / '));
+      }
+      state.siteDraft = normalizeSiteLocales(parsed);
       markSiteDirty();
       render();
       state.ctx.notify.success('已应用到站点设置，请点击顶部“保存草稿”提交');
@@ -233,12 +227,6 @@ function handleChange(event) {
     syncDraft();
     render();
     markSiteDirty();
-    return;
-  }
-  if (target.matches && target.matches('[data-locale-enabled]')) {
-    syncDraft();
-    markSiteDirty();
-    render();
     return;
   }
   if (target.closest('#cmsw-settings-card')) {

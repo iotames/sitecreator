@@ -200,7 +200,7 @@ func (s *Store) SetAssetSlot(ctx context.Context, projectKey, slotKey, assetURL,
 			site.AssetSlots[slotKey] = assetURL
 		}
 		site.ProjectKey = projectKey
-		if err := validateSite(&site); err != nil {
+		if err := validateSite(&site, nil); err != nil {
 			return err
 		}
 		siteJSON, err := marshalDocument(site)

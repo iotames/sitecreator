@@ -858,7 +858,7 @@ func (m *Module) handleUpdateTemplateGroup(w http.ResponseWriter, r *http.Reques
 		m.writeCMSAppError(w, r, err)
 		return
 	}
-	document := record.Document
+	document := m.applyLocalePolicy(record.Document)
 	nextGroups := make([]rendering.TemplateGroup, 0, len(document.TemplateGroups)+1)
 	replaced := false
 	for _, existing := range document.TemplateGroups {

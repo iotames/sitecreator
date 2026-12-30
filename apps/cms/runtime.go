@@ -31,6 +31,7 @@ func (m *Module) workspaceRuntime(ctx context.Context, projectKey string) (*site
 	if err != nil {
 		return nil, err
 	}
+	site.Document = m.applyLocalePolicy(site.Document)
 	pages, err := m.store.AllPages(ctx, projectKey)
 	if err != nil {
 		return nil, err
@@ -77,6 +78,9 @@ func (m *Module) workspaceRuntime(ctx context.Context, projectKey string) (*site
 // publicRuntime 返回公开站点运行时：存在已发布 Release 时使用不可变快照，否则开发态直出工作区。
 func (m *Module) publicRuntime(ctx context.Context) (*siteRuntime, error) {
 	projectKey := m.siteKeyValue()
+	if !m.releaseApprovalEnabled() {
+		return m.workspaceRuntime(ctx, projectKey)
+	}
 	release, err := m.store.ActiveRelease(ctx, projectKey)
 	if err == nil {
 		return m.releaseRuntime(projectKey, release)
@@ -89,8 +93,9 @@ func (m *Module) publicRuntime(ctx context.Context) (*siteRuntime, error) {
 
 // releaseRuntime 从不可变 Release 快照构建运行时，并缓存到进程内。
 func (m *Module) releaseRuntime(projectKey string, release cmsstore.ReleaseRecord) (*siteRuntime, error) {
+	cacheKey := release.Digest + "|" + m.localePolicySignature()
 	m.releaseMu.RLock()
-	cached := m.releaseRuntimes[release.Digest]
+	cached := m.releaseRuntimes[cacheKey]
 	m.releaseMu.RUnlock()
 	if cached != nil {
 		return cached, nil
@@ -103,6 +108,7 @@ func (m *Module) releaseRuntime(projectKey string, release cmsstore.ReleaseRecor
 	if err != nil {
 		return nil, fmt.Errorf("cms: 加载 Release 快照 %s: %w", release.Digest, err)
 	}
+	site = m.applyLocalePolicy(site)
 	renderer, err := rendering.LoadWithComponents(dir, site, pages, m.components)
 	if err != nil {
 		return nil, fmt.Errorf("cms: 编译 Release 快照 %s: %w", release.Digest, err)
@@ -123,7 +129,7 @@ func (m *Module) releaseRuntime(projectKey string, release cmsstore.ReleaseRecor
 	if m.releaseRuntimes == nil {
 		m.releaseRuntimes = make(map[string]*siteRuntime)
 	}
-	m.releaseRuntimes[release.Digest] = runtime
+	m.releaseRuntimes[cacheKey] = runtime
 	m.releaseMu.Unlock()
 	return runtime, nil
 }

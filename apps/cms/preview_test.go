@@ -13,6 +13,7 @@ import (
 	"github.com/iotames/easyadmin/apps/system"
 	"github.com/iotames/easyadmin/infra/db"
 	"github.com/iotames/easyadmin/infra/httpapi"
+	"github.com/iotames/sitecreator/lib/rendering"
 )
 
 func newPreviewAdminCookie(t *testing.T, database *db.DB) string {
@@ -75,6 +76,7 @@ func TestCMSModulePreviewEndpoint(t *testing.T) {
 	m.siteDir = &siteDir
 	m.siteKey = &project
 	m.siteListen = &listen
+	enableLocalesForTest(m, rendering.LocaleEnglish, rendering.LocaleChinese)
 	if err := m.Start(ctx); err != nil {
 		t.Fatal(err)
 	}

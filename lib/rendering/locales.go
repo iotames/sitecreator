@@ -207,7 +207,7 @@ func RouteForLocale(route, locale, defaultLocale string) string {
 func ResolveRequestRoute(rawPath string, site SiteContent) (string, string, bool) {
 	site = NormalizeSiteContent(site)
 	route := normalizeRoute(rawPath)
-	for _, locale := range DefaultLocaleConfigs() {
+	for _, locale := range EnabledLocales(site) {
 		prefix := "/" + LocalePathPrefix(locale.Code)
 		if route == prefix {
 			return "/", locale.Code, true

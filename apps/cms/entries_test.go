@@ -162,6 +162,7 @@ func TestContentEntriesCRUDAndPublicSync(t *testing.T) {
 	m.siteDir = &siteDir
 	m.siteKey = &project
 	m.siteListen = &listen
+	enableLocalesForTest(m, rendering.LocaleEnglish, rendering.LocaleChinese)
 	if err := m.Start(ctx); err != nil {
 		t.Fatal(err)
 	}

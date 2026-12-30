@@ -4,6 +4,7 @@
  */
 import {
   state, isDirty, saveAll, discardAll, reloadFromServer, loadSites, selectSite, renderChrome, syncUrl,
+  releaseApprovalEnabled,
 } from './core.js';
 import * as pagesView from './views/pages.js';
 import * as brandView from './views/brand.js';
@@ -45,7 +46,8 @@ function chromeHTML() {
 }
 
 async function openTab(tab) {
-  const next = VIEWS[tab] ? tab : 'pages';
+  const requested = VIEWS[tab] ? tab : 'pages';
+  const next = requested === 'publish' && state.siteData && !releaseApprovalEnabled() ? 'pages' : requested;
   if (viewCleanup) {
     try { viewCleanup(); } catch (err) { console.error('[sitecreator] 视图卸载失败', err); }
     viewCleanup = null;
@@ -144,7 +146,7 @@ export function mount(ctx) {
   state.switchTabImpl = openTab;
 
   ctx.setTitle('站点装修');
-  ctx.setDescription('单入口完成页面所见即所得装修、品牌图片、素材、站点设置与版本发布；保存写入草稿，发布需人工审批');
+  ctx.setDescription('单入口完成页面所见即所得装修、品牌图片、素材与站点设置；默认保存草稿即时生效，发布审批流程可按配置开启；当前默认仅启用英文');
   ctx.el.innerHTML = chromeHTML();
   ctx.el.addEventListener('click', handleChromeClick);
   ctx.el.addEventListener('change', handleChromeChange);

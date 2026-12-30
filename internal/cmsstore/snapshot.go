@@ -118,7 +118,7 @@ func prepareSnapshot(snapshot ContentSnapshot) (string, rendering.SiteContent, [
 		return "", rendering.SiteContent{}, nil, validationError(fields)
 	}
 	site.ProjectKey = projectKey
-	if err := validateSite(&site); err != nil {
+	if err := validateSite(&site, nil); err != nil {
 		return "", rendering.SiteContent{}, nil, err
 	}
 	pages := make([]rendering.PageContent, len(snapshot.Pages))

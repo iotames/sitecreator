@@ -38,6 +38,9 @@ type Module struct {
 	siteKey    *string
 	siteListen *string
 
+	releaseApproval *bool
+	enabledLocales  *string
+
 	renderMu              sync.RWMutex
 	workspaceRuntimeCache *siteRuntime
 	renderSignature       string
@@ -69,7 +72,9 @@ func NewWithComponentRegistry(database *db.DB, logger *logx.Logger, components *
 	siteDir := filepath.ToSlash(filepath.Join("data", "sites", "jianyetextiles"))
 	siteKey := "jianyetextiles"
 	siteListen := "127.0.0.1:19528"
-	return &Module{
+	releaseApproval := false
+	enabledLocales := rendering.LocaleEnglish
+	m := &Module{
 		db:              database,
 		logger:          logger,
 		store:           store,
@@ -79,8 +84,12 @@ func NewWithComponentRegistry(database *db.DB, logger *logx.Logger, components *
 		siteDir:         &siteDir,
 		siteKey:         &siteKey,
 		siteListen:      &siteListen,
+		releaseApproval: &releaseApproval,
+		enabledLocales:  &enabledLocales,
 		releaseRuntimes: make(map[string]*siteRuntime),
-	}, nil
+	}
+	store.SetLocalePolicy(m.allowedLocales)
+	return m, nil
 }
 
 func (m *Module) Manifest() module.Manifest {
@@ -119,9 +128,19 @@ func (m *Module) Declare(reg module.ConfigRegistrar) error {
 		module.ConfigMeta{Group: "sitecreator", Order: 11, HotReload: module.HotReloadRestart}); err != nil {
 		return err
 	}
-	return reg.Register(m.siteListen, "SITECREATOR_SITE_LISTEN", *m.siteListen, "公开站点监听地址",
+	if err := reg.Register(m.siteListen, "SITECREATOR_SITE_LISTEN", *m.siteListen, "公开站点监听地址",
 		module.ConfigMeta{Group: "sitecreator", Order: 12, HotReload: module.HotReloadRestart},
-		"仿站公开访问地址，默认只监听本机 127.0.0.1:19528")
+		"仿站公开访问地址，默认只监听本机 127.0.0.1:19528"); err != nil {
+		return err
+	}
+	if err := reg.Register(m.releaseApproval, "SITECREATOR_RELEASE_APPROVAL", "false", "启用发布审批流程",
+		module.ConfigMeta{Group: "sitecreator", Order: 13, HotReload: module.HotReloadHot},
+		"false（默认）：保存草稿即时生效于公开站点，发布审批流程停用；true：走不可变 Release + 人工审批/发布/回滚流程"); err != nil {
+		return err
+	}
+	return reg.Register(m.enabledLocales, "SITECREATOR_ENABLED_LOCALES", *m.enabledLocales, "站点允许启用的语言",
+		module.ConfigMeta{Group: "sitecreator", Order: 14, HotReload: module.HotReloadHot},
+		"逗号分隔的语言代码；当前仅支持 en-US（默认，单语言英文）；后续开放多语言时可加入 zh-CN")
 }
 
 func (m *Module) Register(reg module.Registrar) error {

@@ -126,17 +126,19 @@ func (h *publicSiteHandler) serveStatic(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	root := filepath.Join(h.module.siteDirValue(), "static")
-	release, err := h.module.store.ActiveRelease(r.Context(), h.module.siteKeyValue())
-	if err == nil {
-		dir, dirErr := h.module.releaseSnapshotDir(release.Digest)
-		if dirErr != nil {
+	if h.module.releaseApprovalEnabled() {
+		release, err := h.module.store.ActiveRelease(r.Context(), h.module.siteKeyValue())
+		if err == nil {
+			dir, dirErr := h.module.releaseSnapshotDir(release.Digest)
+			if dirErr != nil {
+				http.Error(w, "Site temporarily unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			root = filepath.Join(dir, "static")
+		} else if !errors.Is(err, cmsstore.ErrNotFound) {
 			http.Error(w, "Site temporarily unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		root = filepath.Join(dir, "static")
-	} else if !errors.Is(err, cmsstore.ErrNotFound) {
-		http.Error(w, "Site temporarily unavailable", http.StatusServiceUnavailable)
-		return
 	}
 	target := filepath.Join(root, filepath.FromSlash(clean))
 	rel, err := filepath.Rel(root, target)

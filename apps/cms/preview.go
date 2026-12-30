@@ -46,6 +46,7 @@ func (m *Module) handlePreviewPage(w http.ResponseWriter, r *http.Request) {
 		m.writePreviewStoreError(w, r, err)
 		return
 	}
+	siteDocument := m.applyLocalePolicy(site.Document)
 	renderer, err := m.rendererFor(r.Context(), projectKey)
 	if err != nil {
 		if m.logger != nil {
@@ -54,8 +55,8 @@ func (m *Module) handlePreviewPage(w http.ResponseWriter, r *http.Request) {
 		writePreviewError(w, http.StatusServiceUnavailable, "预览渲染器暂不可用")
 		return
 	}
-	locale := previewLocale(r, site.Document)
-	previewRoute := rendering.RouteForLocale(route, locale, site.Document.DefaultLocale)
+	locale := previewLocale(r, siteDocument)
+	previewRoute := rendering.RouteForLocale(route, locale, siteDocument.DefaultLocale)
 	var buffer bytes.Buffer
 	if err := renderer.RenderRouteWithOptions(&buffer, previewRoute, rendering.RouteRenderOptions{AnnotateTextBlocks: true}); err != nil {
 		if errors.Is(err, rendering.ErrRouteNotFound) {

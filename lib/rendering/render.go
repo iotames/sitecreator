@@ -347,9 +347,13 @@ func (r *Renderer) renderMirrorRoute(w io.Writer, page PageContent, localized Pa
 }
 
 func localeSwitcherHTML(route, current string, site SiteContent) string {
+	enabled := EnabledLocales(site)
+	if len(enabled) <= 1 {
+		return ""
+	}
 	var builder strings.Builder
 	builder.WriteString(`<div class="site-locale-switcher" role="navigation" aria-label="Language">`)
-	for _, item := range EnabledLocales(site) {
+	for _, item := range enabled {
 		label := item.ShortLabel
 		if strings.TrimSpace(label) == "" {
 			label = item.Label

@@ -55,6 +55,8 @@ EasyAdmin 按“命令行 > 环境变量 > 活动配置文件 > `.env` > `defaul
 | `SITECREATOR_SITE_DIR` | `data/sites/jianyetextiles` | 站点实例目录，必须存在 `runtime-manifest.json` |
 | `SITECREATOR_SITE_KEY` | `jianyetextiles` | CMS 站点项目标识 |
 | `SITECREATOR_SITE_LISTEN` | `127.0.0.1:19528` | 公开仿站监听地址 |
+| `SITECREATOR_RELEASE_APPROVAL` | `false` | 是否启用“不可变 Release + 人工审批/发布/回滚”流程；`false` 时保存草稿即时生效，Release 写接口返回 409；支持热更新 |
+| `SITECREATOR_ENABLED_LOCALES` | `en-US` | 允许启用的语言集合（逗号分隔，当前支持 `en-US`/`zh-CN`）；默认仅英文，单语言站点不渲染语言切换器；支持热更新 |
 
 `.env` 示例（按实际环境修改）：
 
@@ -66,9 +68,11 @@ EASYADMIN_DB_DSN = "data/easyadmin.db"
 SITECREATOR_SITE_DIR = "data/sites/jianyetextiles"
 SITECREATOR_SITE_KEY = "jianyetextiles"
 SITECREATOR_SITE_LISTEN = "127.0.0.1:19528"
+SITECREATOR_RELEASE_APPROVAL = "false"
+SITECREATOR_ENABLED_LOCALES = "en-US"
 ```
 
-`SITECREATOR_*` 修改后需要重启进程生效。启动时会把全部已注册配置项的默认值写入 `default.env`，并把缺失项追加到活动配置文件；已有值不会被覆盖，环境变量和命令行覆盖值也不会被写入文件。`.env` 可能包含环境相关路径和后续凭证，不提交到 Git。
+`SITECREATOR_SITE_DIR` / `SITECREATOR_SITE_KEY` / `SITECREATOR_SITE_LISTEN` 修改后需要重启进程生效；`SITECREATOR_RELEASE_APPROVAL` 与 `SITECREATOR_ENABLED_LOCALES` 支持热更新（语言集合变更会使工作区渲染缓存按签名失效）。启动时会把全部已注册配置项的默认值写入 `default.env`，并把缺失项追加到活动配置文件；已有值不会被覆盖，环境变量和命令行覆盖值也不会被写入文件。`.env` 可能包含环境相关路径和后续凭证，不提交到 Git。
 
 ## 四、从 git clone 到构建
 

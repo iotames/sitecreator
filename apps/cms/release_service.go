@@ -76,7 +76,7 @@ func (m *Module) createReleaseSnapshot(ctx context.Context, projectKey, actor st
 			return cmsstore.ReleaseRecord{}, err
 		}
 	}
-	if err := rendering.ExportContent(staging, site.Document, pages); err != nil {
+	if err := rendering.ExportContent(staging, m.applyLocalePolicy(site.Document), pages); err != nil {
 		return cmsstore.ReleaseRecord{}, fmt.Errorf("cms: 固化 Release 内容: %w", err)
 	}
 	contracts, _ := m.componentContractSummary()
@@ -365,6 +365,9 @@ func (m *Module) handleListReleases(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Module) handleCreateRelease(w http.ResponseWriter, r *http.Request) {
+	if !m.requireReleaseApproval(w, r) {
+		return
+	}
 	projectKey := m.projectFromQuery(r)
 	principal := principalFromContext(r.Context())
 	record, err := m.createReleaseSnapshot(r.Context(), projectKey, principal.User.Username)
@@ -390,6 +393,9 @@ func (m *Module) handleRejectRelease(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Module) decideReleaseHTTP(w http.ResponseWriter, r *http.Request, approve bool) {
+	if !m.requireReleaseApproval(w, r) {
+		return
+	}
 	id, err := m.parseReleaseID(r)
 	if err != nil {
 		httpapi.WriteAppError(w, r, err)
@@ -426,6 +432,9 @@ func (m *Module) decideReleaseHTTP(w http.ResponseWriter, r *http.Request, appro
 }
 
 func (m *Module) handlePublishRelease(w http.ResponseWriter, r *http.Request) {
+	if !m.requireReleaseApproval(w, r) {
+		return
+	}
 	id, err := m.parseReleaseID(r)
 	if err != nil {
 		httpapi.WriteAppError(w, r, err)
@@ -443,6 +452,9 @@ func (m *Module) handlePublishRelease(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Module) handleRollbackRelease(w http.ResponseWriter, r *http.Request) {
+	if !m.requireReleaseApproval(w, r) {
+		return
+	}
 	id, err := m.parseReleaseID(r)
 	if err != nil {
 		httpapi.WriteAppError(w, r, err)
@@ -457,4 +469,14 @@ func (m *Module) handleRollbackRelease(w http.ResponseWriter, r *http.Request) {
 	m.recordAudit(r.Context(), r, "sitecreator.cms.release.rollback", "release", fmt.Sprintf("%s:%d", projectKey, id),
 		"回滚站点发布版本", map[string]any{"digest": record.Digest, "site_version": record.SiteVersion})
 	httpapi.WriteOK(w, r, map[string]any{"item": m.releasePayload(record, record.ID)})
+}
+
+// requireReleaseApproval 在发布审批流程关闭时拒绝 Release 写操作，避免绕过「保存即生效」模式。
+func (m *Module) requireReleaseApproval(w http.ResponseWriter, r *http.Request) bool {
+	if m.releaseApprovalEnabled() {
+		return true
+	}
+	httpapi.WriteAppError(w, r, apperror.Conflict("SITECREATOR_CMS_RELEASE_APPROVAL_DISABLED",
+		"当前未启用发布审批流程（SITECREATOR_RELEASE_APPROVAL=false），保存草稿会即时生效"))
+	return false
 }

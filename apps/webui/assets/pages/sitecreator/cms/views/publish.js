@@ -2,7 +2,7 @@
  * 发布域：把当前工作区固化为不可变 Release 快照，经人工批准后发布上线或回滚。
  * 保存仅写工作区草稿；存在已发布版本时，公开站点始终渲染最近发布的不可变快照。
  */
-import { state, esc, errorText, formatTime, isWritable, onUiRefresh } from '../core.js';
+import { state, esc, errorText, formatTime, isWritable, onUiRefresh, releaseApprovalEnabled } from '../core.js';
 
 const STATUS_LABELS = {
   pending: '待审批',
@@ -70,7 +70,13 @@ function render() {
   const activeHost = host.querySelector('#cmsw-publish-active');
   const listHost = host.querySelector('#cmsw-release-list');
   const createButton = host.querySelector('#cmsw-release-create');
-  if (createButton) createButton.disabled = view.busy || !isWritable();
+  const approvalEnabled = releaseApprovalEnabled();
+  if (createButton) createButton.disabled = view.busy || !isWritable() || !approvalEnabled;
+  if (!approvalEnabled) {
+    if (activeHost) activeHost.textContent = '当前已关闭发布审批流程：保存草稿即即时生效于公开站点。';
+    if (listHost) listHost.innerHTML = '<div class="cmsv-empty">如需启用“不可变 Release + 人工审批/发布/回滚”，请将配置 SITECREATOR_RELEASE_APPROVAL 设为 true。</div>';
+    return;
+  }
   if (activeHost) {
     const active = view.items.find((item) => Number(item.id) === Number(view.activeId));
     activeHost.textContent = active
@@ -96,7 +102,7 @@ async function fetchReleases() {
   render();
   try {
     const data = await state.ctx.api.get('/api/sitecreator/cms/releases', {
-      query: { project: state.project }, silent: true,
+      query: { project: state.project }, silent: true, timeout: 60000,
     });
     if (!state.alive) return;
     view.items = Array.isArray(data.items) ? data.items : [];
@@ -111,6 +117,10 @@ async function fetchReleases() {
 
 async function runReleaseAction(action, id) {
   if (view.busy) return;
+  if (!releaseApprovalEnabled()) {
+    state.ctx.notify.error('当前未启用发布审批流程，保存草稿已即时生效');
+    return;
+  }
   if (action === 'create' && !window.confirm('将当前工作区草稿固化为不可变发布候选并提交审批？')) return;
   if (action === 'publish' && !window.confirm('确认将该版本发布到公开站点？')) return;
   if (action === 'rollback' && !window.confirm('确认回滚到该发布版本？')) return;
@@ -125,12 +135,12 @@ async function runReleaseAction(action, id) {
   try {
     let data;
     if (action === 'create') {
-      data = await state.ctx.api.post('/api/sitecreator/cms/releases', {}, { query: { project: state.project } });
+      data = await state.ctx.api.post('/api/sitecreator/cms/releases', {}, { query: { project: state.project }, timeout: 120000 });
       state.ctx.notify.success('已生成发布候选 #' + (data.item ? data.item.id : '') + '，等待审批');
     } else {
       const payload = action === 'approve' || action === 'reject' ? { note } : {};
       data = await state.ctx.api.post(`/api/sitecreator/cms/releases/${id}/${action}`, payload, {
-        query: { project: state.project },
+        query: { project: state.project }, timeout: 120000,
       });
       const labels = { approve: '已批准', reject: '已拒绝', publish: '已发布上线', rollback: '已回滚并生效' };
       state.ctx.notify.success((labels[action] || '操作完成') + '：#' + id);
@@ -171,13 +181,13 @@ export function mount(host) {
     if (!view.host || !view.host.isConnected) return;
     if (view.project !== state.project) {
       view.project = state.project;
-      void fetchReleases();
+      if (releaseApprovalEnabled()) void fetchReleases();
       return;
     }
     render();
   });
   render();
-  if (state.project) void fetchReleases();
+  if (state.project && releaseApprovalEnabled()) void fetchReleases();
   return () => {
     off();
     host.removeEventListener('click', handleClick);

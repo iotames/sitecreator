@@ -99,14 +99,16 @@ func formatTime(value time.Time) string {
 
 func (m *Module) sitePayload(record cmsstore.SiteRecord) map[string]any {
 	return map[string]any{
-		"project_key": record.ProjectKey,
-		"name":        record.Name,
-		"version":     record.Version,
-		"page_count":  record.PageCount,
-		"updated_at":  formatTime(record.UpdatedAt),
-		"updated_by":  record.UpdatedBy,
-		"document":    record.Document,
-		"preview_url": m.publicURL(),
+		"project_key":              record.ProjectKey,
+		"name":                     record.Name,
+		"version":                  record.Version,
+		"page_count":               record.PageCount,
+		"updated_at":               formatTime(record.UpdatedAt),
+		"updated_by":               record.UpdatedBy,
+		"document":                 m.applyLocalePolicy(record.Document),
+		"preview_url":              m.publicURL(),
+		"release_approval_enabled": m.releaseApprovalEnabled(),
+		"enabled_locales":          m.allowedLocales(),
 	}
 }
 

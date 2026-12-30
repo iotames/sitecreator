@@ -102,16 +102,62 @@ export function isWritable() {
   return !!(state.ctx && state.ctx.perm && state.ctx.perm.can('sitecreator.cms.write'));
 }
 
+const LOCALE_LABELS = { 'en-US': 'English', 'zh-CN': '简体中文' };
+
+export function releaseApprovalEnabled() {
+  return !!(state.siteData && state.siteData.release_approval_enabled === true);
+}
+
+export function enabledLocaleCodes() {
+  const raw = state.siteData && Array.isArray(state.siteData.enabled_locales) ? state.siteData.enabled_locales : [];
+  const codes = [];
+  raw.forEach((item) => {
+    const code = String(item || '').trim();
+    if (LOCALE_LABELS[code] && !codes.includes(code)) codes.push(code);
+  });
+  return codes.length ? codes : ['en-US'];
+}
+
 export function defaultLocale() {
+  const allowed = enabledLocaleCodes();
   const draft = state.siteDraft || {};
-  return draft.default_locale || draft.language || 'en-US';
+  const declared = draft.default_locale || draft.language || '';
+  return allowed.includes(declared) ? declared : allowed[0];
 }
 
 export function localeOptions() {
-  const source = (state.siteDraft && Array.isArray(state.siteDraft.locales) ? state.siteDraft.locales : [])
-    .filter((item) => item && item.enabled !== false && ['en-US', 'zh-CN'].includes(item.code));
-  if (source.length) return source;
-  return [{ code: 'en-US', label: 'English' }, { code: 'zh-CN', label: '简体中文' }];
+  const draft = state.siteDraft || {};
+  const configured = new Map((Array.isArray(draft.locales) ? draft.locales : [])
+    .filter((item) => item && item.code).map((item) => [item.code, item]));
+  return enabledLocaleCodes().map((code) => {
+    const found = configured.get(code) || {};
+    return { code, label: found.label || LOCALE_LABELS[code], short_label: found.short_label || '' };
+  });
+}
+
+// normalizeSiteLocales 按当前允许语言集合归一化站点文档：允许语言置为启用，
+// 其余语言保留原配置但置为停用，默认语言不在允许集合时回退为第一个允许语言。
+export function normalizeSiteLocales(draft) {
+  if (!draft || typeof draft !== 'object') return draft;
+  const allowed = enabledLocaleCodes();
+  const existing = new Map((Array.isArray(draft.locales) ? draft.locales : [])
+    .filter((item) => item && item.code).map((item) => [item.code, item]));
+  const locales = allowed.map((code) => {
+    const base = existing.get(code) || {};
+    return Object.assign({}, base, {
+      code,
+      label: base.label || LOCALE_LABELS[code],
+      short_label: base.short_label || '',
+      enabled: true,
+    });
+  });
+  existing.forEach((item, code) => {
+    if (!allowed.includes(code)) locales.push(Object.assign({}, item, { enabled: false }));
+  });
+  draft.locales = locales;
+  if (!allowed.includes(draft.default_locale)) draft.default_locale = allowed[0];
+  draft.language = draft.default_locale;
+  return draft;
 }
 
 export function localeLabel(code) {
@@ -292,10 +338,17 @@ export function renderChrome() {
     select.disabled = state.sites.length <= 1;
   }
   ctx.el.querySelectorAll('[data-cmsw-tab]').forEach((button) => {
+    const hidden = button.dataset.cmswTab === 'publish' && !releaseApprovalEnabled();
+    button.hidden = hidden;
+    button.classList.toggle('cmsw-hidden', hidden);
     const active = button.dataset.cmswTab === state.tab;
     button.classList.toggle('active', active);
     button.setAttribute('aria-selected', active ? 'true' : 'false');
   });
+  if (state.tab === 'publish' && !releaseApprovalEnabled() && state.switchTabImpl) {
+    state.switchTabImpl('pages');
+    return;
+  }
   const link = ctx.el.querySelector('#cmsw-open-site');
   if (link) {
     const raw = (state.siteData && state.siteData.preview_url) || '';
@@ -350,7 +403,7 @@ export async function saveAll() {
       if (!state.alive) return false;
       state.siteData = data.item;
       state.siteVersion = data.item.version;
-      state.siteDraft = clone(data.item.document);
+      state.siteDraft = normalizeSiteLocales(clone(data.item.document));
       state.siteDirty = false;
       const summary = state.sites.find((item) => item.project_key === state.project);
       if (summary) Object.assign(summary, { name: data.item.name, version: data.item.version });
@@ -408,6 +461,9 @@ export function updatePageSummary(item) {
 }
 
 function publishHint() {
+  if (!releaseApprovalEnabled()) {
+    return '；保存已即时生效于公开站点';
+  }
   if (state.siteData && state.siteData.active_release) {
     return '；公开站点仍渲染已发布版本，需在“发布与审批”中提交并审批';
   }
@@ -502,7 +558,7 @@ export async function applySlotBinding(slotKey, assetId) {
     if (state.siteDirty && state.siteDraft) {
       state.siteDraft.asset_slots = clone(data.item.document.asset_slots || {});
     } else {
-      state.siteDraft = clone(data.item.document);
+      state.siteDraft = normalizeSiteLocales(clone(data.item.document));
     }
     if (Array.isArray(data.slots)) state.slots = data.slots;
     state.canvasNonce += 1;
@@ -587,7 +643,7 @@ export async function selectSite(project, options) {
     if (!state.alive) return;
     state.siteData = siteData;
     state.siteVersion = siteData.version;
-    state.siteDraft = clone(siteData.document);
+    state.siteDraft = normalizeSiteLocales(clone(siteData.document));
     state.siteDirty = false;
     state.conflict = '';
     state.pages = Array.isArray(pagesData.items) ? pagesData.items : [];
@@ -651,7 +707,7 @@ export async function reloadFromServer() {
     if (!state.alive) return;
     state.siteData = siteData;
     state.siteVersion = siteData.version;
-    state.siteDraft = clone(siteData.document);
+    state.siteDraft = normalizeSiteLocales(clone(siteData.document));
     state.siteDirty = false;
     if (pageData) {
       state.page = pageData;

@@ -6,7 +6,7 @@ SiteCreator 不是只能生成企业官网的工具，也不是试图用一个�
 
 ## 当前项目状态
 
-P0 平台基础、P1 Agent Runtime 与 P2 Discovery（均已验收归档至 `docs/done/`）已进入 `main`。现已补齐 Jianye 试点的本地 CMS 闭环（当前运行实例 64 条路由，仅启用 `en-US` / `zh-CN` 双语）：
+P0 平台基础、P1 Agent Runtime 与 P2 Discovery（均已验收归档至 `docs/done/`）已进入 `main`。现已补齐 Jianye 试点的本地 CMS 闭环（当前运行实例 64 条路由，默认仅启用 `en-US` 单语言；中英双语能力保留，可通过 `SITECREATOR_ENABLED_LOCALES` 开启 `zh-CN`）：
 
 - `tools/mirror/build.py` 用无头 Edge 经本机代理渲染参考站点，把每个路由的 DOM、CSS、图片和字体镜像到本地（`static/source/**`），剥离源站脚本与第三方组件，并把可见文本替换为 CMS 可编辑的文本块占位标记（页面 3439 条 + 页头/页脚全局 45 条）；
 - `lib/rendering` 支持镜像模板渲染（按语言替换文本块、缺失翻译回退默认语言、切换 `html lang`、本地化站内链接、注入语言切换器），同时保留 Go 模板渲染、内容导入/导出与 `dist/` 静态预览；
@@ -19,7 +19,7 @@ P0 平台基础、P1 Agent Runtime 与 P2 Discovery（均已验收归档至 `doc
 - 结构化页面编辑（`composition`）：内置 Component/Section Registry 由组合根注入 `apps/cms`，`GET /api/sitecreator/cms/components` 发布组件目录；页面“结构”模式支持 Section/组件树、Slot 子组件、JSON Schema 属性面板、素材与页面引用；保存时服务端校验未知组件/非法属性（422），公开站、预览与 `dist/` 共用组合渲染路径并注入 `design_tokens` CSS 变量；站点设置可结构化编辑主题令牌；
 - 资产槽位与品牌套装：镜像模板中的图片引用（`<img src/srcset>`、`<link rel="icon">`、内联 `url()`）自动扫描为槽位，绑定素材后公开站点、预览与 `dist/` 同步生效；`brand:logo` / `brand:favicon` 一次替换全站（64 页 192 处 Logo 与 64 处 Favicon）；素材库支持 PNG/JPEG/WebP/GIF（≤ 8 MB）上传、SHA-256 内容寻址去重、引用计数与被引用删除保护（409）；页面装修与品牌与全局共用同一个素材选择器：服务端搜索（文件名/素材编号）、全部/已使用/未使用筛选、最近上传/文件名/大小排序、每页 24 条加载更多、方向键 + Enter 键盘选择、当前素材高亮，并可在选择器内直接上传新图片（上传后自动入素材库并选中）；
 - `sitecreator export` / `sitecreator import` 提供 CMS 当前内容与 JSON 快照之间的导出和导入，用于内容版本化、迁移和备份恢复；
-- 保存内容后写入数据库，并同步更新站点内容文件、静态预览与公开仿站，无需重启进程。
+- 保存内容后写入数据库，并同步更新站点内容文件、静态预览与公开仿站，无需重启进程；默认 `SITECREATOR_RELEASE_APPROVAL=false` 时保存草稿即时生效，“发布与审批”标签隐藏，设为 `true` 后才走不可变 Release + 人工审批/发布/回滚流程。
 - 智能助手（Codex 对话）：站点装修工作台「智能助手」（`/sitecreator/cms?tab=agent`）。管理员用自然语言描述修改需求，服务端调用系统中已安装的 `codex` CLI（`codex exec --json`，工作根为 `data/`，`workspace-write` 沙箱）直接修改站点模板（`templates/**`）、静态资源与脚本（`static/**`），并通过 `sitecreator export` / `import` 修改 CMS 内容并同步公开站；运行使用进程内单并发槽，运行前保存站点文件与 CMS 快照，界面展示事件时间线、变更清单和最终回复，支持取消运行与一键回滚本次的文件与 CMS 改动。未安装 `codex` 或调用失败时界面给出原因，不影响其他域。
 
 仍未完成/工程边界：P1/P2 已验收归档，仅剩工程边界（P1 人类审批入口随首批受门禁 Tool 提供；P2 定时巡检/远程拉取未接入）。P3/P4/P5/P6/P7 的领域能力均已接入 SQLite Repository/HTTP API 并由组合根装配并验收归档：P3 仍无 Blueprint WebUI；P4 仍无 Content Type 自定义字段 WebUI、批量操作与集合关系筛选；P5 仍余完整 WCAG 2.2 AA 人工审查、拖拽排序与 Jianye 生产发布；P6 仍无质量/Release WebUI，真实 Jianye 基线与 Production 发布需人工授权，Connector/Webhook 延期；P7 仍无 Pack 管理 WebUI，第二种 Experience 通用性验证因无真实第二站点需求延期（详见 `docs/done/P7_SOLUTION_PACKS_DESIGN_PLAN.md`）。请勿将本地 CMS 闭环等同于整个平台生命周期已经验收。
@@ -87,7 +87,7 @@ cd bin
 - Windows 自动打开浏览器：监听就绪 3 秒后打开默认浏览器；已初始化（存在启用超管）时凭一次性本机登录票据直接进入后台，未初始化时显示“首次初始化”页；监听失败（如端口被占用）不打开。
 - 智能助手：工作台「智能助手」标签（`/sitecreator/cms?tab=agent`），需要本机已安装且在 PATH 中可用的 `codex` CLI（`codex --version` 可探测）；服务通过子进程调用，无需重新编译 Go 二进制。
 - 公开仿站：<http://127.0.0.1:19528>。
-- CMS 相关配置项：`SITECREATOR_SITE_DIR`（默认 `data/sites/jianyetextiles`，相对 `bin/`）、`SITECREATOR_SITE_KEY`（默认 `jianyetextiles`）、`SITECREATOR_SITE_LISTEN`（默认 `127.0.0.1:19528`）；修改后需重启。启动时 EasyAdmin 会在运行目录 `bin/` 生成 `.env` 与 `default.env`：`default.env` 覆盖全部已注册配置项的默认值，`.env` 保存本地覆盖值；也可用 `EASYADMIN_CONFIG` 指定额外配置文件。二者是本地运行产物，不提交到仓库。
+- CMS 相关配置项：`SITECREATOR_SITE_DIR`（默认 `data/sites/jianyetextiles`，相对 `bin/`）、`SITECREATOR_SITE_KEY`（默认 `jianyetextiles`）、`SITECREATOR_SITE_LISTEN`（默认 `127.0.0.1:19528`），修改后需重启；`SITECREATOR_RELEASE_APPROVAL`（默认 `false`，`true` 才启用发布审批流程）与 `SITECREATOR_ENABLED_LOCALES`（默认 `en-US`，当前仅支持 `en-US`/`zh-CN`）支持热更新。启动时 EasyAdmin 会在运行目录 `bin/` 生成 `.env` 与 `default.env`：`default.env` 覆盖全部已注册配置项的默认值，`.env` 保存本地覆盖值；也可用 `EASYADMIN_CONFIG` 指定额外配置文件。二者是本地运行产物，不提交到仓库。
 
 参考站点采集（浏览器渲染，可选代理）：
 
