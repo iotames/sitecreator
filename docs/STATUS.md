@@ -71,7 +71,6 @@
 - `docs/DEPLOY.md`：运行所需文件与数据、配置、首次部署、内容快照备份恢复、升级与重建流程。
 - `docs/API.md`：CMS API 与权限约束。
 - `docs/DATA_MODEL.md`：`sc_cms_*` 表结构和版本语义。
-- `docs/plan/TODO.md`：下一实施顺序。
 - `docs/plan/FEATURE_ACCEPTANCE.md`：当前验收事实与未覆盖边界。
 - `docs/plan/README.md`、`docs/plan/REVIEW.md`：计划与审查规则。
 - `docs/done/AGENT_WORKBENCH_DESIGN_PLAN.md`：管理后台 Codex 智能助手的设计与验收。

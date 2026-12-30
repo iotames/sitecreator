@@ -28,9 +28,8 @@ P0 平台基础、P1 Agent Runtime 与 P2 Discovery（均已验收归档至 `doc
 
 1. [当前状态](docs/STATUS.md)
 2. [功能验收台账](docs/plan/FEATURE_ACCEPTANCE.md)
-3. [执行 TODO](docs/plan/TODO.md)
-4. [计划目录工作宪法](docs/plan/README.md)
-5. [代码审查与质量控制规范](docs/plan/REVIEW.md)
+3. [计划目录工作宪法](docs/plan/README.md)
+4. [代码审查与质量控制规范](docs/plan/REVIEW.md)
 
 ## 产品模型
 
@@ -193,6 +192,4 @@ Push-Location lib/codexcli; go test ./...; Pop-Location
 - [Agent 工程规则](AGENTS.md)
 - [计划目录工作宪法](docs/plan/README.md)
 - [代码审查与质量控制规范](docs/plan/REVIEW.md)
-- [执行总纲与当前阶段状态](docs/plan/TODO.md)
 - [平台总体设计方案](docs/plan/SITECREATOR_DESIGN_PLAN.md)
-- [平台实施总计划](docs/plan/SITECREATOR_IMPL_PLAN.md)
