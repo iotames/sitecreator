@@ -262,7 +262,12 @@ DDL：`db/migrations/sqlite/0002_quality_release.sql`。
 - `sc_deployment`：deployment_id 主键，environment、action（deploy/rollback）、from/to release、bundle_digest、actor/role、status（healthy/unhealthy/failed）、health_detail、起止时间。
 - `sc_deployment_event` 与 `sc_release_event`：只追加审计事件（AUTOINCREMENT 主键）。
 
-当前 `lib/quality` 与 `lib/delivery` 的仓储为内存实现，上述表尚未接入 Repository/HTTP。
+补充 DDL：`db/migrations/sqlite/0005_delivery_runtime.sql`。
+
+- `sc_release_bundle`：`release_digest` 主键（外键 `sc_release`），记录 `bundle_digest`、`size`、`created_at`；Bundle 二进制以 SHA-256 内容寻址保存在 EasyAdmin `storage.Local`，本表只做不可变绑定。
+- `sc_environment_active`：`environment` 主键，记录当前激活的 `release_digest`、`bundle_digest`、`activated_at`，重启后恢复环境激活态。
+
+2026-12-30 已接入 `internal/releasestore` SQLite 仓储与 `apps/factory/release_http.go` HTTP API，并由 `cmd/sitecreator` 组合根装配：质量报告/发现/人工审查、Manifest/Artifact/审批/事件、部署事实/事件、环境激活态适配器与 Bundle 映射均已持久化（`lib/delivery` 与 `lib/quality` 的内存实现仅保留给单元测试）。
 ## P7 Solution Pack 注册与升级表（SQLite，2026-12-29）
 
 DDL：`db/migrations/sqlite/0003_pack_registry.sql`。

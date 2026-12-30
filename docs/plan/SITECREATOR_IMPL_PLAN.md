@@ -16,7 +16,7 @@
 | P3 | 版本化 Blueprint、Journey、IA、Design System 和人工审批 | `docs/done/P3_BLUEPRINT_DESIGN_PLAN.md`（已验收归档） |
 | P4 | 结构化 Content、Asset、权利/来源、Editorial Workflow 和 Inquiry | `docs/done/P4_CONTENT_DESIGN_PLAN.md`（已验收归档） |
 | P5 | 免前端构建 Runtime、版本化 Component、原生 ESM Editor 和共享 Renderer | `docs/done/P5_RUNTIME_DESIGN_PLAN.md`（已验收归档） |
-| P6 | Integration、Quality Evaluation、不可变 Release、Deploy 和 Rollback | `docs/plan/P6_QUALITY_RELEASE_DESIGN_PLAN.md`（领域层已验收，接入待办） |
+| P6 | Integration、Quality Evaluation、不可变 Release、Deploy 和 Rollback | `docs/done/P6_QUALITY_RELEASE_DESIGN_PLAN.md`（已验收归档） |
 | P7 | Solution Pack Registry、B2B Catalog/Inquiry Pack、第二种 Experience 验证和 Pack Upgrade | `docs/plan/P7_SOLUTION_PACKS_DESIGN_PLAN.md`（领域层已验收，接入待办） |
 
 ## 三、全局实施约束

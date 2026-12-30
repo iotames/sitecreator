@@ -78,6 +78,7 @@ func run(ctx context.Context) (runErr error) {
 				}),
 				factory.WithEvidenceStorage(deps.Storage),
 				factory.WithContentBlobStore(contentBlobs),
+				factory.WithReleaseStorage(deps.Storage),
 			)
 		}).
 		UseFactory(func(deps easyadmin.RuntimeDeps) (module.Module, error) {

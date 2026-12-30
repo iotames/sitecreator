@@ -90,4 +90,4 @@ Build 成功不代表体验成功。质量必须依据已接受的 Blueprint 和
 - Release 门禁在 `lib/delivery`：`release.Manifest` 绑定 SourceCommit/PackSetDigest/RuntimeVersion/ComponentVersions/ContentDigest/ConfigDigest/QualityReportDigest/Environments/Artifacts，规范化后 Digest 可重现；`Package` 生成固定顺序与时间戳的确定性 zip，`VerifyPackage` 激活前校验 manifest 与全部文件校验和。
 - `release.Registry.Approve` 只接受 `actor_kind=human` + `role=release-approver`，且必须携带 Gate 通过、摘要与 Manifest 中 `quality_report_digest` 完全一致的质量报告，环境必须在 Manifest 声明范围内；审批绑定 Release Digest + Environment + QualityReportDigest。
 - `deploy.Service` 要求人类 `release-operator` 授权：校验审批与 Bundle → `Adapter.Activate` → `HealthCheck`；健康检查失败记录 `unhealthy` 并返回错误；`Rollback` 只能指向先前已审批且已有不可变 Bundle 的 Release；Deployment 与只追加 Event 形成审计历史（与 OpenTelemetry 运维数据分离）。
-- 当前边界：持久化仅内存实现（SQLite DDL 在 `db/migrations/sqlite/0002_quality_release.sql`，Repository 未接线）；未提供 HTTP API/WebUI，未接入 `cmd/sitecreator` 组合根；Jianye 站点的真实质量基线尚未采集。
+- 当前边界：2026-12-30 已接入 `internal/releasestore` SQLite 仓储（`0002_quality_release.sql` + `0005_delivery_runtime.sql`）与 `apps/factory/release_http.go` HTTP API，并在 `cmd/sitecreator` 组合根装配；仍无 WebUI，Jianye 站点的真实质量基线尚未采集（属需人工确认的运维操作）。

@@ -26,6 +26,7 @@ var (
 	ErrUnauthorized      = errors.New("deploy: actor is not authorized to deploy")
 	ErrNotApproved       = errors.New("deploy: release is not approved for this environment")
 	ErrBundleUnavailable = errors.New("deploy: immutable bundle is unavailable for rollback")
+	ErrHealthCheckFailed = errors.New("deploy: health check failed")
 )
 
 // Authorization 是部署/回滚授权事实；Production 操作必须是人类。
@@ -54,6 +55,14 @@ type Adapter interface {
 	Active(ctx context.Context, environment string) (ActiveRelease, error)
 	Activate(ctx context.Context, environment string, manifest release.Manifest, bundle []byte) error
 	HealthCheck(ctx context.Context, environment string, manifest release.Manifest) (HealthResult, error)
+}
+
+// Repository 是部署事实与只追加部署审计事件的持久化端口。
+type Repository interface {
+	AppendDeployment(ctx context.Context, deployment Deployment) error
+	AppendDeploymentEvent(ctx context.Context, event Event) error
+	ListDeployments(ctx context.Context, environment string) ([]Deployment, error)
+	ListEvents(ctx context.Context, environment string) ([]Event, error)
 }
 
 // Deployment 是一次部署或回滚的事实记录。
@@ -102,7 +111,9 @@ type RollbackRequest struct {
 type Service struct {
 	Releases *release.Registry
 	Adapter  Adapter
-	Now      func() time.Time
+	// Repository 非空时部署事实与事件写穿到持久化仓储，并按环境读回。
+	Repository Repository
+	Now        func() time.Time
 
 	mu          sync.Mutex
 	deployments []Deployment
@@ -151,7 +162,9 @@ func (s *Service) Deploy(ctx context.Context, request DeployRequest) (Deployment
 		deployment.Status = "failed"
 		deployment.HealthDetail = err.Error()
 		deployment.FinishedAt = s.now()
-		s.record(&deployment, "deploy.failed", err.Error())
+		if recErr := s.record(ctx, &deployment, "deploy.failed", err.Error()); recErr != nil {
+			return deployment, errors.Join(fmt.Errorf("deploy: activate: %w", err), recErr)
+		}
 		return deployment, fmt.Errorf("deploy: activate: %w", err)
 	}
 	health, healthErr := s.Adapter.HealthCheck(ctx, request.Environment, manifest)
@@ -162,12 +175,17 @@ func (s *Service) Deploy(ctx context.Context, request DeployRequest) (Deployment
 		if healthErr != nil {
 			deployment.HealthDetail = healthErr.Error()
 		}
-		s.record(&deployment, "deploy.health_failed", deployment.HealthDetail)
-		return deployment, fmt.Errorf("deploy: health check failed: %s", deployment.HealthDetail)
+		healthFailure := fmt.Errorf("%w: %s", ErrHealthCheckFailed, deployment.HealthDetail)
+		if recErr := s.record(ctx, &deployment, "deploy.health_failed", deployment.HealthDetail); recErr != nil {
+			return deployment, errors.Join(healthFailure, recErr)
+		}
+		return deployment, healthFailure
 	}
 	deployment.Status = "healthy"
 	deployment.HealthDetail = health.Detail
-	s.record(&deployment, "deploy.healthy", "")
+	if err := s.record(ctx, &deployment, "deploy.healthy", ""); err != nil {
+		return deployment, err
+	}
 	return deployment, nil
 }
 
@@ -209,7 +227,9 @@ func (s *Service) Rollback(ctx context.Context, request RollbackRequest) (Deploy
 		deployment.Status = "failed"
 		deployment.HealthDetail = err.Error()
 		deployment.FinishedAt = s.now()
-		s.record(&deployment, "rollback.failed", err.Error())
+		if recErr := s.record(ctx, &deployment, "rollback.failed", err.Error()); recErr != nil {
+			return deployment, errors.Join(fmt.Errorf("deploy: rollback activate: %w", err), recErr)
+		}
 		return deployment, fmt.Errorf("deploy: rollback activate: %w", err)
 	}
 	health, healthErr := s.Adapter.HealthCheck(ctx, request.Environment, manifest)
@@ -220,12 +240,17 @@ func (s *Service) Rollback(ctx context.Context, request RollbackRequest) (Deploy
 		if healthErr != nil {
 			deployment.HealthDetail = healthErr.Error()
 		}
-		s.record(&deployment, "rollback.health_failed", deployment.HealthDetail)
-		return deployment, fmt.Errorf("deploy: rollback health check failed: %s", deployment.HealthDetail)
+		healthFailure := fmt.Errorf("%w: rollback: %s", ErrHealthCheckFailed, deployment.HealthDetail)
+		if recErr := s.record(ctx, &deployment, "rollback.health_failed", deployment.HealthDetail); recErr != nil {
+			return deployment, errors.Join(healthFailure, recErr)
+		}
+		return deployment, healthFailure
 	}
 	deployment.Status = "healthy"
 	deployment.HealthDetail = health.Detail
-	s.record(&deployment, "rollback.healthy", "")
+	if err := s.record(ctx, &deployment, "rollback.healthy", ""); err != nil {
+		return deployment, err
+	}
 	return deployment, nil
 }
 
@@ -243,17 +268,60 @@ func (s *Service) Events() []Event {
 	return append([]Event(nil), s.events...)
 }
 
-func (s *Service) record(deployment *Deployment, eventType, detail string) {
+// DeploymentsFor 返回指定环境的部署记录；配置 Repository 时读持久化事实。
+func (s *Service) DeploymentsFor(ctx context.Context, environment string) ([]Deployment, error) {
+	if s.Repository != nil {
+		return s.Repository.ListDeployments(ctx, environment)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Deployment, 0, len(s.deployments))
+	for _, deployment := range s.deployments {
+		if environment == "" || deployment.Environment == environment {
+			out = append(out, deployment)
+		}
+	}
+	return out, nil
+}
+
+// EventsFor 返回指定环境的部署审计事件；配置 Repository 时读持久化事实。
+func (s *Service) EventsFor(ctx context.Context, environment string) ([]Event, error) {
+	if s.Repository != nil {
+		return s.Repository.ListEvents(ctx, environment)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Event, 0, len(s.events))
+	for _, event := range s.events {
+		if environment == "" || event.Environment == environment {
+			out = append(out, event)
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) record(ctx context.Context, deployment *Deployment, eventType, detail string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if deployment.ID == "" {
-		deployment.ID = "dep-" + digestBytes([]byte(fmt.Sprintf("%s|%s|%s|%d", deployment.Environment, deployment.ToReleaseDigest, deployment.Action, len(s.deployments)+1)))[:16]
+		seed := fmt.Sprintf("%s|%s|%s|%d|%d", deployment.Environment, deployment.ToReleaseDigest, deployment.Action, deployment.StartedAt.UnixNano(), len(s.deployments)+1)
+		deployment.ID = "dep-" + digestBytes([]byte(seed))[:16]
 	}
-	s.deployments = append(s.deployments, *deployment)
-	s.events = append(s.events, Event{
+	event := Event{
 		DeploymentID: deployment.ID, Environment: deployment.Environment, Type: eventType,
 		Detail: detail, ReleaseDigest: deployment.ToReleaseDigest, At: s.now().UTC(),
-	})
+	}
+	if s.Repository != nil {
+		if err := s.Repository.AppendDeployment(ctx, *deployment); err != nil {
+			return err
+		}
+		if err := s.Repository.AppendDeploymentEvent(ctx, event); err != nil {
+			return err
+		}
+	}
+	s.deployments = append(s.deployments, *deployment)
+	s.events = append(s.events, event)
+	return nil
 }
 
 func (s *Service) storeBundle(releaseDigest string, bundle []byte) {

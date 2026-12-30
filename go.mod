@@ -9,8 +9,10 @@ require (
 	github.com/iotames/sitecreator/lib/capture v0.0.0
 	github.com/iotames/sitecreator/lib/codexcli v0.0.0
 	github.com/iotames/sitecreator/lib/content v0.0.0
+	github.com/iotames/sitecreator/lib/delivery v0.0.0-00010101000000-000000000000
 	github.com/iotames/sitecreator/lib/discovery v0.0.0
 	github.com/iotames/sitecreator/lib/experience v0.0.0
+	github.com/iotames/sitecreator/lib/quality v0.0.0
 	github.com/iotames/sitecreator/lib/rendering v0.0.0
 )
 

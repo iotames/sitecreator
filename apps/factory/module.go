@@ -20,12 +20,16 @@ import (
 	"github.com/iotames/sitecreator/internal/contentstore"
 	"github.com/iotames/sitecreator/internal/discoverystore"
 	"github.com/iotames/sitecreator/internal/experiencestore"
+	"github.com/iotames/sitecreator/internal/releasestore"
 	"github.com/iotames/sitecreator/internal/tooldispatch"
 	"github.com/iotames/sitecreator/internal/toolvalidation"
 	"github.com/iotames/sitecreator/lib/agent"
 	"github.com/iotames/sitecreator/lib/content"
+	"github.com/iotames/sitecreator/lib/delivery/deploy"
+	"github.com/iotames/sitecreator/lib/delivery/release"
 	"github.com/iotames/sitecreator/lib/discovery"
 	"github.com/iotames/sitecreator/lib/experience"
+	"github.com/iotames/sitecreator/lib/quality/runner"
 )
 
 const (
@@ -33,6 +37,14 @@ const (
 	PermissionWrite = "sitecreator.factory.write"
 	// PermissionBlueprintApprove 授予人类批准 Blueprint 候选版本的权限。
 	PermissionBlueprintApprove = "sitecreator.blueprint.approve"
+	// PermissionQualityReview 授予人类审查质量报告并批准门禁的权限。
+	PermissionQualityReview = "sitecreator.quality.review"
+	// PermissionReleaseApprove 授予人类按环境批准 Release 的权限。
+	PermissionReleaseApprove = "sitecreator.release.approve"
+	// PermissionReleaseDeploy 授予人类部署与回滚 Release 的权限。
+	PermissionReleaseDeploy = "sitecreator.release.deploy"
+	// PermissionReleaseDeployProduction 是 Production 部署与回滚的额外授权。
+	PermissionReleaseDeployProduction = "sitecreator.release.deploy.production"
 )
 
 type Module struct {
@@ -49,6 +61,11 @@ type Module struct {
 	blueprintRepo       *experiencestore.Store
 	blueprintGovernance *experience.BlueprintGovernance
 	blueprintCatalog    *experience.Catalog
+	qualityService      *runner.Service
+	releaseRegistry     *release.Registry
+	releaseStore        *releasestore.Store
+	releaseBundles      release.BundleStore
+	deployService       *deploy.Service
 	evidenceRepo        discovery.EvidenceRepository
 	evidenceService     *discovery.EvidenceService
 	runTasks            *agenttask.RunService
@@ -96,6 +113,51 @@ func WithContentBlobStore(blobs content.BlobStore) Option {
 		}
 		m.contentAssets = content.NewAssetServiceWithStore(blobs, content.DefaultUploadPolicy(), m.contentRepo)
 	}
+}
+
+// WithReleaseStorage 注入不可变 Release Bundle 存储（复用 EasyAdmin 内容寻址 storage.Local）。
+func WithReleaseStorage(local *storage.Local) Option {
+	return func(m *Module) {
+		if m == nil || m.configErr != nil || m.releaseStore == nil {
+			return
+		}
+		bundles, err := releasestore.NewLocalBundleStore(local)
+		if err != nil {
+			m.configErr = err
+			return
+		}
+		m.releaseBundles = bundles
+	}
+}
+
+// attachDelivery 装配质量报告、不可变 Release、审批、部署与回滚的 SQLite 仓储和领域服务。
+func (m *Module) attachDelivery(database *db.DB) error {
+	store, err := releasestore.New(database)
+	if err != nil {
+		return err
+	}
+	qualityService, err := runner.NewService(store, nil)
+	if err != nil {
+		return err
+	}
+	registry, err := release.NewRegistryWithStore(context.Background(), store)
+	if err != nil {
+		return err
+	}
+	adapter, err := releasestore.NewEnvironmentAdapter(store)
+	if err != nil {
+		return err
+	}
+	deployService, err := deploy.NewService(registry, adapter)
+	if err != nil {
+		return err
+	}
+	deployService.Repository = store
+	m.releaseStore = store
+	m.qualityService = qualityService
+	m.releaseRegistry = registry
+	m.deployService = deployService
+	return nil
 }
 
 // attachExperience 装配 Blueprint SQLite 仓储与只追加治理服务。
@@ -162,6 +224,9 @@ func NewWithDB(tools *agent.Registry, executors *agent.ExecutorRegistry, databas
 	if err := m.attachExperience(database); err != nil {
 		return nil, err
 	}
+	if err := m.attachDelivery(database); err != nil {
+		return nil, err
+	}
 	return m, nil
 }
 
@@ -204,6 +269,9 @@ func NewWithRuntime(tools *agent.Registry, executors *agent.ExecutorRegistry, da
 		return nil, err
 	}
 	if err := m.attachExperience(database); err != nil {
+		return nil, err
+	}
+	if err := m.attachDelivery(database); err != nil {
 		return nil, err
 	}
 	for _, option := range options {
@@ -274,12 +342,16 @@ func (m *Module) AgentRunTasks() *agenttask.RunService {
 func (m *Module) Manifest() module.Manifest {
 	return module.Manifest{
 		ID:          "sitecreator.factory",
-		Version:     "0.3.0",
+		Version:     "0.4.0",
 		Description: "Agent-driven digital experience engineering workspace",
 		Permissions: []module.PermissionMeta{
 			{Code: PermissionRead, Name: "View SiteCreator project and capability metadata"},
 			{Code: PermissionWrite, Name: "Manage SiteCreator Agent profiles, sessions and runs"},
 			{Code: PermissionBlueprintApprove, Name: "Approve versioned Experience Blueprint candidates"},
+			{Code: PermissionQualityReview, Name: "Review quality reports and approve quality gates"},
+			{Code: PermissionReleaseApprove, Name: "Approve immutable releases per environment"},
+			{Code: PermissionReleaseDeploy, Name: "Deploy and roll back approved releases"},
+			{Code: PermissionReleaseDeployProduction, Name: "Additional authorization for production deployment and rollback"},
 		},
 	}
 }
@@ -310,6 +382,9 @@ func (m *Module) Register(reg module.Registrar) error {
 		return err
 	}
 	if err := m.registerExperienceRoutes(reg); err != nil {
+		return err
+	}
+	if err := m.registerReleaseRoutes(reg); err != nil {
 		return err
 	}
 	return m.registerAgentRuntimeRoutes(reg)

@@ -58,6 +58,7 @@ var (
 	ErrDigestMismatch     = errors.New("quality: review digest does not match report digest")
 	ErrMissingReviewer    = errors.New("quality: human review requires reviewer, role and timestamp")
 	ErrInvalidDecision    = errors.New("quality: human review decision must be approved or rejected")
+	ErrReportNotFound     = errors.New("quality: report not found")
 )
 
 var (

@@ -4,6 +4,7 @@ package release
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -39,6 +40,8 @@ var (
 	ErrInvalidApproval        = errors.New("release: approval requires approver, role, actor kind and policy")
 	ErrArtifactMismatch       = errors.New("release: artifact content does not match manifest")
 	ErrPackageMismatch        = errors.New("release: bundle content does not match manifest")
+	ErrReleaseNotFound        = errors.New("release: release not found")
+	ErrApprovalNotFound       = errors.New("release: approval not found")
 )
 
 var validPath = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
@@ -332,18 +335,65 @@ type Event struct {
 	At            time.Time `json:"at"`
 }
 
+// Store 是 Release Manifest、人工审批与只追加审计事件的持久化端口。
+// 设置后 Registry 写穿到 Store，并在构造时从 Store 恢复既有事实。
+type Store interface {
+	SaveManifest(ctx context.Context, manifest Manifest, at time.Time) error
+	SaveApproval(ctx context.Context, approval Approval) error
+	AppendReleaseEvent(ctx context.Context, event Event) error
+	LoadManifests(ctx context.Context) ([]Manifest, error)
+	LoadApprovals(ctx context.Context) ([]Approval, error)
+	LoadEvents(ctx context.Context) ([]Event, error)
+}
+
+// BundleStore 存取不可变 Release Bundle（按内容寻址摘要）。
+type BundleStore interface {
+	SaveBundle(ctx context.Context, digest string, bundle []byte) error
+	LoadBundle(ctx context.Context, digest string) ([]byte, error)
+}
+
 // Registry 是进程内 Release 与审批注册表（含只追加审计事件）。
 type Registry struct {
 	mu        sync.Mutex
+	store     Store
 	manifests map[string]Manifest
 	approvals map[string]Approval
 	events    []Event
 	now       func() time.Time
 }
 
-// NewRegistry 创建 Release 注册表。
+// NewRegistry 创建进程内 Release 注册表。
 func NewRegistry() *Registry {
 	return &Registry{manifests: map[string]Manifest{}, approvals: map[string]Approval{}, now: time.Now}
+}
+
+// NewRegistryWithStore 创建以 Store 为持久化后端的注册表，并恢复既有 Manifest、审批与事件。
+func NewRegistryWithStore(ctx context.Context, store Store) (*Registry, error) {
+	if store == nil {
+		return nil, errors.New("release: registry store is required")
+	}
+	manifests, err := store.LoadManifests(ctx)
+	if err != nil {
+		return nil, err
+	}
+	approvals, err := store.LoadApprovals(ctx)
+	if err != nil {
+		return nil, err
+	}
+	events, err := store.LoadEvents(ctx)
+	if err != nil {
+		return nil, err
+	}
+	registry := NewRegistry()
+	registry.store = store
+	for _, manifest := range manifests {
+		registry.manifests[manifest.Digest()] = manifest
+	}
+	for _, approval := range approvals {
+		registry.approvals[approvalKey(approval.ReleaseDigest, approval.Environment)] = approval
+	}
+	registry.events = append([]Event(nil), events...)
+	return registry, nil
 }
 
 // Register 登记 Manifest；同一 Digest 重复登记幂等。
@@ -360,8 +410,18 @@ func (r *Registry) Register(manifest Manifest) (string, error) {
 		}
 		return digest, nil
 	}
+	now := r.now().UTC()
+	event := Event{Type: "release.registered", ReleaseDigest: digest, At: now}
+	if r.store != nil {
+		if err := r.store.SaveManifest(context.Background(), manifest, now); err != nil {
+			return "", err
+		}
+		if err := r.store.AppendReleaseEvent(context.Background(), event); err != nil {
+			return "", err
+		}
+	}
 	r.manifests[digest] = manifest
-	r.events = append(r.events, Event{Type: "release.registered", ReleaseDigest: digest, At: r.now().UTC()})
+	r.events = append(r.events, event)
 	return digest, nil
 }
 
@@ -371,7 +431,7 @@ func (r *Registry) Manifest(digest string) (Manifest, error) {
 	defer r.mu.Unlock()
 	manifest, ok := r.manifests[digest]
 	if !ok {
-		return Manifest{}, fmt.Errorf("release: manifest %s not found", digest)
+		return Manifest{}, fmt.Errorf("%w: %s", ErrReleaseNotFound, digest)
 	}
 	return manifest, nil
 }
@@ -415,11 +475,20 @@ func (r *Registry) Approve(request ApprovalRequest) (Approval, error) {
 	if existing, ok := r.approvals[key]; ok && existing.Digest() == approval.Digest() {
 		return existing, nil
 	}
-	r.approvals[key] = approval
-	r.events = append(r.events, Event{
+	event := Event{
 		Type: "release.approved", ReleaseDigest: request.ReleaseDigest, Environment: request.Environment,
 		Actor: request.Approver, Role: request.Role, Detail: "approval=" + approval.Digest(), At: approvedAt.UTC(),
-	})
+	}
+	if r.store != nil {
+		if err := r.store.SaveApproval(context.Background(), approval); err != nil {
+			return Approval{}, err
+		}
+		if err := r.store.AppendReleaseEvent(context.Background(), event); err != nil {
+			return Approval{}, err
+		}
+	}
+	r.approvals[key] = approval
+	r.events = append(r.events, event)
 	return approval, nil
 }
 
@@ -429,7 +498,7 @@ func (r *Registry) Approval(releaseDigest, environment string) (Approval, error)
 	defer r.mu.Unlock()
 	approval, ok := r.approvals[approvalKey(releaseDigest, environment)]
 	if !ok {
-		return Approval{}, fmt.Errorf("release: approval for %s in %s not found", releaseDigest, environment)
+		return Approval{}, fmt.Errorf("%w: %s in %s", ErrApprovalNotFound, releaseDigest, environment)
 	}
 	return approval, nil
 }
@@ -439,6 +508,45 @@ func (r *Registry) Events() []Event {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]Event(nil), r.events...)
+}
+
+// Manifests 返回已登记的全部 Manifest（按 Digest 排序）。
+func (r *Registry) Manifests() []Manifest {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make([]Manifest, 0, len(r.manifests))
+	for _, manifest := range r.manifests {
+		out = append(out, manifest)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Digest() < out[j].Digest() })
+	return out
+}
+
+// Approvals 返回指定 Release 的全部环境审批（按环境排序）。
+func (r *Registry) Approvals(releaseDigest string) []Approval {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make([]Approval, 0)
+	for _, approval := range r.approvals {
+		if approval.ReleaseDigest == releaseDigest {
+			out = append(out, approval)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Environment < out[j].Environment })
+	return out
+}
+
+// EventsFor 返回指定 Release 的只追加审计事件（按发生顺序）。
+func (r *Registry) EventsFor(releaseDigest string) []Event {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make([]Event, 0)
+	for _, event := range r.events {
+		if event.ReleaseDigest == releaseDigest {
+			out = append(out, event)
+		}
+	}
+	return out
 }
 
 func approvalKey(releaseDigest, environment string) string {

@@ -92,6 +92,13 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 - 端点：`POST /blueprints`（`{ "blueprint": {...}, "from_version": 0, "note": "" }`，Blueprint 的 `project_key` 必须等于路径项目，校验 Schema 2020-12 与业务完整性，重复最新 digest 返回 409）；`GET /blueprints?experience=`；`GET /blueprints/latest?experience=`；`GET /blueprints/{version}?experience=`；`GET /blueprints/{version}/summary?experience=`（警告/未解决假设/缺失证据/是否已批准/治理历史）；`GET /blueprints/{version}/records?experience=`；`POST /blueprints/{version}/reviews?experience=`（`digest`、`decision`=approve|reject|request_changes|comment、`reason`、`policy_version`）。
 - 批准只允许持有 EasyAdmin 权限 `sitecreator.blueprint.approve` 的人类会话；`digest` 必须匹配精确候选版本（否则 409）。未授权批准返回 403。
 
+### 质量门禁、Release 与部署接口规则（P6）
+
+- 前缀 `/api/sitecreator/projects/{project}`；项目由组合根绑定（不一致 404）。读需 `sitecreator.factory.read`，写需 `sitecreator.factory.write`；写请求需 `X-Requested-With: fetch` 与同源 `Origin/Referer`，写操作审计动作前缀 `sitecreator.quality.*` / `sitecreator.release.*`。身份与 actor 来自 EasyAdmin 会话。
+- 质量端点：`POST /quality/reports`（`{ "profile_key": "base", "profile": {...}, "input": {...} }`；`profile` 省略时取 `profile.BaseProfile(profile_key)`，`input.project_key` 必须等于路径项目；执行九维度 Fail-closed Runner 并持久化报告与发现项）；`GET /quality/reports?source_commit=&limit=`；`GET /quality/reports/{digest}`；`GET /quality/reports/{digest}/findings`；`POST /quality/reports/{digest}/reviews`（`decision`=approved|rejected、`comment`，需 `sitecreator.quality.review`；审查人、角色 `quality-reviewer` 与人类身份来自认证会话并重算 Gate）。
+- Release 端点：`POST /releases`（`source_commit`、`pack_set_digest`、`runtime_version`、`component_versions`、`content_digest`、`config_digest`、`quality_report_digest`、`environments[]`、`files` 为 path→base64 内容；质量报告必须存在且 Gate 已通过，否则 422；生成可重现 Manifest 与确定性 zip Bundle，Bundle 以内容寻址持久化）；`GET /releases`；`GET /releases/{digest}`；`GET /releases/{digest}/approvals`；`POST /releases/{digest}/approvals`（`environment`、可选 `policy`，需 `sitecreator.release.approve`；审批绑定精确 Release、环境与质量报告摘要）；`GET /releases/{digest}/events`。
+- 环境端点：`POST /environments/{environment}/deploy` 与 `POST /environments/{environment}/rollback`（`release_digest`；需 `sitecreator.release.deploy`，Production 还需 `sitecreator.release.deploy.production`；部署前校验环境审批与不可变 Bundle，健康检查失败返回 502）；`GET /environments/{environment}`（当前激活 Release、部署记录与事件）；`GET /environments/{environment}/deployments`；`GET /environments/{environment}/events`。
+- 错误映射：质量报告/Release/审批/Bundle 不存在→404；摘要不匹配、未审批部署→409；Gate 未通过、Profile/Manifest/环境未声明非法→422；缺少审查/审批/部署权限→403；服务未装配→503。
 ### Agent Runtime 接口规则
 
 - Profile/Session/Run 接口复用 EasyAdmin 会话：只读需要 `sitecreator.factory.read`，写入需要 `sitecreator.factory.write`；未认证返回 401，无权限返回 403。写请求必须携带 `X-Requested-With: fetch` 并提供同源 `Origin`/`Referer`。

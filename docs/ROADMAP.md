@@ -10,7 +10,7 @@
 | P3 | Experience Blueprint | 目标、Audience、Journey、IA、领域模型、Design System、集成、质量和审批 | 已批准 Jianye B2B 发现/询盘 Blueprint | `docs/done/P3_BLUEPRINT_DESIGN_PLAN.md`（已验收归档） |
 | P4 | 内容、素材和工作流 | JSON Schema 内容、Revision、关系、本地化、素材权利/来源、编辑和表单工作流 | 面料目录、服装应用、公司声明和寄样申请 | `docs/done/P4_CONTENT_DESIGN_PLAN.md`（已验收归档） |
 | P5 | 动态 Runtime 与编辑 | Runtime Manifest、可重载 Go Template、原生 ESM Editor、Component Registry、共享 Renderer、审批与不可变 Release | 无需编译保存即预览的 Jianye 页面与工作流 | `docs/done/P5_RUNTIME_DESIGN_PLAN.md`（已验收归档） |
-| P6 | 集成、质量和交付 | Connector、Webhook/Sync、功能/视觉/无障碍/数据/安全/SEO QA、不可变 Release、Deploy、Rollback | 完整 QA 和 Release Candidate；未经授权不得公开发布 | `docs/plan/P6_QUALITY_RELEASE_DESIGN_PLAN.md`（领域层已验收，接入待办） |
+| P6 | 集成、质量和交付 | Connector、Webhook/Sync、功能/视觉/无障碍/数据/安全/SEO QA、不可变 Release、Deploy、Rollback | 完整 QA 和 Release Candidate；未经授权不得公开发布 | `docs/done/P6_QUALITY_RELEASE_DESIGN_PLAN.md`（已验收归档） |
 | P7 | Solution Pack 与通用性 | Pack Manifest、B2B 目录/询盘 Pack、第二种 Experience 验证及升级 | 提取可复用 B2B 纺织 Pack，并验证另一种 Experience Kind | `docs/plan/P7_SOLUTION_PACKS_DESIGN_PLAN.md`（领域层已验收，接入待办） |
 
 ## Jianye 试点完成定义
