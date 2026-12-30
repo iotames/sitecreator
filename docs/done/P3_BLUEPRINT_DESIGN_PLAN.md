@@ -1,6 +1,6 @@
 # P3 — Experience Blueprint 与设计系统设计方案
 
-状态：Blueprint 领域层已验收（2026-12-29）；SQLite Repository/HTTP API 与审批接入在办（见 docs/plan/TODO.md）。
+状态：已验收归档（2026-12-30）。Blueprint 领域层（2026-12-29）+ 接入（`internal/experiencestore` SQLite 仓储与只追加治理、`apps/factory/experience_http.go` HTTP API、`cmd/sitecreator` 组合根、EasyAdmin 权限映射批准角色）均已完成并有自动化测试。验收台账见 `docs/plan/FEATURE_ACCEPTANCE.md`。
 
 ## 一、目标
 
@@ -55,4 +55,5 @@ P3 不实现内容 Repository、Runtime Renderer、Connector 执行或部署。
 
 - 已实施并验证：STEP1–STEP5 全部落地于 `lib/experience`（见 `docs/EXPERIENCE_CAPABILITY_MODEL.md` 第八节）。
 - 验证命令：`cd lib/experience && go test ./...`（通过）；`gofmt` 干净。
-- 已知边界：Blueprint 版本仓储与治理当前为进程内实现（`MemoryRepository`/`BlueprintGovernance`），SQL 表与 HTTP API 待接入应用层时落地；审批尚未接入 P1 Policy/Approval Verifier。
+- 接入（2026-12-30）：`internal/experiencestore` 落地 `sc_blueprint_version` / `sc_blueprint_governance`（`db/migrations/sqlite/0004_blueprint.sql`），实现 `BlueprintRepository` 与 `GovernanceStore`；`apps/factory` 提供 `/api/sitecreator/projects/{project}/blueprints...` 创建候选、列表/最新/读取、审查摘要、治理历史与审查/审批接口；批准角色由 EasyAdmin 权限 `sitecreator.blueprint.approve` 映射到 `blueprint-approver`；`cmd/sitecreator` 组合根装配。
+- 已知边界：无 Blueprint WebUI；审批记录为领域只追加事实，未经过 `agentpolicy.ApprovalService` 的一次性工具审批流（工具 Registry 默认无 Tool）。

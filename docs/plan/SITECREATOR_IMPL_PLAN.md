@@ -13,7 +13,7 @@
 | P0 | 仓库基础、EasyAdmin、Agent 基础契约、通用 Experience 模型、CI 和 Jianye 证据基线 | 初始平台基线，已合并 |
 | P1 | 持久化 Agent Runtime、Event/Task 生命周期、Tool Dispatcher、Policy、MCP | `docs/done/P1_AGENT_RUNTIME_DESIGN_PLAN.md`（已验收归档） |
 | P2 | 多源 Discovery、安全扫描器、不可变 Evidence 和 Finding | `docs/done/P2_DISCOVERY_DESIGN_PLAN.md`（已验收归档） |
-| P3 | 版本化 Blueprint、Journey、IA、Design System 和人工审批 | `docs/plan/P3_BLUEPRINT_DESIGN_PLAN.md`（领域层已验收，接入待办） |
+| P3 | 版本化 Blueprint、Journey、IA、Design System 和人工审批 | `docs/done/P3_BLUEPRINT_DESIGN_PLAN.md`（已验收归档） |
 | P4 | 结构化 Content、Asset、权利/来源、Editorial Workflow 和 Inquiry | `docs/done/P4_CONTENT_DESIGN_PLAN.md`（已验收归档） |
 | P5 | 免前端构建 Runtime、版本化 Component、原生 ESM Editor 和共享 Renderer | `docs/done/P5_RUNTIME_DESIGN_PLAN.md`（已验收归档） |
 | P6 | Integration、Quality Evaluation、不可变 Release、Deploy 和 Rollback | `docs/plan/P6_QUALITY_RELEASE_DESIGN_PLAN.md`（领域层已验收，接入待办） |

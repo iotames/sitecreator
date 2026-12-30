@@ -19,6 +19,7 @@ import (
 	agenttask "github.com/iotames/sitecreator/internal/agenttask"
 	"github.com/iotames/sitecreator/internal/contentstore"
 	"github.com/iotames/sitecreator/internal/discoverystore"
+	"github.com/iotames/sitecreator/internal/experiencestore"
 	"github.com/iotames/sitecreator/internal/tooldispatch"
 	"github.com/iotames/sitecreator/internal/toolvalidation"
 	"github.com/iotames/sitecreator/lib/agent"
@@ -30,27 +31,32 @@ import (
 const (
 	PermissionRead  = "sitecreator.factory.read"
 	PermissionWrite = "sitecreator.factory.write"
+	// PermissionBlueprintApprove 授予人类批准 Blueprint 候选版本的权限。
+	PermissionBlueprintApprove = "sitecreator.blueprint.approve"
 )
 
 type Module struct {
-	tools           *agent.Registry
-	executors       *agent.ExecutorRegistry
-	kinds           *experience.Catalog
-	agentRepo       agent.AgentRepository
-	sourceRepo      discovery.SourceRepository
-	contentRepo     *contentstore.Store
-	contentRegistry *content.Registry
-	contentWorkflow *content.WorkflowService
-	contentLocale   *content.LocalizationService
-	contentAssets   *content.AssetService
-	evidenceRepo    discovery.EvidenceRepository
-	evidenceService *discovery.EvidenceService
-	runTasks        *agenttask.RunService
-	toolDispatcher  *tooldispatch.Dispatcher
-	auth            *system.System
-	audit           audit.Recorder
-	projectKey      func() string
-	configErr       error
+	tools               *agent.Registry
+	executors           *agent.ExecutorRegistry
+	kinds               *experience.Catalog
+	agentRepo           agent.AgentRepository
+	sourceRepo          discovery.SourceRepository
+	contentRepo         *contentstore.Store
+	contentRegistry     *content.Registry
+	contentWorkflow     *content.WorkflowService
+	contentLocale       *content.LocalizationService
+	contentAssets       *content.AssetService
+	blueprintRepo       *experiencestore.Store
+	blueprintGovernance *experience.BlueprintGovernance
+	blueprintCatalog    *experience.Catalog
+	evidenceRepo        discovery.EvidenceRepository
+	evidenceService     *discovery.EvidenceService
+	runTasks            *agenttask.RunService
+	toolDispatcher      *tooldispatch.Dispatcher
+	auth                *system.System
+	audit               audit.Recorder
+	projectKey          func() string
+	configErr           error
 }
 
 // Option configures application-boundary services without changing the read-only
@@ -90,6 +96,19 @@ func WithContentBlobStore(blobs content.BlobStore) Option {
 		}
 		m.contentAssets = content.NewAssetServiceWithStore(blobs, content.DefaultUploadPolicy(), m.contentRepo)
 	}
+}
+
+// attachExperience 装配 Blueprint SQLite 仓储与只追加治理服务。
+func (m *Module) attachExperience(database *db.DB) error {
+	catalog := experience.BuiltinCatalog()
+	store, err := experiencestore.New(database, catalog)
+	if err != nil {
+		return err
+	}
+	m.blueprintRepo = store
+	m.blueprintGovernance = experience.NewBlueprintGovernanceWithStore(store, store)
+	m.blueprintCatalog = catalog
+	return nil
 }
 
 // attachContent 装配内容核心仓储、Editorial 工作流、本地化与素材服务。
@@ -140,6 +159,9 @@ func NewWithDB(tools *agent.Registry, executors *agent.ExecutorRegistry, databas
 	if err := m.attachContent(database); err != nil {
 		return nil, err
 	}
+	if err := m.attachExperience(database); err != nil {
+		return nil, err
+	}
 	return m, nil
 }
 
@@ -179,6 +201,9 @@ func NewWithRuntime(tools *agent.Registry, executors *agent.ExecutorRegistry, da
 	m.auth = system.NewSystem(database, httpapi.NewCatalog(), nil)
 	m.audit = audit.NewSQLRecorder(database)
 	if err := m.attachContent(database); err != nil {
+		return nil, err
+	}
+	if err := m.attachExperience(database); err != nil {
 		return nil, err
 	}
 	for _, option := range options {
@@ -254,6 +279,7 @@ func (m *Module) Manifest() module.Manifest {
 		Permissions: []module.PermissionMeta{
 			{Code: PermissionRead, Name: "View SiteCreator project and capability metadata"},
 			{Code: PermissionWrite, Name: "Manage SiteCreator Agent profiles, sessions and runs"},
+			{Code: PermissionBlueprintApprove, Name: "Approve versioned Experience Blueprint candidates"},
 		},
 	}
 }
@@ -281,6 +307,9 @@ func (m *Module) Register(reg module.Registrar) error {
 		return err
 	}
 	if err := m.registerContentRoutes(reg); err != nil {
+		return err
+	}
+	if err := m.registerExperienceRoutes(reg); err != nil {
 		return err
 	}
 	return m.registerAgentRuntimeRoutes(reg)

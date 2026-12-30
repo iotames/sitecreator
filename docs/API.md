@@ -86,6 +86,12 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 - 端点：`GET/POST /content/types`；`GET/POST /content/entries`（`content_type`、`status` 过滤）；`GET /content/entry?key=`；`PUT /content/entry/draft`（`key`、`expected_revision`、可选 `content_type_version`、`payload`）；`GET /content/entry/revisions?key=`、`/revision?key=&number=`、`/diff?key=&from=&to=`；`POST /content/entry/restore`、`/transition`、`/schedule`；`GET /content/entry/history?key=`；`POST /content/scheduled/publish`；`GET/POST/DELETE /content/relations`；`GET/POST /content/terms`、`/content/entry/terms`；`GET /content/locales?key=`、`POST /content/locales/variant|review|approve`、`GET /content/locales/resolve?key=&locale=`；`POST /content/assets`（base64 上传，上限 32 MiB 请求体）、`GET/DELETE /content/assets/{assetID}`、`PUT .../rights`、`GET .../content?use=preview|production`、`GET/POST/DELETE .../references`、`GET/POST .../renditions`、`GET .../audit`。
 - 错误映射：`ErrNotFound`→404、`ErrDuplicateKey`/`ErrRevisionConflict`→409、`ErrInvalid`/`ErrScopeDenied`/`ErrLocaleInvalid`/`ErrTransitionDenied`→422、`ErrRightsBlocked`→403。
 
+### Blueprint 接口规则（P3）
+
+- 前缀 `/api/sitecreator/projects/{project}/blueprints`；项目由组合根绑定（不一致 404）。读需 `sitecreator.factory.read`，写需 `sitecreator.factory.write`；写请求需 CSRF/同源并记审计 `sitecreator.blueprint.*`。
+- 端点：`POST /blueprints`（`{ "blueprint": {...}, "from_version": 0, "note": "" }`，Blueprint 的 `project_key` 必须等于路径项目，校验 Schema 2020-12 与业务完整性，重复最新 digest 返回 409）；`GET /blueprints?experience=`；`GET /blueprints/latest?experience=`；`GET /blueprints/{version}?experience=`；`GET /blueprints/{version}/summary?experience=`（警告/未解决假设/缺失证据/是否已批准/治理历史）；`GET /blueprints/{version}/records?experience=`；`POST /blueprints/{version}/reviews?experience=`（`digest`、`decision`=approve|reject|request_changes|comment、`reason`、`policy_version`）。
+- 批准只允许持有 EasyAdmin 权限 `sitecreator.blueprint.approve` 的人类会话；`digest` 必须匹配精确候选版本（否则 409）。未授权批准返回 403。
+
 ### Agent Runtime 接口规则
 
 - Profile/Session/Run 接口复用 EasyAdmin 会话：只读需要 `sitecreator.factory.read`，写入需要 `sitecreator.factory.write`；未认证返回 401，无权限返回 403。写请求必须携带 `X-Requested-With: fetch` 并提供同源 `Origin`/`Referer`。

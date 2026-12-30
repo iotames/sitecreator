@@ -230,7 +230,7 @@ TaskLink -> EasyAdmin Task Center
 
 ### Experience Blueprint 版本与审批（P3 落地，2026-12-29）
 
-- 当前持久化形态：`BlueprintRepository` 端口 + `MemoryRepository`（进程内，版本号从 1 递增，同最新 digest 的候选拒绝为 `ErrBlueprintDuplicate`）。尚未落 SQL 表；接入持久化时按 `BlueprintVersion` 字段建表（project_key + experience_key + version 唯一，digest 唯一索引，blueprint JSON 不可变）。
+- 持久化（2026-12-30）：`internal/experiencestore.Store` 实现 `experience.BlueprintRepository`（`sc_blueprint_version`：project_key + experience_key + version 主键，版本号在事务内按 MAX+1 递增，同最新 digest 候选拒绝为 `ErrBlueprintDuplicate`，blueprint JSON 不可变）与 `experience.GovernanceStore`（`sc_blueprint_governance` 只追加）；`db/migrations/sqlite/0004_blueprint.sql` 为脚本源。`MemoryRepository` 仍保留用于领域层测试。HTTP API 见 `apps/factory/experience_http.go`（`/api/sitecreator/projects/{project}/blueprints...`），批准需平台权限 `sitecreator.blueprint.approve`。
 - 治理：`BlueprintGovernance` 只追加记录（ID/Project/Experience/Version/Digest/Decision/Actor(JSON)/Reason/PolicyVersion/CreatedAt）；approve 事实仅来自人类 `blueprint-approver`，审批有效性 = 精确 version + digest。
 - 版本语义：编辑一律 `CreateCandidate` 生成新版本；旧版本审批历史保留但只对旧版本生效；`candidate` 状态不因存在旧审批而变为已批准。
 ### 通用内容、素材与工作流（P4 落地，2026-12-29）

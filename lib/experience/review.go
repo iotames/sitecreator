@@ -70,18 +70,33 @@ func CanApproveBlueprint(actor Actor) bool {
 	return false
 }
 
+// GovernanceStore 是 Blueprint 治理记录的持久化端口（只追加）。
+type GovernanceStore interface {
+	NextGovernanceSequence(ctx context.Context) (int, error)
+	AppendGovernance(ctx context.Context, record GovernanceRecord) error
+	ListGovernance(ctx context.Context, projectKey, experienceKey string) ([]GovernanceRecord, error)
+}
+
 // BlueprintGovernance 记录只追加的审查与审批，并校验审批绑定精确版本与 Digest。
 type BlueprintGovernance struct {
 	mu      sync.Mutex
 	repo    BlueprintRepository
+	store   GovernanceStore
 	records map[string][]GovernanceRecord
 	now     func() time.Time
 	seq     int
 }
 
-// NewBlueprintGovernance 创建治理服务。
+// NewBlueprintGovernance 创建治理服务（进程内历史）。
 func NewBlueprintGovernance(repo BlueprintRepository) *BlueprintGovernance {
 	return &BlueprintGovernance{repo: repo, records: make(map[string][]GovernanceRecord), now: time.Now}
+}
+
+// NewBlueprintGovernanceWithStore 使用持久化治理历史。
+func NewBlueprintGovernanceWithStore(repo BlueprintRepository, store GovernanceStore) *BlueprintGovernance {
+	service := NewBlueprintGovernance(repo)
+	service.store = store
+	return service
 }
 
 // Review 追加一条审查记录。approve 决定要求人类具备 blueprint-approver 角色。
@@ -117,9 +132,19 @@ func (g *BlueprintGovernance) Review(ctx context.Context, actor Actor, projectKe
 	if err := ctx.Err(); err != nil {
 		return GovernanceRecord{}, err
 	}
-	g.seq++
+	var seq int
+	if g.store != nil {
+		next, err := g.store.NextGovernanceSequence(ctx)
+		if err != nil {
+			return GovernanceRecord{}, err
+		}
+		seq = next
+	} else {
+		g.seq++
+		seq = g.seq
+	}
 	record := GovernanceRecord{
-		ID:            fmt.Sprintf("bg-%d", g.seq),
+		ID:            fmt.Sprintf("bg-%d", seq),
 		ProjectKey:    projectKey,
 		ExperienceKey: experienceKey,
 		Version:       version,
@@ -130,6 +155,12 @@ func (g *BlueprintGovernance) Review(ctx context.Context, actor Actor, projectKe
 		PolicyVersion: policyVersion,
 		CreatedAt:     g.now().UTC(),
 	}
+	if g.store != nil {
+		if err := g.store.AppendGovernance(ctx, record); err != nil {
+			return GovernanceRecord{}, err
+		}
+		return record, nil
+	}
 	key := blueprintRepoKey(projectKey, experienceKey)
 	g.records[key] = append(g.records[key], record)
 	return record, nil
@@ -137,6 +168,13 @@ func (g *BlueprintGovernance) Review(ctx context.Context, actor Actor, projectKe
 
 // Records 返回某个 Experience 的只追加治理历史。
 func (g *BlueprintGovernance) Records(projectKey, experienceKey string) []GovernanceRecord {
+	if g.store != nil {
+		items, err := g.store.ListGovernance(context.Background(), projectKey, experienceKey)
+		if err != nil {
+			return nil
+		}
+		return items
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	items := g.records[blueprintRepoKey(projectKey, experienceKey)]

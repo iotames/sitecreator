@@ -15,6 +15,9 @@ const contentCoreScript = "0001_content_core.sql"
 type embeddedSQLSource struct{}
 
 func (embeddedSQLSource) SQL(name string) (string, error) {
+	if name != contentCoreScript {
+		return "", fmt.Errorf("unknown SQL script %q", name)
+	}
 	data, err := fs.ReadFile(migrations.SQLite, "sqlite/"+name)
 	if err != nil {
 		return "", fmt.Errorf("contentstore: read SQL script %q: %w", name, err)

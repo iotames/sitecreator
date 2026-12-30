@@ -7,7 +7,7 @@
 | P0 | 平台架构和基础 | Go 入口/组合、EasyAdmin、嵌套 Go 服务、Agent 基础契约、通用 Experience Kind/Blueprint 基础、CI 和审计基线 | B2B 产品目录画像和初始证据 | SITECREATOR_* |
 | P1 | 持久化 Agent Runtime | Executor、Session/Event、Dispatcher、权限、幂等、任务/审计集成、恢复、MCP | 扫描、Blueprint、CMS 和 QA 的 Agent 角色与受治理工作 | `docs/done/P1_AGENT_RUNTIME_DESIGN_PLAN.md`（已验收归档） |
 | P2 | 多源发现 | Web/文档/仓库/API 检查、安全采集、证据图和发现项 | Jianye 完整路由/产品/素材/交互/声明清单 | `docs/done/P2_DISCOVERY_DESIGN_PLAN.md`（已验收归档） |
-| P3 | Experience Blueprint | 目标、Audience、Journey、IA、领域模型、Design System、集成、质量和审批 | 已批准 Jianye B2B 发现/询盘 Blueprint | `docs/plan/P3_BLUEPRINT_DESIGN_PLAN.md`（领域层已验收，接入待办） |
+| P3 | Experience Blueprint | 目标、Audience、Journey、IA、领域模型、Design System、集成、质量和审批 | 已批准 Jianye B2B 发现/询盘 Blueprint | `docs/done/P3_BLUEPRINT_DESIGN_PLAN.md`（已验收归档） |
 | P4 | 内容、素材和工作流 | JSON Schema 内容、Revision、关系、本地化、素材权利/来源、编辑和表单工作流 | 面料目录、服装应用、公司声明和寄样申请 | `docs/done/P4_CONTENT_DESIGN_PLAN.md`（已验收归档） |
 | P5 | 动态 Runtime 与编辑 | Runtime Manifest、可重载 Go Template、原生 ESM Editor、Component Registry、共享 Renderer、审批与不可变 Release | 无需编译保存即预览的 Jianye 页面与工作流 | `docs/done/P5_RUNTIME_DESIGN_PLAN.md`（已验收归档） |
 | P6 | 集成、质量和交付 | Connector、Webhook/Sync、功能/视觉/无障碍/数据/安全/SEO QA、不可变 Release、Deploy、Rollback | 完整 QA 和 Release Candidate；未经授权不得公开发布 | `docs/plan/P6_QUALITY_RELEASE_DESIGN_PLAN.md`（领域层已验收，接入待办） |
