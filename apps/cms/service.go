@@ -26,6 +26,11 @@ func (m *Module) prepare(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("cms: 读取站点初始内容: %w", err)
 	}
+	for index := range pages {
+		if err := m.validatePageComposition(pages[index].Route, &pages[index]); err != nil {
+			return fmt.Errorf("cms: 初始页面 %s 组合无效: %w", pages[index].Route, err)
+		}
+	}
 	created, err := m.store.Seed(ctx, m.siteKeyValue(), site, pages, "seed")
 	if err != nil {
 		return fmt.Errorf("cms: 灌入站点初始内容: %w", err)
@@ -56,47 +61,18 @@ func (m *Module) refreshPreviewFiles(ctx context.Context, projectKey string) (bo
 	if err := rendering.ExportContent(siteDir, site.Document, pages); err != nil {
 		return false, err
 	}
-	if err := rendering.RenderStatic(ctx, siteDir, filepath.Join(siteDir, "dist")); err != nil {
+	if err := rendering.RenderStaticWithComponents(ctx, siteDir, filepath.Join(siteDir, "dist"), m.components); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
 func (m *Module) rendererFor(ctx context.Context, projectKey string) (*rendering.Renderer, error) {
-	site, err := m.store.GetSite(ctx, projectKey)
+	runtime, err := m.workspaceRuntime(ctx, projectKey)
 	if err != nil {
 		return nil, err
 	}
-	pages, err := m.store.AllPages(ctx, projectKey)
-	if err != nil {
-		return nil, err
-	}
-	m.annotateCollections(ctx, projectKey, pages)
-	summaries, err := m.store.ListPages(ctx, projectKey)
-	if err != nil {
-		return nil, err
-	}
-	signature, err := m.rendererSignature(projectKey, site.Version, summaries)
-	if err != nil {
-		return nil, err
-	}
-	m.renderMu.RLock()
-	if m.renderer != nil && m.renderSignature == signature {
-		renderer := m.renderer
-		m.renderMu.RUnlock()
-		return renderer, nil
-	}
-	m.renderMu.RUnlock()
-
-	renderer, err := rendering.LoadWithContent(m.siteDirValue(), site.Document, pages)
-	if err != nil {
-		return nil, err
-	}
-	m.renderMu.Lock()
-	m.renderer = renderer
-	m.renderSignature = signature
-	m.renderMu.Unlock()
-	return renderer, nil
+	return runtime.renderer, nil
 }
 
 func (m *Module) rendererSignature(projectKey string, siteVersion int64, pages []cmsstore.PageSummary) (string, error) {

@@ -17,15 +17,40 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 |---|---|---|---|
 | GET | /api/sitecreator/factory/status | 平台模块就绪状态和目录数量 | 已实现 |
 | GET | /api/sitecreator/agent/tools | 已注册 Agent Tool 定义（排序后） | 已实现；当前 Registry 默认为空 |
-| GET | /api/sitecreator/agent/executors | 已注册 Executor 能力目录 | 已实现；当前未注册真实 Provider |
+| GET | /api/sitecreator/agent/executors | 已注册 Executor 能力目录 | 已实现；组合根注册 `codex.cli` |
 | GET | /api/sitecreator/experience/kinds | 技术中立的 Experience Kind 目录 | 已实现 |
+| GET | /api/sitecreator/agent/profiles | 列出当前项目的 Agent Profile | 已实现 |
+| POST | /api/sitecreator/agent/profiles | 创建 Profile：`{ "key", "role", "executor_key", "policy_ref?", "config?" }` | 已实现 |
+| GET | /api/sitecreator/agent/sessions | 列出当前项目的 Agent Session | 已实现 |
+| POST | /api/sitecreator/agent/sessions | 创建 Session：`{ "profile_id", "summary?" }` | 已实现 |
+| GET | /api/sitecreator/agent/runs | 列出指定 Session 的 Run（`?session_id=&limit=1..200`） | 已实现 |
+| POST | /api/sitecreator/agent/runs | 提交 Run：`{ "session_id", "prompt" }`，返回 `task_no` 与 `run_id` | 已实现 |
+| GET | /api/sitecreator/agent/runs/{taskNo} | 读取 Run 的 TaskLink 与最近 200 条事件 | 已实现 |
+| POST | /api/sitecreator/agent/runs/{taskNo}/retry | 应用层重试终态 Run，创建新 Run/TaskLink/task row | 已实现 |
+| POST | /api/sitecreator/agent/mcp | MCP 2026-07-28 JSON-RPC 2.0 端点：`initialize` / `ping` / `tools/list` / `tools/call` / `notifications/*` | 已实现 |
+| GET | /api/sitecreator/projects/{project}/sources | 列出当前项目的参考来源登记 | 已实现 |
+| POST | /api/sitecreator/projects/{project}/sources | 登记项目级来源：`source_key`、`source_type`、`uri`、`authorization_state`、`capture_mode`、`allowed_hosts`、`limits`、`notes` | 已实现 |
+| GET | /api/sitecreator/projects/{project}/sources/{sourceKey} | 读取指定来源登记 | 已实现 |
+| GET | /api/sitecreator/projects/{project}/sources/{sourceKey}/captures | 列出该来源的证据 Capture | 已实现 |
+| POST | /api/sitecreator/projects/{project}/sources/{sourceKey}/captures | 上传并创建不可变证据 Capture（multipart `file` 与 `location`、`mime`、`extractor_version`、`rights_state`、`retain_until`、`legal_hold` 等元数据） | 已实现 |
+| GET | /api/sitecreator/projects/{project}/sources/{sourceKey}/captures/{captureID} | 读取 Capture 元数据 | 已实现 |
+| GET | /api/sitecreator/projects/{project}/sources/{sourceKey}/captures/{captureID}/content | 读取 Capture 原始内容 | 已实现 |
+| DELETE | /api/sitecreator/projects/{project}/sources/{sourceKey}/captures/{captureID} | 删除 Capture（保留期、法律保全或仍被引用时返回 409） | 已实现 |
+| GET | /api/sitecreator/projects/{project}/sources/{sourceKey}/captures/{captureID}/assets | 列出 Capture 证据资产 | 已实现 |
+| POST | /api/sitecreator/projects/{project}/sources/{sourceKey}/captures/{captureID}/assets | 创建证据资产 | 已实现 |
+| GET | /api/sitecreator/projects/{project}/sources/{sourceKey}/captures/{captureID}/findings | 列出证据发现项 | 已实现 |
+| POST | /api/sitecreator/projects/{project}/sources/{sourceKey}/captures/{captureID}/findings | 创建证据发现项与稳定锚点 | 已实现 |
+| GET | /api/sitecreator/projects/{project}/sources/{sourceKey}/edges | 列出来源 CrawlEdge | 已实现 |
+| POST | /api/sitecreator/projects/{project}/sources/{sourceKey}/edges | 创建来源 CrawlEdge | 已实现 |
 | GET | /api/sitecreator/cms/sites | 列出 CMS 管理的站点摘要 | 已实现 |
 | GET | /api/sitecreator/cms/site | 读取站点设置与当前版本 | 已实现 |
-| PUT | /api/sitecreator/cms/site | 更新站点名称、语言、导航等设置 | 已实现 |
+| PUT | /api/sitecreator/cms/site | 更新站点名称、语言、导航、`design_tokens` 等设置 | 已实现 |
+| GET | /api/sitecreator/cms/components | 返回显式注册的组件与 Section 契约目录（`components` / `sections`，含属性 JSON Schema 与无障碍/响应式元数据） | 已实现 |
 | GET | /api/sitecreator/cms/pages | 列出站点页面摘要 | 已实现 |
 | GET | /api/sitecreator/cms/page | 按 `route` 读取页面文档 | 已实现 |
-| PUT | /api/sitecreator/cms/page | 保存页面文档并生成新版本 | 已实现 |
+| PUT | /api/sitecreator/cms/page | 保存页面文档并生成新版本；含 `composition` 时按组件 Registry 校验（非法组件/属性返回 422） | 已实现 |
 | GET | /api/sitecreator/cms/page/revisions | 查询页面历史版本（最多 50 条） | 已实现 |
+| GET | /api/sitecreator/cms/page/revision | 读取指定版本页面文档（`project`、`route`、`version`） | 已实现 |
 | POST | /api/sitecreator/cms/page/restore | 将页面恢复到指定历史版本并生成新版本 | 已实现 |
 | GET | /api/sitecreator/cms/preview | 可视化装修预览：用公开站点同一 Renderer 渲染页面并插入文本块定位注释 | 已实现 |
 | GET | /api/sitecreator/cms/preview/static/{path} | 预览只读静态资源代理（限定在站点 `static/` 目录） | 已实现 |
@@ -40,6 +65,12 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 | GET | /api/sitecreator/cms/content/entry | 按 `route` 读取条目：标题、摘要、白名单结构化字段、`created`、`deletable` / `delete_block_reason` | 已实现 |
 | PUT | /api/sitecreator/cms/content/entry | 更新条目：`{ "base_version": n, "title": "...", "description": "...", "fields": { "<key>": "..." } }`；未知字段 422，旧版本 409 | 已实现 |
 | DELETE | /api/sitecreator/cms/content/entry | 删除产品/产品分类/文章条目（同步页面记录、清单路由与镜像模板，公开站随之下线）；单页与站点导航引用的条目返回 422 | 已实现 |
+| GET | /api/sitecreator/cms/releases | 列出发布版本（状态、摘要、站点版本、页数、审批与发布时间、`active` 标记）与当前 `active_release_id` | 已实现 |
+| POST | /api/sitecreator/cms/releases | 将当前工作区草稿固化为不可变 Release 快照（`releases/<sha256>`）并登记为待审批（`pending`） | 已实现 |
+| POST | /api/sitecreator/cms/releases/{id}/approve | 批准待审批发布版本（记录人类操作者与备注） | 已实现 |
+| POST | /api/sitecreator/cms/releases/{id}/reject | 拒绝待审批发布版本（记录原因；同一快照可重新提交） | 已实现 |
+| POST | /api/sitecreator/cms/releases/{id}/publish | 发布已批准版本：公开站点与 `/static/` 切换为该不可变快照，旧 published 版本归档 | 已实现 |
+| POST | /api/sitecreator/cms/releases/{id}/rollback | 回滚到曾发布过的历史版本（重新激活其快照） | 已实现 |
 | GET | /api/sitecreator/agent-chat/status | 探测本机 `codex` CLI 是否可用及版本（`available`、`version`、`reason`） | 已实现 |
 | GET | /api/sitecreator/agent-chat/sessions | 列出当前项目最近的智能助手会话（`project`、`limit`≤100） | 已实现 |
 | POST | /api/sitecreator/agent-chat/session | 创建会话 `{ "title": "..." }` | 已实现 |
@@ -47,6 +78,22 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 | POST | /api/sitecreator/agent-chat/message | 发送消息并启动一次运行 `{ "session_id", "text", "context": { "tab", "route", "locale", "page_title", "selected" } }`；已有运行中任务返回 409 | 已实现 |
 | POST | /api/sitecreator/agent-chat/cancel | 取消运行 `{ "run_id" }`（终止 Codex 进程树） | 已实现 |
 | POST | /api/sitecreator/agent-chat/rollback | 回滚运行的站点文件与 CMS 快照 `{ "run_id" }`；快照不可用或运行中返回 409 | 已实现 |
+
+### Agent Runtime 接口规则
+
+- Profile/Session/Run 接口复用 EasyAdmin 会话：只读需要 `sitecreator.factory.read`，写入需要 `sitecreator.factory.write`；未认证返回 401，无权限返回 403。写请求必须携带 `X-Requested-With: fetch` 并提供同源 `Origin`/`Referer`。
+- Project 由组合根配置绑定，Actor 只取认证 Principal 的用户名，忽略客户端伪造的身份或项目字段；请求体限制 1 MiB 且拒绝未知字段。
+- `POST /profiles` 仅允许已注册 Executor（`executor_key`），当前为 `codex.cli`；同名 Profile 返回 409。`POST /sessions` 要求启用中的 Profile。`POST /runs` 为异步提交，立即返回 `task_no` 与 `run_id`，通过 `GET /runs/{taskNo}` 查询 TaskLink 与事件。
+- `POST /runs/{taskNo}/retry` 仅允许 `failed`、`cancelled` 或 `interrupted` 的 Run，复制原始不可变请求并创建新 Run ID、请求事件、TaskLink 与任务行；非终态或已有运行冲突返回 409。
+- 大模型输出超过 64 KiB 时写入 `AgentCheckpoint`，终态事件保留截断输出与 `checkpoint_id`/`checkpoint_sequence`；写操作审计动作前缀为 `sitecreator.agent.*`。
+
+### MCP 接口规则
+
+- 端点 `POST /api/sitecreator/agent/mcp` 是无状态 JSON-RPC 2.0（MCP Streamable HTTP 的 JSON 响应模式），固定协议基线 `2026-07-28`：`initialize` 的 `protocolVersion` 必须等于该版本，后续请求若携带 `MCP-Protocol-Version` 头也必须一致，否则返回 JSON-RPC `-32602` 并在 `error.data.supported` 列出受支持版本。
+- 认证复用 EasyAdmin 会话 Cookie，未认证 401；端点和 `tools/list` 需要 `sitecreator.factory.read`，无权限 403；请求 `Content-Type` 必须为 `application/json`（否则 415）；携带 `Origin`/`Referer` 时必须同源（否则 403），非浏览器 MCP 客户端可不带这两个头。
+- `tools/list` 只发布启动时冻结的 Tool Registry 中已注册的 Tool（`name`、`description`、`inputSchema`、`outputSchema?`、`annotations` 与 `_meta.sitecreator` 的版本/Effect/是否需审批）；默认 Registry 为空，不暴露隐藏或未受限能力。
+- `tools/call` 参数：`{ "name", "arguments", "_meta": { "sitecreator": { "session_id", "run_id?", "idempotency_key?", "approval_token?" } } }`。`session_id` 必填且必须属于组合根绑定的当前项目并处于 `active` 状态；`run_id` 省略时取 `mcp:<session_id>`。Actor 只取认证 Principal 用户名，调用统一进入中央 Dispatcher（权限策略、一次性审批、幂等、审计与 `tool.call`/`tool.result`/`tool.failed` 事件）。
+- 错误约定：未知方法 `-32601`；未知 Tool、缺少/无效 `session_id`、请求体不是单个 JSON 对象等参数错误 `-32602`；`tools/call` 的策略拒绝、缺少幂等键、审批令牌无效等执行错误返回 `result.isError=true`，并在 `_meta.sitecreator.error_code` 给出 `POLICY_DENIED`、`APPROVAL_REQUIRED`、`IDEMPOTENCY_CONFLICT` 等代码。请求体上限 1 MiB；单个工具结果超过 256 KiB 显式报错。
 
 ### 智能助手接口规则
 
@@ -59,12 +106,13 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 
 ### CMS 接口规则
 
-- 所有 CMS 接口复用 EasyAdmin 会话：只读接口需要 `sitecreator.cms.read`，更新与恢复需要 `sitecreator.cms.write`；未认证返回 401，无权限返回 403。
+- 所有 CMS 接口复用 EasyAdmin 会话：只读接口需要 `sitecreator.cms.read`，更新与恢复需要 `sitecreator.cms.write`，提交发布候选需要 `sitecreator.cms.write`，审批（批准/拒绝）、发布上线与回滚需要 `sitecreator.cms.publish`；未认证返回 401，无权限返回 403。
 - `project` 查询参数缺省为 `SITECREATOR_SITE_KEY`（默认 `jianyetextiles`）。页面接口必须提供 `route`，路由按渲染层规则规范化。
 - 更新请求体为 `{ base_version: <当前版本>, document: <完整文档> }`。版本不匹配返回 409 和 `error.details.current_version`；客户端必须刷新后再合并修改。
 - `PUT`/`POST` 写请求必须携带 `X-Requested-With: fetch`，并提供与服务同源的 `Origin` 或 `Referer`，否则返回 403。
 - 页面更新和恢复在事务内递增版本并追加不可变历史；响应中的 `preview_updated` 表示内容文件与 `dist/` 静态预览是否同步成功。同步失败不撤销已提交的数据库版本，公开站点仍直接读取数据库内容。
 - 页面摘要字段包括 `route`、`title`、`template`、`version`、`updated_at`、`updated_by`；完整页面文档包含标题、摘要、模板、有序 `sections`；镜像页面另带 `mirror: { template, text_blocks[] }`（文本块字段 `key`、`label`、`original`、`value`、`translations`），站点文档可带 `mirror_blocks[]`（页头/页脚全局文案，字段同文本块）。文本块 `key` 必须非空且不重复，单页不超过 5000 条，单条文本不超过 20000 字符，翻译只支持 `en-US` 与 `zh-CN`。
+- 结构化页面：`PageContent.composition` 为可选 `{ page_key, sections[] }`，Section 节点含 `key`、`component_key`、`component_version`、`props` 与 `slots`。`GET /api/sitecreator/cms/components` 返回组件与 Section 契约目录；保存时服务端按 Registry 校验组件存在性、版本兼容性、属性 JSON Schema、Slot 允许的组件与深度（未知组件或非法属性返回 422）。`cmsstore` 额外限制 `page_key` ≤ 300 字符、顶层 Section ≤ 500、节点总数 ≤ 2000。存在 `composition` 的页面在公开站点、`/api/sitecreator/cms/preview` 与 `dist/` 走同一组合渲染路径，并注入 `site.design_tokens` CSS 变量。`GET /api/sitecreator/cms/page/revision?project=&route=&version=` 返回精确历史版本的 `version`、`document`、`created_at`、`created_by`，供修订对比使用。
 - 可视化装修预览：`GET /api/sitecreator/cms/preview?project=&route=&locale=` 与公开站点共用同一 Renderer，仅在文本块前插入 `<!--cms:<hex(key)>-->` 定位注释（`key` 的 UTF-8 字节十六进制，不写入属性值）；响应带 `Cache-Control: no-store`、`X-Content-Type-Options: nosniff` 与 CSP `script-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'`，并剥离页面 `<script>`；页面内 `/static/` 引用改写为同源 `/api/sitecreator/cms/preview/static/{path}`。公开站点渲染不插入定位注释。静态代理只读，仅暴露 `<siteDir>/static` 下文件并拒绝路径穿越。`locale` 缺省为站点默认语言，仅接受站点已启用语言。
 - 图片槽位与素材库：普通槽位 `key` 为模板中的原始图片路径（如 `/static/source/cc/cc0843….svg`），品牌聚合槽位为 `brand:logo` 与 `brand:favicon`；槽位绑定存于站点文档 `asset_slots: { <slot_key>: <素材 URL> }`，随站点版本、修订、快照与静态导出同步，绑定走站点乐观锁并返回新站点记录。`GET /api/sitecreator/cms/asset-slots` 返回 `key`、`kind`（`logo`/`favicon`/`image`/`background`）、`label`、`uses`、`page_count`、`pages[]`、`current_url`、`asset`（绑定到素材库时）。`PUT` 请求体 `{ "slot_key": "...", "asset_id": <id 或 0> }`。上传限 8 MB，`http.DetectContentType` 仅接受 `image/png`、`image/jpeg`、`image/webp`、`image/gif`，不接受 SVG；文件写入 `<siteDir>/static/uploads/<sha256>.<ext>`，同项目同内容重复上传复用已有记录（`created=false`），非法类型/大小返回 422 且 `error.details.fields.file` 给出原因；删除被引用素材返回 409 `SITECREATOR_CMS_ASSET_IN_USE` 并附 `details.slots`。写接口审计事件为 `sitecreator.cms.slot.update`、`sitecreator.cms.asset.upload`、`sitecreator.cms.asset.delete`。
 - 内容集合与条目：条目就是 `sc_cms_page` 页面记录，不另存第二份事实源；路由归属为产品 `/product/*`、产品分类 `/product-category/*`、文章 `/blog/*`（或博客索引模板解析出的文章路由）、其余为单页。`GET /content/entries` 支持 `collection`（`products` / `product-categories` / `articles` / `pages`）、`q`（标题或路由）、`page` 与 `page_size`（默认 50，最大 200），返回 `items/total/page/page_size`；列表项含 `thumbnail`（模板首个非 SVG/非 Logo 内容图，已应用素材槽位绑定，前端经预览静态代理加载）。`PUT /content/entry` 只允许修改标题、摘要/SEO 描述与 `fields` 白名单 key（`fields` 键来自条目详情），同步旧值相同的翻译文本；仅修改“产品名称/分类名称”字段时同步页面标题前缀，保证名称字段下次仍可识别；保存走 `sc_cms_page` 乐观锁并触发公开站与 `dist/` 同步。`POST /content/entries` 校验 `slug`（小写字母、数字、连字符），从同集合已有页面克隆模板与文本块、重写文本块 key 前缀并写入 `runtime-manifest.json`，失败回滚模板与清单；`DELETE /content/entry` 同时移除页面记录、清单路由和 `templates/mirror/` 下对应模板（多路由共用模板时只移除路由，不删模板文件），并清理 `sc_cms_created_page` 标记；`pages` 集合（首页、关于、联系等）与站点导航引用的条目禁止删除并返回 422 及 `fields.route` 原因。写接口审计事件为 `sitecreator.cms.content.create`、`sitecreator.cms.content.update`、`sitecreator.cms.content.delete`。
@@ -72,13 +120,16 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 - 集合模板层：`GET /api/sitecreator/cms/template-groups?project=` 返回集合模板组（`collection`、`name`、`member_count`、`blocks[]`（`key/label/kind/depth/anchors/page_count/member_count/disabled/order`）、`text_blocks[]`（`key/label/original/value/translations/page_count/override_count/customized`））；`PUT /api/sitecreator/cms/template-group?project=` 请求体 `{base_version, collection, disabled_blocks: [key...], text_blocks: [{key,label,original,value,translations}]}`，按实时扫描校验 key、写站点文档 `template_groups[]`（复用站点乐观锁与修订，空配置自动移除），审计 `sitecreator.cms.template.update` 并刷新预览与 `dist/`。渲染时先按 `disabled` 区块锚点原始字节区间移除元素，再按“单页覆盖 ＞ 模板共享 ＞ 页面原文”解析模板文案；产品名称、规格等数据字段不进入模板共享文案。
 - WebUI 并列菜单：`/sitecreator/cms`（“站点装修”，菜单“SiteCreator / 站点装修”，旧入口 `/sitecreator/cms/visual` 302 跳转）含页面装修（可视化 / 表单 / JSON 共用同一份草稿、脏状态与保存编排）、品牌与全局、素材库、站点设置、智能助手五个域；`/sitecreator/data`（“数据管理”，菜单“SiteCreator / 数据管理”）独立承载结构化条目 CRUD，列表含缩略图、搜索、`page/page_size` 分页（默认 12 条/页，可切 24/48）。页面装修顶部“结构化内容：<集合> →”跳转数据管理并定位条目，数据管理“在站点装修中打开此页面 →”跳回 `/sitecreator/cms?route=...&view=visual`；带 `project` / `route` / `collection` / `entry` 的深链刷新后还原；素材选择器为页面装修与品牌与全局共用的原生弹窗。
 「智能助手」标签（`?tab=agent`）提供会话列表、消息流、运行事件时间线、变更清单与最终回复、取消运行、回滚本次改动；改动清单为空但存在 CMS 快照时显示“CMS 内容已修改（可回滚）”，已回滚运行显示绿色“本次运行已回滚”提示并隐藏回滚按钮。
+- 发布与审批：`POST /api/sitecreator/cms/releases` 把工作区站点内容、模板与静态资源固化到 `<siteDir>/releases/<sha256>/`（含 `release-manifest.json` 记录 `runtime_version`、`component_contracts`、`site_version`、`page_count`）；经 `pending → approved → published`（`rejected` 可重提，旧 `published` 转 `archived`）后公开站点与 `/static/` 才读取该快照。保存草稿只改工作区，不影响已发布版本；无 active Release 时公开站点直出工作区（开发直出模式）。`GET /api/sitecreator/cms/site` 与 `PUT` 响应附带 `active_release`；写操作审计 `sitecreator.cms.release.{create,approve,reject,publish,rollback}`。
+- 来源登记：路径中的 `project` 必须等于组合根绑定的当前项目，否则返回 404；读取需 `sitecreator.factory.read`，写入需 `sitecreator.factory.write`，写请求校验 CSRF/同源并审计 `sitecreator.source.create`。`POST` 会规范化 scheme/host、去除 fragment、空路径补 `/`，拒绝 URL 内嵌凭证、本机/私网字面地址与非 http(s) 的网站目标；`allowed_hosts` 自动补齐起始域及其 `www` 变体，采集限额缺省为 `max_pages=30`、`max_depth=2`、`max_assets=500`、`timeout_ms=20000`、单页 8 MiB、单资源 32 MiB、总量 512 MiB。重复 `source_key` 返回 409，校验失败返回 422，持久化在 `sc_reference_source`。DNS 解析后的私网/重定向拒绝仍由采集器在建立连接前执行。
+- 证据与多源适配：captures/content/assets/findings/edges 接口同样要求项目匹配、`sitecreator.factory.read`/`sitecreator.factory.write` 权限、写请求 CSRF/同源校验与写审计。Capture 创建后不可修改；上传内容按 SHA-256 内容寻址保存并去重，受来源限额与 EasyAdmin 存储限额约束；删除处于保留期、法律保全或仍被资产/Finding 引用的 Capture 返回 409，权利状态禁止保存返回 422。`lib/discovery/adapters` 以库契约形式提供文档、仓库快照、OpenAPI/JSON Schema 与数据集适配器（先把外部快照转换为 Capture/Finding/锚点再经证据服务持久化），不新增独立 HTTP 路由。
 
 ## 三、规划中的 API 分组
 
 | 领域 | 代表性分组 | 范围 |
 |---|---|---|
 | Project | /api/sitecreator/projects | 组织/工作区/项目、状态、工作目录 |
-| Sources | /api/sitecreator/projects/{project}/sources | 参考 URL、仓库、文档、API 描述和上传来源 |
+| Sources | /api/sitecreator/projects/{project}/sources | 已实现来源登记、证据 Capture/Asset/Finding/CrawlEdge 接口与多源适配器库；检查任务编排与定时巡检待实施 |
 | Discovery | /api/sitecreator/projects/{project}/inspections | 扫描任务、快照、关系图、发现项和证据 |
 | Blueprint | /api/sitecreator/experiences/{experience}/blueprints | Candidate、Version、Diff、Review、Approval |
 | Packs | /api/sitecreator/packs | Pack 发现、兼容性、项目绑定和迁移 |

@@ -18,6 +18,7 @@ var tableSpecs = []db.TableSpec{
 	{Table: "sc_cms_page_revision", CreateScript: "sqlite/sitecreator/cms_page_revision.sql", IndexScript: "sqlite/sitecreator/cms_page_revision_idx.sql"},
 	{Table: "sc_cms_asset", CreateScript: "sqlite/sitecreator/cms_asset.sql", IndexScript: "sqlite/sitecreator/cms_asset_idx.sql"},
 	{Table: "sc_cms_created_page", CreateScript: "sqlite/sitecreator/cms_created_page.sql"},
+	{Table: "sc_cms_release", CreateScript: "sqlite/sitecreator/cms_release.sql", IndexScript: "sqlite/sitecreator/cms_release_idx.sql"},
 }
 
 type embeddedSQLSource struct{}

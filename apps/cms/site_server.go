@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iotames/sitecreator/internal/cmsstore"
 	"github.com/iotames/sitecreator/lib/rendering"
 )
 
@@ -69,7 +70,7 @@ func (h *publicSiteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.serveStatic(w, r)
 		return
 	}
-	renderer, err := h.module.rendererFor(r.Context(), h.module.siteKeyValue())
+	runtime, err := h.module.publicRuntime(r.Context())
 	if err != nil {
 		if h.module.logger != nil {
 			h.module.logger.Error("加载公开站点渲染器失败", "error", err)
@@ -77,8 +78,26 @@ func (h *publicSiteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Site temporarily unavailable", http.StatusServiceUnavailable)
 		return
 	}
+	resolved, err := runtime.resolver.Resolve(rendering.ResolveRequest{
+		Host:        r.Host,
+		Path:        r.URL.Path,
+		Channel:     "web",
+		Environment: runtime.environment,
+	})
+	if err != nil {
+		if errors.Is(err, rendering.ErrRouteNotFound) {
+			h.writeNotFound(w, r)
+			return
+		}
+		if h.module.logger != nil {
+			h.module.logger.Error("解析公开站点路由失败", "error", err, "path", r.URL.Path)
+		}
+		http.Error(w, "Site temporarily unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	renderRoute := rendering.RouteForLocale(resolved.Route, rendering.NormalizeLocaleCode(resolved.Locale), runtime.defaultLocale)
 	var buffer bytes.Buffer
-	if err := renderer.RenderRoute(&buffer, r.URL.Path); err != nil {
+	if err := runtime.renderer.RenderRoute(&buffer, renderRoute); err != nil {
 		if errors.Is(err, rendering.ErrRouteNotFound) {
 			h.writeNotFound(w, r)
 			return
@@ -107,6 +126,18 @@ func (h *publicSiteHandler) serveStatic(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	root := filepath.Join(h.module.siteDirValue(), "static")
+	release, err := h.module.store.ActiveRelease(r.Context(), h.module.siteKeyValue())
+	if err == nil {
+		dir, dirErr := h.module.releaseSnapshotDir(release.Digest)
+		if dirErr != nil {
+			http.Error(w, "Site temporarily unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		root = filepath.Join(dir, "static")
+	} else if !errors.Is(err, cmsstore.ErrNotFound) {
+		http.Error(w, "Site temporarily unavailable", http.StatusServiceUnavailable)
+		return
+	}
 	target := filepath.Join(root, filepath.FromSlash(clean))
 	rel, err := filepath.Rel(root, target)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {

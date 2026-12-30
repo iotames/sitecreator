@@ -93,6 +93,28 @@ func TestRouteResolverRejectsAmbiguityAndMutableProduction(t *testing.T) {
 	}
 }
 
+func TestRouteResolverSupportsWildcardHostBinding(t *testing.T) {
+	manifest := p5Manifest()
+	registrations := p5Registrations()
+	for index := range registrations[0].Bindings {
+		registrations[0].Bindings[index].Hosts = []string{"*"}
+	}
+	resolver, err := NewRouteResolver(manifest, registrations)
+	if err != nil {
+		t.Fatalf("NewRouteResolver wildcard host: %v", err)
+	}
+	resolved, err := resolver.Resolve(ResolveRequest{Host: "any.example.test", Path: "/", Environment: EnvironmentProduction})
+	if err != nil {
+		t.Fatalf("resolve wildcard host: %v", err)
+	}
+	if resolved.Route != "/" || !resolved.Immutable || resolved.ReleaseDigest != "sha256:abc" {
+		t.Fatalf("unexpected wildcard resolution: %#v", resolved)
+	}
+	if _, err := resolver.Resolve(ResolveRequest{Host: "any.example.test", Path: "/missing", Environment: EnvironmentProduction}); !errors.Is(err, ErrRouteNotFound) {
+		t.Fatalf("unknown route on wildcard host must fail, got %v", err)
+	}
+}
+
 func TestWorkspaceAssetSourceRejectsTraversal(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "page.html"), []byte("hello"), 0o644); err != nil {

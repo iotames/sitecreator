@@ -9,6 +9,7 @@ import (
 var (
 	ErrToolPolicyDenied        = errors.New("agent: tool execution denied by policy")
 	ErrToolApprovalRequired    = errors.New("agent: tool requires an approved action token")
+	ErrToolApprovalInvalid     = errors.New("agent: tool approval is missing, expired, rejected or already consumed")
 	ErrToolExecutionInProgress = errors.New("agent: tool execution with this idempotency key is already in progress")
 	ErrToolExecutionFailed     = errors.New("agent: a prior execution with this idempotency key failed")
 	ErrToolReplayUnavailable   = errors.New("agent: prior result is not available for replay")
@@ -119,6 +120,69 @@ type JSONSchemaValidator interface {
 	Validate(ctx context.Context, schemaKey string, schema, instance []byte) error
 }
 
+// ToolApprovalStatus is the durable lifecycle of one human action approval.
+type ToolApprovalStatus string
+
+const (
+	ToolApprovalPending  ToolApprovalStatus = "pending"
+	ToolApprovalApproved ToolApprovalStatus = "approved"
+	ToolApprovalRejected ToolApprovalStatus = "rejected"
+	ToolApprovalConsumed ToolApprovalStatus = "consumed"
+)
+
+// ToolApproval is a durable human decision bound to one exact action digest and run
+// scope. The raw token is returned once when it is issued; only its digest is stored.
+type ToolApproval struct {
+	ID           string
+	ProjectID    string
+	SessionID    string
+	RunID        string
+	ActorKind    EventActorKind
+	ActorID      string
+	ToolName     string
+	ToolVersion  string
+	InputHash    string
+	ActionDigest string
+	TokenHash    string
+	Status       ToolApprovalStatus
+	RequestedBy  string
+	DecidedBy    string
+	DecidedAt    *time.Time
+	ExpiresAt    time.Time
+	ConsumedAt   *time.Time
+	CreatedAt    time.Time
+}
+
+// ToolApprovalRepository durably stores human approvals. Decisions and consumption are
+// conditional state transitions so concurrent verifiers cannot both succeed.
+type ToolApprovalRepository interface {
+	CreateToolApproval(context.Context, ToolApproval) error
+	GetToolApprovalByTokenHash(context.Context, string) (ToolApproval, error)
+	DecideToolApproval(ctx context.Context, projectID, approvalID string, status ToolApprovalStatus, decidedBy string, decidedAt time.Time) (bool, error)
+	ConsumeToolApproval(ctx context.Context, projectID, approvalID string, consumedAt time.Time) (bool, error)
+}
+
+// ToolEvent is a normalized tool lifecycle event bound to trusted run scope. The
+// dispatcher emits it so tool calls join the same append-only Agent event stream.
+type ToolEvent struct {
+	EventType    string
+	Scope        ToolScope
+	ExecutionID  string
+	ToolName     string
+	ToolVersion  string
+	Effect       Effect
+	Status       ToolExecutionStatus
+	ResultDigest string
+	ErrorCode    string
+	OccurredAt   time.Time
+}
+
+// ToolEventSink persists normalized tool lifecycle events. It is optional: without it
+// the dispatcher still writes its durable execution and policy audit records.
+type ToolEventSink interface {
+	EmitToolEvent(context.Context, ToolEvent) error
+}
+
 // ToolDispatcherDependencies are ports required by the application-level dispatcher.
 type ToolDispatcherDependencies struct {
 	Registry    *Registry
@@ -127,6 +191,7 @@ type ToolDispatcherDependencies struct {
 	Approvals   ToolApprovalVerifier
 	Executions  ToolExecutionRepository
 	PolicyAudit ToolPolicyAuditRepository
+	Events      ToolEventSink
 }
 
 // ToolDispatcher constructs the single authorization and audit path for every tool.

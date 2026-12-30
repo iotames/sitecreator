@@ -10,8 +10,9 @@ import * as brandView from './views/brand.js';
 import * as assetsView from './views/assets.js';
 import * as settingsView from './views/settings.js';
 import * as agentView from './views/agent.js';
+import * as publishView from './views/publish.js';
 
-const VIEWS = { pages: pagesView, brand: brandView, assets: assetsView, settings: settingsView, agent: agentView };
+const VIEWS = { pages: pagesView, brand: brandView, assets: assetsView, settings: settingsView, publish: publishView, agent: agentView };
 
 let viewCleanup = null;
 
@@ -27,12 +28,13 @@ function chromeHTML() {
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="brand">品牌与全局</button>
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="assets">素材库</button>
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="settings">站点设置</button>
+          <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="publish">发布与审批</button>
           <button type="button" class="cmsw-tab" role="tab" aria-selected="false" data-cmsw-tab="agent">智能助手</button>
         </nav>
         <div class="cmsw-chrome-actions">
           <span id="cmsw-dirty" class="cmsw-dirty cmsw-hidden">有未保存修改</span>
           <button type="button" class="btn btn-sm" id="cmsw-discard" disabled>放弃修改</button>
-          <button type="button" class="btn btn-primary btn-sm" id="cmsw-save" disabled>保存并发布</button>
+          <button type="button" class="btn btn-primary btn-sm" id="cmsw-save" disabled>保存草稿</button>
           <a id="cmsw-open-site" class="btn btn-sm cmsw-hidden" target="_blank" rel="noopener">打开仿站</a>
         </div>
       </div>
@@ -109,6 +111,9 @@ export function mount(ctx) {
   state.conflict = '';
   state.slots = [];
   state.templateGroups = [];
+  state.components = [];
+  state.sections = [];
+  state.componentsLoaded = false;
   state.assets = [];
   state.collections = [];
   state.content = { collection: '', route: '' };
@@ -128,7 +133,7 @@ export function mount(ctx) {
     locale: params.get('locale') || '',
   };
   const requestedView = params.get('view');
-  state.viewMode = ['visual', 'form', 'json'].includes(requestedView) ? requestedView : 'visual';
+  state.viewMode = ['visual', 'composition', 'form', 'json'].includes(requestedView) ? requestedView : 'visual';
   const requestedTab = params.get('tab');
   state.tab = VIEWS[requestedTab] ? requestedTab : 'pages';
   const requestedCollection = params.get('collection');
@@ -139,7 +144,7 @@ export function mount(ctx) {
   state.switchTabImpl = openTab;
 
   ctx.setTitle('站点装修');
-  ctx.setDescription('单入口完成页面所见即所得装修、品牌图片、素材与站点设置；保存后公开站点立即生效');
+  ctx.setDescription('单入口完成页面所见即所得装修、品牌图片、素材、站点设置与版本发布；保存写入草稿，发布需人工审批');
   ctx.el.innerHTML = chromeHTML();
   ctx.el.addEventListener('click', handleChromeClick);
   ctx.el.addEventListener('change', handleChromeChange);

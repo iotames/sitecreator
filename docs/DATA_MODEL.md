@@ -86,7 +86,7 @@ Page Composition 与复用内容分离：Page 有序引用 Section，Section 引
 
 ### 当前已落地的 Jianye CMS 表
 
-当前 CMS 闭环使用 SQLite 的六个显式表，DDL 位于 `internal/cmsstore/sqlite/sitecreator/`：
+当前 CMS 闭环使用 SQLite 的七个显式表，DDL 位于 `internal/cmsstore/sqlite/sitecreator/`：
 
 | 表 | 字段与约束 | 说明 |
 |---|---|---|
@@ -96,6 +96,7 @@ Page Composition 与复用内容分离：Page 有序引用 Section，Section 引
 | `sc_cms_page_revision` | `id INTEGER PRIMARY KEY AUTOINCREMENT`、`project_key`、`route`、`version`、`document_json`、`created_at`、`created_by`；唯一键 `(project_key, route, version)`；索引 `(project_key, route, version DESC)` | 页面的追加式历史快照；查询历史按版本倒序，最多返回 50 条。 |
 | `sc_cms_asset` | `id INTEGER PRIMARY KEY AUTOINCREMENT`、`project_key`、`sha256`、`filename`、`mime`、`size`、`width`、`height`、`url`、`created_at`、`created_by`；唯一键 `(project_key, sha256)`；索引 `(project_key, created_at DESC)` | 素材库元数据；同一项目相同内容（SHA-256）只存一条。不设外键到站点文档，绑定关系存于 `SiteContent.asset_slots` 并以素材 `url` 关联。 |
 | `sc_cms_created_page` | `project_key`、`route` 联合主键；`created_at`、`created_by`（默认空串） | 标记通过“内容管理”新建的页面条目，用于条目列表“新建”标签与删除后清理；条目本体仍是 `sc_cms_page` 同一行记录，删除单页或导航引用条目时同时移除标记。 |
+| `sc_cms_release` | `id INTEGER PRIMARY KEY AUTOINCREMENT`、`project_key`、`digest`（SHA-256）、`status`（`pending`/`approved`/`rejected`/`published`/`archived`）、`site_version`、`page_count`、`created_by`/`created_at`、`decided_by`/`decided_at`/`decision_note`、`published_at`；唯一键 `(project_key, digest)`，索引 `(project_key, status, id DESC)` | 不可变内容快照的审批与发布状态机；快照目录为 `<siteDir>/releases/<digest>/`（含 `runtime-manifest.json`、`content/site.json`、`content/pages.json`、`templates/**`、`static/**` 与 `release-manifest.json`） |
 
 CMS 版本与流转规则：
 
@@ -105,11 +106,13 @@ CMS 版本与流转规则：
 - 数据库提交后再执行 `rendering.ExportContent` 与 `RenderStatic`：原子写回 `site.json`、`pages.json`、`runtime-manifest.json`、派生集合和 `dist/`。导出失败不回滚已提交内容，API 返回 `preview_updated=false`，公开站点继续从数据库动态读取。
 - 页面文档至少校验路由一致、标题/模板非空、标题不超过 300 字符、摘要不超过 1000 字符、区块不超过 500 个、页面翻译仅支持 `en-US`/`zh-CN`；站点名称不超过 200 字符、语言代码不超过 32 字符。
 - 镜像页面在 `PageContent.mirror` 保存 `{template, text_blocks[], collection_blocks[]}`：`text_blocks` 的 `key` 形如 `p:<slug>:<hash>`，每条含 `label`、`original`（源站原文）、`value`（默认语言文本）与 `translations`（`zh-CN` 等）；`SiteContent.mirror_blocks` 存页头/页脚的 45 条全局文案（key 形如 `g:<hash>`）。校验要求 `mirror.template` 非空、key 唯一非空、每页不超过 5000 条、单条文本不超过 20000 字符。`collection_blocks` 为可选的集合区块绑定数组，元素 `{key, collection, limit, title}`，`collection` 取 `products` / `product-categories` / `articles`，`limit` 0 表示不限制（默认 12，最大 48）；`PageContent.collection` 是渲染前的运行时归属标注，不落库。
+- 结构化页面：`PageContent.composition` 为可选 `PageComposition`（`page_key`、`sections[]`），Section 节点为 `{key, component_key, component_version, props, slots}`，`props` 按组件 Registry 中的 JSON Schema 校验。`cmsstore` 限制 `page_key` ≤ 300 字符、顶层 Section ≤ 500、递归节点总数 ≤ 2000；组件类型、版本、Slot 允许项与深度由 `lib/rendering` 的 Component/Section Registry 校验。`SiteContent.design_tokens` 保存设计令牌（`colors`、`font_families`、`css_variables`、`breakpoints`），渲染时转为 `:root` CSS 变量。
 - 站点文档 `SiteContent.template_groups[]` 保存集合模板层配置：`{collection, blocks: [{key, anchors: [elementor锚点id...], disabled}], text_blocks: [{key(原文10位摘要), label, original, value, translations}]}`；集合取 `products` / `product-categories` / `articles`，随 `sc_cms_site` 版本、修订与快照同源存储，不新增表；模板文件本身不被改写，渲染时按停用区块锚点原始字节区间移除元素，文案按“单页覆盖 ＞ 模板共享 ＞ 页面原文”生效，条目数据字段（产品名称与 TH/TD 规格）不进入模板共享文案。
 - 镜像模板文件位于 `templates/mirror/<slug>.html`，由 `runtime-manifest.json` 的 `mirror_templates`（模板名 → 相对路径）登记；模板文本占位为 `@@CMS:<key>@@`，另有 `@@CMS:title@@`、`@@CMS:description@@`、`@@CMS:locale-switcher@@`，渲染时替换并做 HTML 转义，未匹配的占位会被清除。
 - 图片槽位存于 `SiteContent.asset_slots`（JSON 对象，键为槽位 key，值为素材 URL）。普通槽位 key 是模板中的原始图片路径；`brand:logo`、`brand:favicon` 为品牌聚合槽位。`ScanImageSlots` 扫描 `templates/mirror/` 中的 `<img src/srcset>`、`<link rel="icon">` 与内联 `url(/static/…)`；渲染时命中槽位的图片改写 `src` 并移除旧的 `srcset`/`sizes`，单独槽位优先于品牌槽位。槽位绑定通过 `SetAssetSlot` 事务写入站点文档、递增站点版本并追加 `sc_cms_site_revision`，与站点设置共用乐观锁与历史。
 - 内容集合归属按页面路由推导，不新增第二份内容表：`/product/*` → `products`；`/product-category/*` → `product-categories`；`/blog/*` 或博客索引模板（`mirror-blog`）链接到的文章路由 → `articles`；其余 → `pages`。条目结构化字段直接来自 `PageContent.mirror.text_blocks`（产品取 `TH`/`TD` 成对文本块，标题与摘要取页面 `Title`/`Description`；列表用模板首个非 SVG/Logo 内容图作缩略图并应用槽位绑定）；新建条目克隆同集合模板与文本块并重写 key 前缀（`p:<route-slug>:<hash>`），模板写入 `templates/mirror/<slug>.html`，路由写入 `runtime-manifest.json`。
-- 上传的素材文件写入 `<siteDir>/static/uploads/<sha256>.<ext>`，仅接受 PNG/JPEG/WebP/GIF（按内容嗅探 MIME），单文件不超过 8 MB，不接受 SVG；文件名去路径后只作展示。删除素材前由应用服务检查 `asset_slots` 是否引用其 `url`：仍被引用时返回 409 且不删文件与记录；未引用时删除记录并清理磁盘文件（仅限 `<sha256>.<ext>` 命名）。
+- 上传的素材文件写入 `<siteDir>/static/uploads/<sha256>.<ext>`，仅接受 PNG/JPEG/WebP/GIF（按内容嗅探 MIME），单文件不超过 8 MB，不接受 SVG；文件名去路径后只作展示。
+- 发布版本（`sc_cms_release`）记录不可变快照：快照先写临时目录，经 `rendering.LoadWithComponents` 编译校验并计算目录 SHA-256 后原子移动到 `<siteDir>/releases/<digest>/`；同一 `(project_key, digest)` 幂等登记，被拒绝（`rejected`）后重新提交会重置为 `pending`。状态流转：`pending → approved → published`（旧的 `published` 转 `archived`）、`pending → rejected`；只有曾 `published` 的版本可以 `rollback` 重新激活。公开站点优先读取 active `published` 快照，无 active Release 时直出工作区。删除素材前由应用服务检查 `asset_slots` 是否引用其 `url`：仍被引用时返回 409 且不删文件与记录；未引用时删除记录并清理磁盘文件（仅限 `<sha256>.<ext>` 命名）。
 
 **内容快照（格式版本 1）**：`sitecreator export` / `sitecreator import` 通过单个 JSON 文件迁移 CMS 当前内容，顶层结构为 `{format, format_version, exported_at, project_key, site_version, site, pages}`，其中 `format` 固定为 `sitecreator.cms.snapshot`、`format_version` 当前为 `1`，`site` 是 `SiteContent`、`pages` 是 `PageContent` 数组。快照只包含当前站点与页面文档（含 `site.asset_slots` 绑定），不包含账号、审计、任务、修订历史、素材元数据记录和媒体文件；跨环境恢复槽位绑定时需另行迁移 `<siteDir>/static/uploads/` 文件。`DecodeSnapshot` 严格拒绝未知字段和尾随 JSON；导入时复用站点/页面校验（含规范化路由和重复路由检查）。目标项目不存在时导入为 v1；已存在且未传 `replace` 时整个导入回滚；`replace=true` 时为站点和同路由页面追加新版本，移除快照中不存在的当前页面但保留其历史修订，重新导入同一路由时版本号接在历史最大版本之后。
 
@@ -124,11 +127,14 @@ CMS 版本与流转规则：
 | AgentHandoff | id、project_id、session_id、from_executor、to_executor、reason、actor、status、context_json、时间 | 显式 Executor 交接 |
 | ToolExecution | id、project_id、session_id、task_id、tool_key、version、input_hash、idempotency_key、status | Tool 调用审计 |
 | PolicyDecision | id、actor、project_id、resource、action、decision、policy_version、reason | 权限判定 |
+| ToolApproval | id、project_id、session_id、run_id、actor、tool、version、input_hash、action_digest、token_hash、status(pending/approved/rejected/consumed)、requested_by、decided_by、expires_at、consumed_at | 人类一次性动作审批；只存 token 摘要 |
 | TaskLink | id、project_id、session_id、run_id、easyadmin_task_no、task_kind、attempt_no、state | Agent Run 与 EasyAdmin Task 关联 |
 
 `lib/agent` 只包含领域模型和 Repository Port；SQLite SQL Adapter 位于 `internal/agentstore`。Session 状态与生命周期 Event 必须事务原子提交。Event 在 Session 内按唯一、单调 Sequence 追加；Checkpoint 不得超出已提交序列，Replay 必须拒绝事件缺口和错误 Scope。
 
 EasyAdmin 是唯一通用 Task Engine；SiteCreator 只持有 AgentTaskLink 和业务状态，不另建 Scheduler。
+
+**工具审批（`sc_tool_approval`）**：绑定精确 run 作用域、Tool 名/版本、`input_hash` 与 `action_digest`。`token_hash` 唯一，原始 token 只在签发时返回一次；状态机 `pending → approved/rejected → consumed`，由条件 UPDATE 保证只有一次 `approved → consumed`，且过期后不可消费。审批人必须是人类（`EventActorHuman`）。决策保留 `decided_by`/`decided_at`，消费记录 `consumed_at`。
 
 ### 管理后台智能助手对话表
 
@@ -206,6 +212,21 @@ TaskLink -> EasyAdmin Task Center
 事务只覆盖必须原子化的本地操作。不得在数据库事务中执行模型调用、Browser Session、HTTP、文件上传或长时间 Build。Tool 外部执行前先提交幂等记录/Task；Webhook 发送前先持久化 Pending Delivery；Release 必须先完成 Artifact 和 Quality 再审批和切换环境。
 
 具体聚合按阶段增量实施。每个切片必须同时具备 DDL、索引/约束、Migration、Repository、API/Tool Schema 和测试；不得提前创建所有未来表。
+
+### Discovery 来源登记（P2/STEP1 落地，2026-12-30）
+
+- 模块：`lib/discovery/source.go`、`internal/discoverystore`、`apps/factory/discovery_http.go`。
+- SQLite 表 `sc_reference_source`：`id`、`project_id`、`source_key`、`source_type`、`uri`、`authorization_state`、`capture_mode`、`allowed_hosts_json`、`limits_json`、`notes`、`created_at`、`updated_at`；`(project_id, source_key)` 唯一，并按 `(project_id, source_type, source_key)` 建索引；索引脚本 `internal/discoverystore/sqlite/sitecreator/reference_source*`。
+- `ReferenceSource` 持久化规范化后的 URI、允许域名与采集限额；网站来源禁止 URL 内嵌凭证和本机/私网字面地址，执行采集时仍由 `lib/capture` 在解析与连接前拒绝私网目标。来源登记创建后不可变。
+
+### Discovery 不可变证据存储（P2/STEP3 落地，2026-12-30）
+
+- 模块：`lib/discovery/evidence.go`、`internal/discoverystore/evidence.go`、`internal/discoverystore/object_store.go`、`apps/factory/evidence_http.go`。二进制内容通过 EasyAdmin `storage.Local` 按 SHA-256 内容寻址保存（对象键 `<sha256 前两位>/<sha256>`），同项目同内容去重。
+- `sc_source_capture`：`id`、`project_id`、`source_key`、`source_type`、`location`、`final_location`、`capture_mode`、`mime`、`object_key`、`sha256`、`size`、`http_status`、`extractor_version`、`rights_state`、`legal_hold`、`retain_until`、`metadata_json`、`captured_at`、`created_at`；外键 `(project_id, source_key)` → `sc_reference_source`；索引按来源时间倒序、SHA-256 与对象键。Capture 创建后不可修改，修正必须新建 Capture。
+- `sc_source_asset`：`id`、`project_id`、`source_key`、`capture_id`、`location`、`asset_kind`、`mime`、`object_key`、`sha256`、`size`、`extractor_version`、`rights_state`、`captured_at`、`created_at`；`capture_id` 外键 `ON DELETE RESTRICT`。
+- `sc_crawl_edge`：`id`、`project_id`、`source_key`、`from_location`、`to_location`、`relation`、`status`、`skip_reason`、`depth`、`created_at`；索引按来源与创建时间倒序。
+- `sc_evidence_finding`：`id`、`project_id`、`source_key`、`capture_id`、`kind`、`statement`、`anchor_json`、`details_json`、`extractor_version`、`rights_state`、`created_at`；`capture_id` 外键 `ON DELETE RESTRICT`。`anchor_json` 保存页面、DOM Selector、行、页码、Commit/File/Line 或 JSON Pointer 等稳定锚点。
+- 删除语义：保留期未到或 `legal_hold=1` 的 Capture 拒绝删除；仍被 SourceAsset 或 EvidenceFinding 引用的 Capture 拒绝删除（409）；权利状态禁止保存返回 422；所有记录按项目隔离。
 
 ### Experience Blueprint 版本与审批（P3 落地，2026-12-29）
 

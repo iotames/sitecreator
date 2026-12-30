@@ -76,6 +76,8 @@ jobs:
             config: ../../.golangci.yml
           - module: lib/codexcli
             config: ../../.golangci.yml
+          - module: lib/discovery
+            config: ../../.golangci.yml
           - module: lib/experience
             config: ../../.golangci.yml
           - module: lib/rendering

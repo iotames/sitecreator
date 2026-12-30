@@ -7,22 +7,72 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/iotames/easyadmin/apps/system"
+	"github.com/iotames/easyadmin/infra/audit"
 	"github.com/iotames/easyadmin/infra/db"
 	"github.com/iotames/easyadmin/infra/httpapi"
+	"github.com/iotames/easyadmin/infra/storage"
 	easytasks "github.com/iotames/easyadmin/infra/tasks"
 	"github.com/iotames/easyadmin/kernel/module"
+	"github.com/iotames/sitecreator/internal/agentpolicy"
 	"github.com/iotames/sitecreator/internal/agentstore"
 	agenttask "github.com/iotames/sitecreator/internal/agenttask"
+	"github.com/iotames/sitecreator/internal/discoverystore"
+	"github.com/iotames/sitecreator/internal/tooldispatch"
+	"github.com/iotames/sitecreator/internal/toolvalidation"
 	"github.com/iotames/sitecreator/lib/agent"
+	"github.com/iotames/sitecreator/lib/discovery"
 	"github.com/iotames/sitecreator/lib/experience"
 )
 
+const (
+	PermissionRead  = "sitecreator.factory.read"
+	PermissionWrite = "sitecreator.factory.write"
+)
+
 type Module struct {
-	tools     *agent.Registry
-	executors *agent.ExecutorRegistry
-	kinds     *experience.Catalog
-	agentRepo agent.AgentRepository
-	runTasks  *agenttask.RunService
+	tools           *agent.Registry
+	executors       *agent.ExecutorRegistry
+	kinds           *experience.Catalog
+	agentRepo       agent.AgentRepository
+	sourceRepo      discovery.SourceRepository
+	evidenceRepo    discovery.EvidenceRepository
+	evidenceService *discovery.EvidenceService
+	runTasks        *agenttask.RunService
+	toolDispatcher  *tooldispatch.Dispatcher
+	auth            *system.System
+	audit           audit.Recorder
+	projectKey      func() string
+	configErr       error
+}
+
+// Option configures application-boundary services without changing the read-only
+// platform metadata constructor.
+type Option func(*Module)
+
+// WithProjectKey binds authenticated Agent requests to the configured CMS project.
+func WithProjectKey(projectKey func() string) Option {
+	return func(m *Module) { m.projectKey = projectKey }
+}
+
+// WithEvidenceStorage 注入 EasyAdmin 内容寻址存储并装配不可变证据服务。
+func WithEvidenceStorage(local *storage.Local) Option {
+	return func(m *Module) {
+		if m == nil || local == nil || m.configErr != nil {
+			return
+		}
+		objects, err := discoverystore.NewLocalObjectStore(local)
+		if err != nil {
+			m.configErr = err
+			return
+		}
+		service, err := discovery.NewEvidenceService(m.sourceRepo, m.evidenceRepo, objects)
+		if err != nil {
+			m.configErr = err
+			return
+		}
+		m.evidenceService = service
+	}
 }
 
 func New(tools *agent.Registry, executors *agent.ExecutorRegistry) *Module {
@@ -47,18 +97,28 @@ func NewWithDB(tools *agent.Registry, executors *agent.ExecutorRegistry, databas
 	if err != nil {
 		return nil, err
 	}
+	sourceRepository, err := discoverystore.New(database)
+	if err != nil {
+		return nil, err
+	}
 	m := New(tools, executors)
 	m.agentRepo = repository
+	m.sourceRepo = sourceRepository
+	m.evidenceRepo = sourceRepository
 	return m, nil
 }
 
 // NewWithRuntime composes SiteCreator repositories and the durable run handler
 // using resources owned by EasyAdmin. Handler registration occurs before Task Center freeze.
-func NewWithRuntime(tools *agent.Registry, executors *agent.ExecutorRegistry, database *db.DB, taskCenter *easytasks.PersistedCenter) (*Module, error) {
+func NewWithRuntime(tools *agent.Registry, executors *agent.ExecutorRegistry, database *db.DB, taskCenter *easytasks.PersistedCenter, options ...Option) (*Module, error) {
 	if taskCenter == nil {
 		return nil, fmt.Errorf("factory: EasyAdmin Task Center is required")
 	}
 	repository, err := agentstore.New(database)
+	if err != nil {
+		return nil, err
+	}
+	sourceRepository, err := discoverystore.New(database)
 	if err != nil {
 		return nil, err
 	}
@@ -67,14 +127,69 @@ func NewWithRuntime(tools *agent.Registry, executors *agent.ExecutorRegistry, da
 	if _, err := repository.RecoverInterruptedTaskLinks(recoveryCtx); err != nil {
 		return nil, fmt.Errorf("factory: recover interrupted Agent TaskLinks: %w", err)
 	}
-	runTasks, err := agenttask.NewRunService(repository, executors, taskCenter)
+	dispatcher, err := newToolDispatcher(tools, repository, database)
+	if err != nil {
+		return nil, err
+	}
+	runTasks, err := agenttask.NewRunService(repository, executors, taskCenter, agenttask.WithToolDispatcher(dispatcher))
 	if err != nil {
 		return nil, err
 	}
 	m := New(tools, executors)
 	m.agentRepo = repository
+	m.sourceRepo = sourceRepository
+	m.evidenceRepo = sourceRepository
 	m.runTasks = runTasks
+	m.toolDispatcher = dispatcher
+	m.auth = system.NewSystem(database, httpapi.NewCatalog(), nil)
+	m.audit = audit.NewSQLRecorder(database)
+	for _, option := range options {
+		if option != nil {
+			option(m)
+		}
+	}
+	if m.configErr != nil {
+		return nil, m.configErr
+	}
 	return m, nil
+}
+
+// newToolDispatcher assembles the single central tool path with the concrete
+// EasyAdmin-backed permission policy, durable one-time approvals and tool event stream.
+// The registry is frozen by tooldispatch.New; an empty registry exposes no tool.
+func newToolDispatcher(tools *agent.Registry, repository *agentstore.Store, database *db.DB) (*tooldispatch.Dispatcher, error) {
+	if tools == nil {
+		tools = agent.NewRegistry()
+	}
+	directory, err := agentpolicy.NewEasyAdminDirectory(database)
+	if err != nil {
+		return nil, fmt.Errorf("factory: agent permission directory: %w", err)
+	}
+	policy, err := agentpolicy.NewPolicy(directory)
+	if err != nil {
+		return nil, fmt.Errorf("factory: agent permission policy: %w", err)
+	}
+	approvals, err := agentpolicy.NewApprovalService(repository)
+	if err != nil {
+		return nil, fmt.Errorf("factory: agent approval service: %w", err)
+	}
+	events, err := agentstore.NewToolEventSink(repository)
+	if err != nil {
+		return nil, fmt.Errorf("factory: agent tool event sink: %w", err)
+	}
+	dispatcher, err := tooldispatch.New(agent.ToolDispatcherDependencies{
+		Registry:    tools,
+		Validator:   toolvalidation.New(),
+		Policy:      policy,
+		Approvals:   approvals,
+		Executions:  repository,
+		PolicyAudit: repository,
+		Events:      events,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("factory: agent tool dispatcher: %w", err)
+	}
+	return dispatcher, nil
 }
 
 // AgentRepository exposes the persistence port to SiteCreator application services.
@@ -99,7 +214,8 @@ func (m *Module) Manifest() module.Manifest {
 		Version:     "0.3.0",
 		Description: "Agent-driven digital experience engineering workspace",
 		Permissions: []module.PermissionMeta{
-			{Code: "sitecreator.factory.read", Name: "View SiteCreator project and capability metadata"},
+			{Code: PermissionRead, Name: "View SiteCreator project and capability metadata"},
+			{Code: PermissionWrite, Name: "Manage SiteCreator Agent profiles, sessions and runs"},
 		},
 	}
 }
@@ -117,7 +233,16 @@ func (m *Module) Register(reg module.Registrar) error {
 	if err := reg.Handle("GET /api/sitecreator/agent/executors", http.HandlerFunc(m.listExecutors)); err != nil {
 		return err
 	}
-	return reg.Handle("GET /api/sitecreator/experience/kinds", http.HandlerFunc(m.listExperienceKinds))
+	if err := reg.Handle("GET /api/sitecreator/experience/kinds", http.HandlerFunc(m.listExperienceKinds)); err != nil {
+		return err
+	}
+	if err := reg.Handle("POST /api/sitecreator/agent/mcp", m.mcpProtected(http.HandlerFunc(m.handleMCP))); err != nil {
+		return err
+	}
+	if err := m.registerDiscoveryRoutes(reg); err != nil {
+		return err
+	}
+	return m.registerAgentRuntimeRoutes(reg)
 }
 
 func (m *Module) status(w http.ResponseWriter, r *http.Request) {

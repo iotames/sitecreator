@@ -3,6 +3,7 @@ package cms
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -19,32 +20,48 @@ import (
 )
 
 const (
-	PermissionRead  = "sitecreator.cms.read"
-	PermissionWrite = "sitecreator.cms.write"
+	PermissionRead    = "sitecreator.cms.read"
+	PermissionWrite   = "sitecreator.cms.write"
+	PermissionPublish = "sitecreator.cms.publish"
 )
 
 // Module 持有 CMS 仓储、授权依赖、渲染缓存和公开站点服务。
 type Module struct {
-	db     *db.DB
-	logger *logx.Logger
-	store  *cmsstore.Store
-	auth   *system.System
-	audit  audit.Recorder
+	db         *db.DB
+	logger     *logx.Logger
+	store      *cmsstore.Store
+	auth       *system.System
+	audit      audit.Recorder
+	components *rendering.ComponentRegistry
 
 	siteDir    *string
 	siteKey    *string
 	siteListen *string
 
-	renderMu        sync.RWMutex
-	renderer        *rendering.Renderer
-	renderSignature string
-	previewMu       sync.Mutex
-	entryMu         sync.Mutex
-	siteServer      *publicSiteServer
+	renderMu              sync.RWMutex
+	workspaceRuntimeCache *siteRuntime
+	renderSignature       string
+	releaseMu             sync.RWMutex
+	releaseRuntimes       map[string]*siteRuntime
+	previewMu             sync.Mutex
+	entryMu               sync.Mutex
+	siteServer            *publicSiteServer
 }
 
 // New 使用 EasyAdmin 托管数据库和日志构造 CMS 模块。
 func New(database *db.DB, logger *logx.Logger) (*Module, error) {
+	components, err := rendering.NewBuiltinComponentRegistry()
+	if err != nil {
+		return nil, fmt.Errorf("cms: 初始化内置组件注册表: %w", err)
+	}
+	return NewWithComponentRegistry(database, logger, components)
+}
+
+// NewWithComponentRegistry 使用组合根显式提供的组件注册表构造 CMS 模块。
+func NewWithComponentRegistry(database *db.DB, logger *logx.Logger, components *rendering.ComponentRegistry) (*Module, error) {
+	if components == nil {
+		return nil, fmt.Errorf("cms: 组件注册表不能为空")
+	}
 	store, err := cmsstore.New(database)
 	if err != nil {
 		return nil, err
@@ -53,14 +70,16 @@ func New(database *db.DB, logger *logx.Logger) (*Module, error) {
 	siteKey := "jianyetextiles"
 	siteListen := "127.0.0.1:19528"
 	return &Module{
-		db:         database,
-		logger:     logger,
-		store:      store,
-		auth:       system.NewSystem(database, httpapi.NewCatalog(), nil),
-		audit:      audit.NewSQLRecorder(database),
-		siteDir:    &siteDir,
-		siteKey:    &siteKey,
-		siteListen: &siteListen,
+		db:              database,
+		logger:          logger,
+		store:           store,
+		auth:            system.NewSystem(database, httpapi.NewCatalog(), nil),
+		audit:           audit.NewSQLRecorder(database),
+		components:      components,
+		siteDir:         &siteDir,
+		siteKey:         &siteKey,
+		siteListen:      &siteListen,
+		releaseRuntimes: make(map[string]*siteRuntime),
 	}, nil
 }
 
@@ -76,6 +95,7 @@ func (m *Module) Manifest() module.Manifest {
 		Permissions: []module.PermissionMeta{
 			{Code: PermissionRead, Name: "查看 SiteCreator 站点内容"},
 			{Code: PermissionWrite, Name: "编辑 SiteCreator 站点内容"},
+			{Code: PermissionPublish, Name: "审批与发布 SiteCreator 版本"},
 		},
 	}
 }
@@ -113,10 +133,12 @@ func (m *Module) Register(reg module.Registrar) error {
 		{"GET /api/sitecreator/cms/sites", PermissionRead, http.HandlerFunc(m.handleListSites)},
 		{"GET /api/sitecreator/cms/site", PermissionRead, http.HandlerFunc(m.handleGetSite)},
 		{"PUT /api/sitecreator/cms/site", PermissionWrite, http.HandlerFunc(m.handleUpdateSite)},
+		{"GET /api/sitecreator/cms/components", PermissionRead, http.HandlerFunc(m.handleListComponents)},
 		{"GET /api/sitecreator/cms/pages", PermissionRead, http.HandlerFunc(m.handleListPages)},
 		{"GET /api/sitecreator/cms/page", PermissionRead, http.HandlerFunc(m.handleGetPage)},
 		{"PUT /api/sitecreator/cms/page", PermissionWrite, http.HandlerFunc(m.handleUpdatePage)},
 		{"GET /api/sitecreator/cms/page/revisions", PermissionRead, http.HandlerFunc(m.handleListRevisions)},
+		{"GET /api/sitecreator/cms/page/revision", PermissionRead, http.HandlerFunc(m.handleGetRevision)},
 		{"POST /api/sitecreator/cms/page/restore", PermissionWrite, http.HandlerFunc(m.handleRestoreRevision)},
 		{"GET /api/sitecreator/cms/preview", PermissionRead, http.HandlerFunc(m.handlePreviewPage)},
 		{"GET /api/sitecreator/cms/preview/static/{path...}", PermissionRead, http.HandlerFunc(m.handlePreviewStatic)},
@@ -135,6 +157,12 @@ func (m *Module) Register(reg module.Registrar) error {
 		{"DELETE /api/sitecreator/cms/content/collection-blocks", PermissionWrite, http.HandlerFunc(m.handleUnbindCollectionBlock)},
 		{"GET /api/sitecreator/cms/template-groups", PermissionRead, http.HandlerFunc(m.handleListTemplateGroups)},
 		{"PUT /api/sitecreator/cms/template-group", PermissionWrite, http.HandlerFunc(m.handleUpdateTemplateGroup)},
+		{"GET /api/sitecreator/cms/releases", PermissionRead, http.HandlerFunc(m.handleListReleases)},
+		{"POST /api/sitecreator/cms/releases", PermissionWrite, http.HandlerFunc(m.handleCreateRelease)},
+		{"POST /api/sitecreator/cms/releases/{id}/approve", PermissionPublish, http.HandlerFunc(m.handleApproveRelease)},
+		{"POST /api/sitecreator/cms/releases/{id}/reject", PermissionPublish, http.HandlerFunc(m.handleRejectRelease)},
+		{"POST /api/sitecreator/cms/releases/{id}/publish", PermissionPublish, http.HandlerFunc(m.handlePublishRelease)},
+		{"POST /api/sitecreator/cms/releases/{id}/rollback", PermissionPublish, http.HandlerFunc(m.handleRollbackRelease)},
 	}
 	for _, route := range routes {
 		if err := reg.Handle(route.pattern, m.protected(route.perm, route.handler)); err != nil {

@@ -24,6 +24,7 @@
 | `data/sites/<project>/content/site.json`、`content/pages.json` | 是 | 启动时由 `rendering.LoadContent` 读取，用于首次灌库和静态构建；CMS 保存或导入后会写回为数据库当前内容 | 生成脚本产出；`import` 或 CMS 保存时覆盖为数据库内容 |
 | `data/sites/<project>/static/` | 是 | 公开站点 `/static/*` 资源：`static/source/**`（CSS、图片、字体等）与 `static/js/mirror.js` | 生成脚本产出或已有部署复制；Jianye 约 230 MB |
 | `data/sites/<project>/dist/` | 否 | 由数据库内容、模板和静态资源渲染出的静态预览/纯静态托管产物（Jianye 约 239 MB） | 可省略；CMS 保存或 `import` 时重建。公开动态服务不读取 `dist/` |
+| `data/sites/<project>/releases/<sha256>/` | 自动创建 | 不可变 Release 快照（`runtime-manifest.json`、`content/*.json`、`templates/`、`static/`、`release-manifest.json`）；有 active Release 时公开站点与 `/static/` 只读该快照 | 在“发布与审批”页提交发布候选时生成；发布/回滚只在 `sc_cms_release` 中切换 active 状态，可保留历史快照用于回滚 |
 | `data/files/` | 自动创建 | EasyAdmin 上传文件存储目录 | 启动时自动创建；当前 Jianye 仿站未使用上传功能 |
 | `data/logs/` | 否 | 文件日志目录，仅当 `EASYADMIN_LOG_TO_FILE=true` 时使用 | 启动时按配置写入；否则输出到标准输出/错误流 |
 
@@ -189,7 +190,7 @@ go build -trimpath -o bin\sitecreator.exe .\cmd\sitecreator
 - **升级程序**：替换 `sitecreator` 二进制并重启；CMS 表创建是幂等的，已有 `data/` 保持不变。升级前先执行一次内容快照与数据库备份。
 - **更新内容**：通过 CMS 页面/API 修改；保存后数据库、`content/*.json` 与 `dist/` 同步更新。重启不会用旧的 `content/*.json` 覆盖数据库已有页面。
 - **重建 Jianye 镜像**：`python tools/mirror/build.py` 需要 Python 3.11+、`playwright`、`lxml`、`requests`、本机 Edge 和代理，属于构建环境工具，不属于生产运行时。重复执行会保留已有 CMS 编辑值；如果文本块结构（key 集合）变化，需要先导出快照并备份，再清空 `sc_cms_*` 表或删除 `data/easyadmin.db`，重启后由新的 `content/*.json` 重新灌库。
-- **回退程序**：恢复旧二进制并重启；如果旧版本不识别新写入的字段或数据，回退结构化数据时使用对应版本的完整数据库备份或内容快照。当前尚未实现不可变 Release 与自动回滚（见 P6 计划）。
+- **回退程序**：恢复旧二进制并重启；如果旧版本不识别新写入的字段或数据，回退结构化数据时使用对应版本的完整数据库备份或内容快照。不可变 Release 与自动回滚领域能力已在 `lib/delivery` 实现并通过自动化测试，但尚未接入站点运行时/发布操作；当前回退仍按上述二进制与备份流程执行。
 
 ## 八、反向代理与安全边界
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,10 +13,11 @@ import (
 )
 
 type memoryRunRepository struct {
-	profile agent.AgentProfile
-	session agent.AgentSession
-	events  []agent.AgentEvent
-	links   map[string]agent.AgentTaskLink
+	profile     agent.AgentProfile
+	session     agent.AgentSession
+	events      []agent.AgentEvent
+	links       map[string]agent.AgentTaskLink
+	checkpoints []agent.AgentCheckpoint
 }
 
 func newMemoryRunRepository() *memoryRunRepository {
@@ -112,6 +114,20 @@ func (r *memoryRunRepository) TransitionTaskLink(_ context.Context, projectID, t
 	link.Status = next
 	link.UpdatedAt = time.Now().UTC()
 	r.links[taskNo] = link
+	return nil
+}
+
+func (r *memoryRunRepository) SaveCheckpoint(_ context.Context, checkpoint agent.AgentCheckpoint) error {
+	if checkpoint.ProjectID != r.session.ProjectID || checkpoint.SessionID != r.session.ID {
+		return agent.ErrNotFound
+	}
+	if checkpoint.Sequence > r.session.LastSequence {
+		return agent.ErrConflict
+	}
+	if len(r.checkpoints) > 0 && checkpoint.Sequence <= r.checkpoints[len(r.checkpoints)-1].Sequence {
+		return agent.ErrConflict
+	}
+	r.checkpoints = append(r.checkpoints, checkpoint)
 	return nil
 }
 
@@ -297,5 +313,132 @@ func TestTaskHandlerRequiresPersistedTaskContext(t *testing.T) {
 	service, _, _ := newTestService(t)
 	if err := service.handleTask(context.Background(), nil); err == nil {
 		t.Fatal("handler must reject a missing persisted task context")
+	}
+}
+
+func TestRetryCreatesNewRunFromImmutableRequestEvent(t *testing.T) {
+	service, repository, center := newTestService(t)
+	first, err := service.Submit(context.Background(), SubmitRequest{
+		ProjectID: "project-1", SessionID: "session-1", Prompt: "original immutable prompt",
+		InitiatorKind: agent.EventActorHuman, InitiatorID: "user-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repository.TransitionTaskLink(context.Background(), "project-1", first.TaskNo,
+		agent.AgentTaskPending, agent.AgentTaskFailed); err != nil {
+		t.Fatal(err)
+	}
+	center.taskNo = "task-retry"
+	retry, err := service.Retry(context.Background(), RetryRequest{
+		ProjectID: "project-1", TaskNo: first.TaskNo,
+		InitiatorKind: agent.EventActorHuman, InitiatorID: "user-2",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if retry.RunID == first.RunID || retry.TaskNo == first.TaskNo {
+		t.Fatalf("retry must create a new run and task: first=%+v retry=%+v", first, retry)
+	}
+	var requested []agent.AgentEvent
+	for _, event := range repository.events {
+		if event.EventType == "run.requested" && event.CorrelationID == retry.RunID {
+			requested = append(requested, event)
+		}
+	}
+	if len(requested) != 1 {
+		t.Fatalf("retry run.requested events = %d, want 1", len(requested))
+	}
+	var payload runRequestPayload
+	if err := json.Unmarshal(requested[0].Payload, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Prompt != "original immutable prompt" || requested[0].ActorID != "user-2" {
+		t.Fatalf("unexpected retry request event: %+v", requested[0])
+	}
+}
+
+func TestRetryRejectsActiveOrSucceededLinks(t *testing.T) {
+	service, repository, _ := newTestService(t)
+	first, err := service.Submit(context.Background(), SubmitRequest{
+		ProjectID: "project-1", SessionID: "session-1", Prompt: "run",
+		InitiatorKind: agent.EventActorHuman, InitiatorID: "user-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Retry(context.Background(), RetryRequest{
+		ProjectID: "project-1", TaskNo: first.TaskNo,
+		InitiatorKind: agent.EventActorHuman, InitiatorID: "user-1",
+	}); !errors.Is(err, agent.ErrConflict) {
+		t.Fatalf("retry active link err = %v, want conflict", err)
+	}
+	if err := repository.TransitionTaskLink(context.Background(), "project-1", first.TaskNo,
+		agent.AgentTaskPending, agent.AgentTaskRunning); err != nil {
+		t.Fatal(err)
+	}
+	if err := repository.TransitionTaskLink(context.Background(), "project-1", first.TaskNo,
+		agent.AgentTaskRunning, agent.AgentTaskSucceeded); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Retry(context.Background(), RetryRequest{
+		ProjectID: "project-1", TaskNo: first.TaskNo,
+		InitiatorKind: agent.EventActorHuman, InitiatorID: "user-1",
+	}); !errors.Is(err, agent.ErrConflict) {
+		t.Fatalf("retry succeeded link err = %v, want conflict", err)
+	}
+}
+
+func TestLargeModelOutputIsPersistedAsCheckpoint(t *testing.T) {
+	repository := newMemoryRunRepository()
+	executors := agent.NewExecutorRegistry()
+	large := strings.Repeat("large-output-", 6000)
+	if err := executors.Register(fakeExecutor{
+		spec: agent.ExecutorSpec{
+			Key: "provider.test", Version: "1", Description: "Test executor",
+			Capabilities: []string{"text"}, MaxConcurrentRuns: 1,
+			DefaultTimeoutMillis: 1000, MaxTimeoutMillis: 5000,
+		},
+		output: large,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	center := &memoryTaskCenter{taskNo: "task-large"}
+	service, err := NewRunService(repository, executors, center)
+	if err != nil {
+		t.Fatal(err)
+	}
+	submission, err := service.Submit(context.Background(), SubmitRequest{
+		ProjectID: "project-1", SessionID: "session-1", Prompt: "produce a long result",
+		InitiatorKind: agent.EventActorHuman, InitiatorID: "user-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.executeTask(context.Background(), easytasks.TaskRecord{
+		TaskNo: submission.TaskNo, Kind: AgentRunTaskKind, AttemptNo: 1,
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(repository.checkpoints) != 1 {
+		t.Fatalf("checkpoints = %d, want 1", len(repository.checkpoints))
+	}
+	checkpoint := repository.checkpoints[0]
+	if checkpoint.Sequence < 1 || !strings.Contains(string(checkpoint.State), large) {
+		t.Fatalf("checkpoint does not retain the full model output")
+	}
+	var terminal map[string]any
+	for _, event := range repository.events {
+		if event.EventType == "run.completed" {
+			if err := json.Unmarshal(event.Payload, &terminal); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if terminal["output_checkpoint_id"] != checkpoint.ID {
+		t.Fatalf("terminal event does not reference checkpoint: %v", terminal)
+	}
+	if output, _ := terminal["output"].(string); len(output) > maxRunOutputBytes {
+		t.Fatalf("inline terminal output = %d bytes, want <= %d", len(output), maxRunOutputBytes)
 	}
 }

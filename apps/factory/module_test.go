@@ -49,6 +49,9 @@ func TestFactoryModuleRegistersPlatformRoutes(t *testing.T) {
 		"GET /api/sitecreator/agent/tools",
 		"GET /api/sitecreator/agent/executors",
 		"GET /api/sitecreator/experience/kinds",
+		"GET /api/sitecreator/projects/{project}/sources",
+		"POST /api/sitecreator/projects/{project}/sources",
+		"GET /api/sitecreator/projects/{project}/sources/{sourceKey}",
 	} {
 		if _, ok := registrar.routes[path]; !ok {
 			t.Errorf("route %q was not registered", path)

@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS sc_source_capture (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    source_key TEXT NOT NULL,
+    source_type TEXT NOT NULL,
+    location TEXT NOT NULL,
+    final_location TEXT NOT NULL DEFAULT '',
+    capture_mode TEXT NOT NULL DEFAULT '',
+    mime TEXT NOT NULL,
+    object_key TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    size INTEGER NOT NULL CHECK (size >= 0),
+    http_status INTEGER NOT NULL DEFAULT 0,
+    extractor_version TEXT NOT NULL,
+    rights_state TEXT NOT NULL,
+    legal_hold INTEGER NOT NULL DEFAULT 0,
+    retain_until TEXT,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    captured_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (project_id, source_key) REFERENCES sc_reference_source (project_id, source_key)
+);

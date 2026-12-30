@@ -307,11 +307,34 @@ func validatePage(route string, page *rendering.PageContent) error {
 		}
 		validateTextBlocks("mirror.text_blocks", page.Mirror.TextBlocks, fields)
 	}
+	if page.Composition != nil {
+		page.Composition.PageKey = strings.TrimSpace(page.Composition.PageKey)
+		if len([]rune(page.Composition.PageKey)) > 300 {
+			fields["composition.page_key"] = []string{"组合 PageKey 不能超过 300 个字符"}
+		}
+		if len(page.Composition.Sections) > 500 {
+			fields["composition.sections"] = []string{"顶层 Section 数量不能超过 500"}
+		}
+		if countCompositionNodes(page.Composition.Sections) > 2000 {
+			fields["composition.sections"] = []string{"组合节点总数不能超过 2000"}
+		}
+	}
 	if page.SchemaVersion != "" && page.SchemaVersion != rendering.SchemaVersion {
 		fields["schema_version"] = []string{"不支持的页面内容 Schema 版本"}
 	}
 	page.SchemaVersion = rendering.SchemaVersion
 	return validationError(fields)
+}
+
+func countCompositionNodes(nodes []rendering.SectionNode) int {
+	count := 0
+	for _, node := range nodes {
+		count++
+		for _, children := range node.Slots {
+			count += countCompositionNodes(children)
+		}
+	}
+	return count
 }
 
 // AssetSlotKey 校验槽位 key：普通槽位为 /static/ 资源路径，品牌槽位仅允许 brand:logo 与 brand:favicon。

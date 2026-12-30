@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	easytasks "github.com/iotames/easyadmin/infra/tasks"
+	"github.com/iotames/sitecreator/internal/tooldispatch"
 	"github.com/iotames/sitecreator/lib/agent"
 )
 
@@ -31,6 +32,7 @@ type RunRepository interface {
 	CreateTaskLink(context.Context, agent.AgentTaskLink) error
 	GetTaskLinkByTaskNo(context.Context, string) (agent.AgentTaskLink, error)
 	TransitionTaskLink(context.Context, string, string, agent.AgentTaskLinkStatus, agent.AgentTaskLinkStatus) error
+	SaveCheckpoint(context.Context, agent.AgentCheckpoint) error
 }
 
 // TaskCenter is the part of EasyAdmin's durable task API used by SiteCreator.
@@ -43,6 +45,16 @@ type RunService struct {
 	repository RunRepository
 	executors  *agent.ExecutorRegistry
 	center     TaskCenter
+	dispatcher *tooldispatch.Dispatcher
+}
+
+// Option configures optional run-service capabilities without changing the required ports.
+type Option func(*RunService)
+
+// WithToolDispatcher governs every tool call an executor makes through the single
+// central dispatcher bound to the run's trusted platform scope.
+func WithToolDispatcher(dispatcher *tooldispatch.Dispatcher) Option {
+	return func(s *RunService) { s.dispatcher = dispatcher }
 }
 
 type SubmitRequest struct {
@@ -58,6 +70,16 @@ type Submission struct {
 	RunID  string
 }
 
+// RetryRequest asks the application service to start a new run for a terminal
+// failed, cancelled or interrupted TaskLink. The original prompt is immutable and
+// is copied from the persisted run.requested event; callers cannot rewrite it.
+type RetryRequest struct {
+	ProjectID     string
+	TaskNo        string
+	InitiatorKind agent.EventActorKind
+	InitiatorID   string
+}
+
 type runRequestPayload struct {
 	Prompt      string `json:"prompt"`
 	InitiatorID string `json:"initiator_id"`
@@ -65,7 +87,7 @@ type runRequestPayload struct {
 
 // NewRunService registers one provider-neutral Agent run handler. EasyAdmin owns
 // scheduling and persistence of the generic task; SiteCreator owns the run lifecycle.
-func NewRunService(repository RunRepository, executors *agent.ExecutorRegistry, center TaskCenter) (*RunService, error) {
+func NewRunService(repository RunRepository, executors *agent.ExecutorRegistry, center TaskCenter, options ...Option) (*RunService, error) {
 	if repository == nil || executors == nil || center == nil {
 		return nil, fmt.Errorf("factory tasks: repository, executor registry and Task Center are required")
 	}
@@ -74,6 +96,11 @@ func NewRunService(repository RunRepository, executors *agent.ExecutorRegistry, 
 		repository: repository,
 		executors:  executors,
 		center:     center,
+	}
+	for _, option := range options {
+		if option != nil {
+			option(service)
+		}
 	}
 	err := center.RegisterHandler(easytasks.Handler{
 		Kind:  AgentRunTaskKind,
@@ -235,6 +262,65 @@ func (s *RunService) Submit(ctx context.Context, request SubmitRequest) (Submiss
 	return Submission{TaskNo: taskNo, RunID: runID}, nil
 }
 
+// Retry creates a domain-owned retry: a new run ID, request event, TaskLink and
+// EasyAdmin task row. Generic Task Center retry remains disabled for Agent runs.
+func (s *RunService) Retry(ctx context.Context, request RetryRequest) (Submission, error) {
+	if s == nil || s.repository == nil || s.executors == nil || s.center == nil {
+		return Submission{}, fmt.Errorf("factory tasks: Agent run service is not initialized")
+	}
+	request.ProjectID = strings.TrimSpace(request.ProjectID)
+	request.TaskNo = strings.TrimSpace(request.TaskNo)
+	request.InitiatorID = strings.TrimSpace(request.InitiatorID)
+	if ctx == nil || ctx.Err() != nil {
+		if ctx != nil {
+			return Submission{}, ctx.Err()
+		}
+		return Submission{}, fmt.Errorf("factory tasks: retry requires context")
+	}
+	if request.ProjectID == "" || request.TaskNo == "" || request.InitiatorID == "" {
+		return Submission{}, fmt.Errorf("factory tasks: project, task and initiator are required for retry")
+	}
+
+	link, err := s.repository.GetTaskLinkByTaskNo(ctx, request.TaskNo)
+	if err != nil {
+		return Submission{}, fmt.Errorf("factory tasks: load retry TaskLink: %w", err)
+	}
+	if link.ProjectID != request.ProjectID {
+		return Submission{}, fmt.Errorf("factory tasks: %w: retry task belongs to another project", agent.ErrNotFound)
+	}
+	switch link.Status {
+	case agent.AgentTaskFailed, agent.AgentTaskCancelled, agent.AgentTaskInterrupted:
+	default:
+		return Submission{}, fmt.Errorf("factory tasks: %w: TaskLink status %s is not retryable", agent.ErrConflict, link.Status)
+	}
+
+	events, err := s.repository.ListEventsByCorrelationID(ctx, link.ProjectID, link.SessionID, link.RunID, 50)
+	if err != nil {
+		return Submission{}, fmt.Errorf("factory tasks: load retry run events: %w", err)
+	}
+	var requestEvent *agent.AgentEvent
+	for i := range events {
+		if events[i].EventType == "run.requested" {
+			requestEvent = &events[i]
+			break
+		}
+	}
+	if requestEvent == nil {
+		return Submission{}, fmt.Errorf("factory tasks: retry run has no immutable request event")
+	}
+	var payload runRequestPayload
+	if err := json.Unmarshal(requestEvent.Payload, &payload); err != nil || strings.TrimSpace(payload.Prompt) == "" {
+		return Submission{}, fmt.Errorf("factory tasks: retry run request payload is invalid")
+	}
+	return s.Submit(ctx, SubmitRequest{
+		ProjectID:     link.ProjectID,
+		SessionID:     link.SessionID,
+		Prompt:        payload.Prompt,
+		InitiatorKind: request.InitiatorKind,
+		InitiatorID:   request.InitiatorID,
+	})
+}
+
 func (s *RunService) handleTask(ctx context.Context, setProgress easytasks.SetProgressFn) error {
 	info, ok := easytasks.ContextInfo(ctx)
 	if !ok || info.TaskNo == "" || info.Kind != AgentRunTaskKind || info.AttemptNo < 1 {
@@ -312,12 +398,12 @@ func (s *RunService) executeTask(ctx context.Context, record easytasks.TaskRecor
 		setProgress(&easytasks.Progress{Text: "Agent executor starting"})
 	}
 	if err := ctx.Err(); err != nil {
-		return s.finish(ctx, link, agent.AgentTaskCancelled, "run.cancelled", "", "CANCELLED", err)
+		return s.finish(ctx, link, agent.AgentTaskCancelled, "run.cancelled", "", "CANCELLED", err, nil)
 	}
 
 	lease, err := s.executors.Acquire(ctx, session.ExecutorKey)
 	if err != nil {
-		return s.finish(ctx, link, agent.AgentTaskFailed, "run.failed", "", "EXECUTOR_UNAVAILABLE", err)
+		return s.finish(ctx, link, agent.AgentTaskFailed, "run.failed", "", "EXECUTOR_UNAVAILABLE", err, nil)
 	}
 	sink := &runEventSink{
 		repository:  s.repository,
@@ -331,13 +417,18 @@ func (s *RunService) executeTask(ctx context.Context, record easytasks.TaskRecor
 		setProgress(&easytasks.Progress{Text: "Agent executor running"})
 	}
 
+	invoker, err := s.toolInvokerForRun(link, *requestEvent)
+	if err != nil {
+		return s.failBeforeOrDuringRun(ctx, link, err)
+	}
 	result, runErr := lease.Run(ctx, agent.ExecutionRequest{
-		RunID:     link.RunID,
-		ProjectID: link.ProjectID,
-		SessionID: link.SessionID,
-		TaskID:    link.TaskNo,
-		Input:     request.Prompt,
-		EventSink: sink,
+		RunID:       link.RunID,
+		ProjectID:   link.ProjectID,
+		SessionID:   link.SessionID,
+		TaskID:      link.TaskNo,
+		Input:       request.Prompt,
+		EventSink:   sink,
+		ToolInvoker: invoker,
 	})
 	if runErr != nil {
 		next := agent.AgentTaskFailed
@@ -351,13 +442,46 @@ func (s *RunService) executeTask(ctx context.Context, record easytasks.TaskRecor
 			eventType = "run.timed_out"
 			code = "TIMED_OUT"
 		}
-		return s.finish(ctx, link, next, eventType, "", code, runErr)
+		return s.finish(ctx, link, next, eventType, "", code, runErr, nil)
 	}
 
+	inlineOutput, resultExtra, resultErr := s.persistRunResult(ctx, link, result.Output)
+	if resultErr != nil {
+		return s.finish(
+			ctx, link, agent.AgentTaskFailed,
+			"run.failed", "", "RESULT_STORAGE_FAILED", resultErr, nil,
+		)
+	}
 	return s.finish(
 		ctx, link, agent.AgentTaskSucceeded,
-		"run.completed", truncateText(result.Output, maxRunOutputBytes), "", nil,
+		"run.completed", inlineOutput, "", nil, resultExtra,
 	)
+}
+
+// toolInvokerForRun binds the central dispatcher to the trusted scope of this run.
+// System-initiated runs and unconfigured runtimes receive no tool invoker, so
+// executors cannot call any capability without the policy boundary.
+func (s *RunService) toolInvokerForRun(link agent.AgentTaskLink, requestEvent agent.AgentEvent) (agent.ToolInvoker, error) {
+	if s.dispatcher == nil {
+		return nil, nil
+	}
+	switch requestEvent.ActorKind {
+	case agent.EventActorHuman, agent.EventActorAgent:
+	default:
+		return nil, nil
+	}
+	scope := agent.ToolScope{
+		ProjectID: link.ProjectID,
+		SessionID: link.SessionID,
+		RunID:     link.RunID,
+		ActorKind: requestEvent.ActorKind,
+		ActorID:   requestEvent.ActorID,
+	}
+	invoker, err := tooldispatch.NewRunInvoker(s.dispatcher, scope)
+	if err != nil {
+		return nil, fmt.Errorf("factory tasks: bind run tool scope: %w", err)
+	}
+	return invoker, nil
 }
 
 func (s *RunService) failBeforeOrDuringRun(ctx context.Context, link agent.AgentTaskLink, cause error) error {
@@ -369,7 +493,7 @@ func (s *RunService) failBeforeOrDuringRun(ctx context.Context, link agent.Agent
 		eventType = "run.cancelled"
 		code = "CANCELLED"
 	}
-	return s.finish(ctx, link, next, eventType, "", code, cause)
+	return s.finish(ctx, link, next, eventType, "", code, cause, nil)
 }
 
 func (s *RunService) finish(
@@ -380,16 +504,38 @@ func (s *RunService) finish(
 	output string,
 	errorCode string,
 	cause error,
+	extra map[string]any,
 ) error {
-	payload, err := json.Marshal(map[string]string{
+	payloadMap := map[string]any{
 		"task_no":    link.TaskNo,
 		"run_id":     link.RunID,
 		"status":     string(next),
 		"output":     output,
 		"error_code": errorCode,
-	})
-	if err != nil {
-		return errors.Join(cause, fmt.Errorf("encode terminal Agent event: %w", err))
+	}
+	for key, value := range extra {
+		payloadMap[key] = value
+	}
+	var payload []byte
+	for {
+		var err error
+		payload, err = json.Marshal(payloadMap)
+		if err != nil {
+			return errors.Join(cause, fmt.Errorf("encode terminal Agent event: %w", err))
+		}
+		if len(payload) <= agent.MaxAgentEventPayloadBytes {
+			break
+		}
+		current, _ := payloadMap["output"].(string)
+		if current == "" {
+			return errors.Join(cause, fmt.Errorf("encode terminal Agent event: payload exceeds %d bytes", agent.MaxAgentEventPayloadBytes))
+		}
+		nextOutput := truncateText(current, len(current)/2)
+		if len(nextOutput) >= len(current) {
+			nextOutput = current[:len(current)-1]
+		}
+		payloadMap["output"] = nextOutput
+		payloadMap["output_truncated"] = true
 	}
 	eventID, err := newRunID()
 	if err != nil {
@@ -461,6 +607,83 @@ func (s *runEventSink) Emit(ctx context.Context, event agent.ExecutionEvent) err
 		OccurredAt:    time.Now().UTC(),
 	})
 	return err
+}
+
+type checkpointMeta struct {
+	ID        string
+	Sequence  int64
+	Truncated bool
+}
+
+// persistRunResult keeps the terminal event bounded while retaining large model
+// output in an immutable session checkpoint tied to the current event sequence.
+func (s *RunService) persistRunResult(ctx context.Context, link agent.AgentTaskLink, output string) (string, map[string]any, error) {
+	inline := truncateText(output, maxRunOutputBytes)
+	if len(output) <= maxRunOutputBytes {
+		return inline, nil, nil
+	}
+	session, err := s.repository.GetSession(ctx, link.ProjectID, link.SessionID)
+	if err != nil {
+		return "", nil, fmt.Errorf("factory tasks: load session for result checkpoint: %w", err)
+	}
+	checkpointID, err := newID("ckpt")
+	if err != nil {
+		return "", nil, err
+	}
+	checkpointOutput := output
+	truncated := false
+	var state []byte
+	for {
+		state, err = json.Marshal(map[string]any{
+			"run_id":       link.RunID,
+			"output":       checkpointOutput,
+			"output_bytes": len(output),
+			"truncated":    truncated,
+		})
+		if err != nil {
+			return "", nil, fmt.Errorf("factory tasks: encode result checkpoint: %w", err)
+		}
+		if len(state) <= agent.MaxAgentCheckpointBytes {
+			break
+		}
+		if len(checkpointOutput) == 0 {
+			return "", nil, fmt.Errorf("factory tasks: result checkpoint metadata exceeds %d bytes", agent.MaxAgentCheckpointBytes)
+		}
+		excess := len(state) - agent.MaxAgentCheckpointBytes
+		keep := len(checkpointOutput) - excess - 256
+		if keep < 0 {
+			keep = 0
+		}
+		checkpointOutput = truncateText(checkpointOutput, keep)
+		truncated = true
+	}
+	checkpoint := agent.AgentCheckpoint{
+		ID:            checkpointID,
+		ProjectID:     link.ProjectID,
+		SessionID:     link.SessionID,
+		Sequence:      session.LastSequence,
+		SchemaVersion: 1,
+		Summary:       "agent run result " + link.RunID,
+		State:         json.RawMessage(state),
+		CreatedAt:     time.Now().UTC(),
+	}
+	if err := s.repository.SaveCheckpoint(ctx, checkpoint); err != nil {
+		return "", nil, fmt.Errorf("factory tasks: persist result checkpoint: %w", err)
+	}
+	meta := checkpointMeta{ID: checkpoint.ID, Sequence: checkpoint.Sequence, Truncated: truncated}
+	return inline, map[string]any{
+		"output_checkpoint_id":        meta.ID,
+		"output_checkpoint_sequence":  meta.Sequence,
+		"output_checkpoint_truncated": meta.Truncated,
+	}, nil
+}
+
+func newID(prefix string) (string, error) {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", fmt.Errorf("factory tasks: generate %s ID: %w", prefix, err)
+	}
+	return prefix + "_" + hex.EncodeToString(raw[:]), nil
 }
 
 func newRunID() (string, error) {

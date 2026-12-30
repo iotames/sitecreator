@@ -341,7 +341,7 @@ func (r *ComponentRegistry) validateNode(node SectionNode, depth int) error {
 			if len(slot.AllowedComponents) > 0 {
 				allowed := false
 				for _, key := range slot.AllowedComponents {
-					if key == child.ComponentKey {
+					if key == "*" || key == child.ComponentKey {
 						allowed = true
 						break
 					}

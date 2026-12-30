@@ -153,9 +153,14 @@ Project Workspace 必须隔离。文件 Tool 校验规范化路径范围并处�
 
 自主继续工作仅允许发生在已分配 Task、Project Scope、Policy 和成本/时间预算内。重复失败、前置条件缺失、策略阻断、事实冲突未解决或触及人工门禁时，Task 必须进入等待状态。不得为了推进任务而静默扩大权限或范围。
 
-## 十一、管理后台 Codex 智能助手适配边界
+## 十一、Codex CLI 的两条适配路径
 
-管理后台「智能助手」是站点装修场景的 Codex CLI 适配器，不是通用 Provider/Executor、MCP 或 P1 Policy/Approval 的替代：
+仓库内存在两条共用本机 Codex CLI 但职责不同的适配路径：
+
+- **P1 通用 Executor（`internal/agentexecutor`，Key `codex.cli`）**：在组合根启动 Supervisor 前显式注册，满足 `lib/agent` 的 Executor 与 ExecutorLifecycle 契约；执行经 `lib/codexcli`，固定 `workspace-write`，输出归一化为 `codex.*` 事件并做工作目录/敏感内容基础脱敏与大小限制。它通过 P1 RunService、Task Center、Policy/Approval 与审计路径工作，供认证后的项目级 HTTP（`/api/sitecreator/agent/runs`）与 MCP（`POST /api/sitecreator/agent/mcp`，协议基线 `2026-07-28`）入口调用。
+- **站点装修智能助手（`apps/agentchat`）**：面向管理后台「智能助手」的单并发槽装修工作流，负责提示词、站点/CMS 快照、变更清单、取消与一键回滚；它是独立应用能力，不替代 P1 Executor、MCP 或 P1 Policy/Approval。
+
+管理后台「智能助手」的边界如下：
 
 - `lib/codexcli` 仅负责探测本机 `codex`、启动 `codex exec --json --skip-git-repo-check -C <dataDir> -s workspace-write -` 子进程、解析 JSONL 事件并做超时（默认 10 分钟）/取消/输出上限与进程树终止；不导入仓库内其他包。
 - `apps/agentchat` 负责单并发槽运行状态机、提示词构造、站点文件快照与 CMS 快照/回滚、审计与 HTTP 适配；不直接编辑 SQLite，CMS 数据必须经 `sitecreator export` / `import --replace` 统一入口写入。

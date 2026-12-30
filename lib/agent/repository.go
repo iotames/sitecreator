@@ -66,4 +66,5 @@ type AgentRepository interface {
 	TaskLinkRepository
 	ToolExecutionRepository
 	ToolPolicyAuditRepository
+	ToolApprovalRepository
 }

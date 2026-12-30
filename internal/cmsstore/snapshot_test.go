@@ -3,6 +3,7 @@ package cmsstore
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -32,6 +33,13 @@ func snapshotPages() []rendering.PageContent {
 			Template:      "mirror-about",
 			Title:         "About",
 			Sections:      []analysis.Section{},
+			Composition: &rendering.PageComposition{
+				PageKey: "/about",
+				Sections: []rendering.SectionNode{{
+					Key: "about-hero", ComponentKey: "hero", ComponentVersion: "1.1.0",
+					Props: json.RawMessage(`{"heading":"About hero"}`),
+				}},
+			},
 		},
 	}
 }
@@ -41,6 +49,7 @@ func TestSnapshotExportImportAndReplace(t *testing.T) {
 	source := openTestStore(t)
 	site := testSiteContent()
 	site.Name = "Edited Site"
+	site.DesignTokens = analysis.DesignTokens{Colors: []analysis.TokenValue{{Name: "--brand", Value: "#123456", Count: 1}}}
 	site.MirrorBlocks = []rendering.TextBlock{{Key: "g:nav-home", Value: "Home", Translations: map[string]string{"zh-CN": "首页"}}}
 	pages := snapshotPages()
 	if created, err := source.Seed(ctx, "example", testSiteContent(), pages, "seed"); err != nil || !created {
@@ -92,12 +101,22 @@ func TestSnapshotExportImportAndReplace(t *testing.T) {
 	if err != nil || importedSite.Name != "Edited Site" || len(importedSite.Document.MirrorBlocks) != 1 || importedSite.UpdatedBy != "restore" {
 		t.Fatalf("imported site = %#v, err=%v", importedSite, err)
 	}
+	if len(importedSite.Document.DesignTokens.Colors) != 1 || importedSite.Document.DesignTokens.Colors[0].Name != "--brand" || importedSite.Document.DesignTokens.Colors[0].Value != "#123456" {
+		t.Fatalf("design tokens lost in snapshot round-trip: %#v", importedSite.Document.DesignTokens)
+	}
 	importedHome, err := target.GetPage(ctx, "example", "/")
 	if err != nil || importedHome.Title != "Home Edited" || importedHome.Version != 1 || importedHome.UpdatedBy != "restore" {
 		t.Fatalf("imported home = %#v, err=%v", importedHome, err)
 	}
 	if importedHome.Document.Mirror == nil || importedHome.Document.Mirror.TextBlocks[0].Value != "Edited hero" || importedHome.Document.Mirror.TextBlocks[0].Translations["zh-CN"] != "已编辑标题" {
 		t.Fatalf("mirror blocks lost in snapshot round-trip: %#v", importedHome.Document.Mirror)
+	}
+	importedAbout, err := target.GetPage(ctx, "example", "/about")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if importedAbout.Document.Composition == nil || importedAbout.Document.Composition.PageKey != "/about" || len(importedAbout.Document.Composition.Sections) != 1 || importedAbout.Document.Composition.Sections[0].ComponentKey != "hero" || !strings.Contains(string(importedAbout.Document.Composition.Sections[0].Props), "About hero") {
+		t.Fatalf("composition lost in snapshot round-trip: %#v", importedAbout.Document.Composition)
 	}
 
 	if _, err := target.ImportSnapshot(ctx, decoded, false, "restore-again"); !errors.Is(err, ErrSnapshotConflict) {

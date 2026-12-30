@@ -24,6 +24,10 @@ const view = {
                       slotSearch: '',
 	                      templateTextSearch: '',
 	                      templateSaving: false,
+	                      compositionSelected: '',
+	                      compositionSection: '',
+	                      revisionCompare: null,
+	                      lastStageRoute: '',
                       };
 
 const PREVIEW_STATIC_PREFIX = '/api/sitecreator/cms/preview/static/';
@@ -82,7 +86,7 @@ function renderBar() {
           bar.innerHTML = '<div class="cmsv-bar-main"><strong>页面装修</strong><span class="muted">请选择左侧页面开始编辑</span></div>';
               return;
                 }
-                  const modes = [['visual', '可视化'], ['form', '表单'], ['json', 'JSON']];
+                  const modes = [['visual', '可视化'], ['composition', '结构'], ['form', '表单'], ['json', 'JSON']];
                     const modeButtons = modes.map(([value, label]) =>
                         `<button type="button" class="btn btn-sm" data-action="view-mode" data-mode="${value}" aria-pressed="${state.viewMode === value}">${label}</button>`).join('');
                           const localeSelect = localeOptions().map((item) =>
@@ -451,6 +455,13 @@ function syncEditableFields() {
 function previewURL() {
   const params = new URLSearchParams({ project: state.project, route: state.page.route, locale: state.locale });
   return '/api/sitecreator/cms/preview?' + params.toString();
+}
+
+function loadCompositionFrame() {
+  const frame = view.host && view.host.querySelector('#cmsw-comp-frame');
+  if (!frame || !state.page) return;
+  const separator = previewURL().includes('?') ? '&' : '?';
+  frame.src = previewURL() + separator + 'preview_nonce=' + state.canvasNonce;
 }
 
 function fitViewport() {
@@ -984,7 +995,10 @@ function formHTML() {
     '<div class="cms-inline-hint">此页面没有结构化区块（镜像页面请使用“可视化”或上方文本块编辑）。</div>';
   const revisions = state.revisions.map((item) =>
     `<div class="cms-revision-row"><span>v${esc(item.version)} · ${esc(formatTime(item.created_at))}${item.created_by ? ' · ' + esc(item.created_by) : ''}</span>
-      <button type="button" class="btn btn-sm" data-action="restore-revision" data-version="${esc(item.version)}"${disabled || !isWritable() ? ' disabled' : ''}>恢复此版本</button></div>`).join('') ||
+      <span class="cmsw-revision-actions">
+        <button type="button" class="btn btn-sm" data-action="compare-revision" data-version="${esc(item.version)}">对比</button>
+        <button type="button" class="btn btn-sm" data-action="restore-revision" data-version="${esc(item.version)}"${disabled || !isWritable() ? ' disabled' : ''}>恢复此版本</button>
+      </span></div>`).join('') ||
     '<div class="cms-inline-hint">暂无历史版本。</div>';
   const localeSelect = localeOptions().map((item) =>
     `<option value="${esc(item.code)}"${state.locale === item.code ? ' selected' : ''}>${esc(item.label || item.code)}（${esc(item.code)}）</option>`).join('');
@@ -1015,7 +1029,7 @@ function formHTML() {
     </div>
     <details class="cms-advanced">
       <summary>高级 JSON（完整页面文档：sections / mirror / translations）</summary>
-      <div class="cms-inline-hint">修改后点击“应用 JSON”，再点击顶部“保存并发布”。</div>
+      <div class="cms-inline-hint">修改后点击“应用 JSON”，再点击顶部“保存草稿”。</div>
       <textarea id="cmsw-page-json" rows="12"${disabled}>${esc(JSON.stringify(state.draft, null, 2))}</textarea>
       <button class="btn btn-sm" type="button" data-action="apply-json"${disabled}>应用 JSON 到页面</button>
     </details>
@@ -1023,7 +1037,53 @@ function formHTML() {
       <div class="cms-panel-head"><strong>历史版本</strong><button type="button" class="btn btn-sm" data-action="reload-revisions">刷新</button></div>
       <div>${revisions}</div>
     </div>
+    ${revisionDiffHTML()}
   </div>`;
+}
+
+function collectRevisionDiff(before, after, prefix, out) {
+  if (out.length >= 80 || JSON.stringify(before) === JSON.stringify(after)) return;
+  const bothObjects = before && after && typeof before === 'object' && typeof after === 'object' &&
+    !Array.isArray(before) && !Array.isArray(after);
+  if (bothObjects) {
+    const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+    keys.forEach((key) => collectRevisionDiff(before[key], after[key], prefix ? prefix + '.' + key : key, out));
+    return;
+  }
+  out.push({ path: prefix || '(根)', before, after });
+}
+
+function revisionDiffValue(value) {
+  if (value === undefined) return '—';
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  return text.length > 220 ? text.slice(0, 217) + '…' : text;
+}
+
+function revisionDiffHTML() {
+  const revision = view.revisionCompare;
+  if (!revision) return '';
+  const diffs = [];
+  collectRevisionDiff(revision.document, state.draft, '', diffs);
+  const rows = diffs.map((item) => `<tr><td><code>${esc(item.path)}</code></td><td>${esc(revisionDiffValue(item.before))}</td><td>${esc(revisionDiffValue(item.after))}</td></tr>`).join('') ||
+    `<tr><td colspan="3" class="muted">当前草稿与 v${esc(revision.version)} 完全一致</td></tr>`;
+  return `<div class="cms-subgrid cmsw-revision-diff">
+    <div class="cms-panel-head"><strong>修订对比：v${esc(revision.version)} → 当前草稿</strong><button type="button" class="btn btn-sm" data-action="close-revision-diff">关闭对比</button></div>
+    <div class="cmsw-diff-table-wrap"><table class="cmsw-diff-table"><thead><tr><th>字段</th><th>v${esc(revision.version)}</th><th>当前草稿</th></tr></thead><tbody>${rows}</tbody></table></div>
+  </div>`;
+}
+
+async function comparePageRevision(version) {
+  if (!state.page || !version) return;
+  try {
+    const data = await state.ctx.api.get('/api/sitecreator/cms/page/revision', {
+      query: { project: state.project, route: state.page.route, version }, loadingText: '读取修订版本…',
+    });
+    if (!state.alive) return;
+    view.revisionCompare = { version: data.version, document: data.document };
+    renderStage(true);
+  } catch (err) {
+    if (state.alive) state.ctx.notify.error('读取修订版本失败：' + errorText(err));
+  }
 }
 
 function collectionBlockLabel(key) {
@@ -1099,6 +1159,286 @@ async function unbindCollectionBlock(key) {
   }
 }
 
+const COMPOSITION_COMPONENT_LABELS = { heading: '标题', paragraph: '正文', button: '按钮', image: '图片', cards: '卡片网格', hero: '首屏 Hero', container: '布局容器', footer: '页脚信息' };
+const COMPOSITION_SECTION_LABELS = { 'page-section': '自由区域', 'hero-section': 'Hero 区域', 'content-section': '内容区域' };
+
+function compositionData(create) {
+  if (!state.draft) return null;
+  if (!state.draft.composition) {
+    if (!create) return null;
+    state.draft.composition = { page_key: state.page ? state.page.route : '', sections: [] };
+  }
+  if (!Array.isArray(state.draft.composition.sections)) state.draft.composition.sections = [];
+  if (!state.draft.composition.page_key && state.page) state.draft.composition.page_key = state.page.route;
+  return state.draft.composition;
+}
+
+function componentByKey(key) {
+  return (state.components || []).find((item) => item.key === key) || null;
+}
+
+function sectionByKey(key) {
+  return (state.sections || []).find((item) => item.key === key) || null;
+}
+
+function sectionAllows(section, componentKey) {
+  return !!(section && (section.allowed_components || []).some((key) => key === '*' || key === componentKey));
+}
+
+function compatibleComponents(sectionKey) {
+  const section = sectionByKey(sectionKey);
+  return (state.components || []).filter((item) => sectionAllows(section, item.key));
+}
+
+function sectionForComponent(componentKey) {
+  const sections = state.sections || [];
+  const preferred = sections.find((item) => item.key === 'page-section' && sectionAllows(item, componentKey)) ||
+    sections.find((item) => sectionAllows(item, componentKey));
+  return preferred ? preferred.key : 'page-section';
+}
+
+function parseCompositionPath(raw) {
+  return String(raw || '').split('/').filter(Boolean);
+}
+
+function nodeAtPath(raw) {
+  const data = compositionData(false);
+  if (!data) return null;
+  const parts = parseCompositionPath(raw);
+  let list = data.sections;
+  let node = null;
+  for (let index = 0; index < parts.length; index += 2) {
+    node = list[Number(parts[index])];
+    if (!node) return null;
+    if (index + 1 < parts.length) {
+      const slot = parts[index + 1];
+      list = (node.slots && node.slots[slot]) || [];
+    }
+  }
+  return node;
+}
+
+function parentAtPath(raw) {
+  const data = compositionData(false);
+  if (!data) return null;
+  const parts = parseCompositionPath(raw);
+  if (!parts.length) return null;
+  if (parts.length === 1) return { list: data.sections, index: Number(parts[0]), node: data.sections[Number(parts[0])] };
+  const parent = nodeAtPath(parts.slice(0, -2).join('/'));
+  const slot = parts[parts.length - 2];
+  const list = (parent && parent.slots && parent.slots[slot]) || [];
+  return { list, index: Number(parts[parts.length - 1]), node: list[Number(parts[parts.length - 1])] };
+}
+
+function pathWithLastIndex(raw, nextIndex) {
+  const parts = parseCompositionPath(raw);
+  if (!parts.length) return '';
+  parts[parts.length - 1] = String(nextIndex);
+  return parts.join('/');
+}
+
+function defaultPropsFor(component) {
+  const defaults = {
+    heading: { text: '新标题', level: 2, align: 'left', tone: 'default' },
+    paragraph: { text: '在这里输入正文内容。', align: 'left', tone: 'default', lead: false },
+    button: { label: '了解更多', href: '/', variant: 'primary' },
+    image: { src: '', alt: '', caption: '', ratio: 'auto' },
+    cards: { heading: '特色内容', columns: 3, items: [] },
+    hero: { eyebrow: '', heading: '欢迎访问', subheading: '', theme: 'light', align: 'left' },
+    container: { max_width: 'wide', tone: 'default' },
+    footer: { text: '', links: [] },
+  };
+  const result = {};
+  const properties = (component && component.property_schema && component.property_schema.properties) || {};
+  Object.entries(properties).forEach(([key, definition]) => {
+    if (definition && Object.prototype.hasOwnProperty.call(definition, 'default')) result[key] = clone(definition.default);
+  });
+  return Object.assign(result, clone(defaults[component ? component.key : ''] || {}));
+}
+
+function compositionNodeLabel(node) {
+  const manifest = componentByKey(node.component_key);
+  return COMPOSITION_COMPONENT_LABELS[node.component_key] || (manifest && manifest.description) || node.component_key;
+}
+
+function compositionNodeHTML(node, path, depth) {
+  const manifest = componentByKey(node.component_key);
+  const selected = view.compositionSelected === path;
+  const disabled = isWritable() ? '' : ' disabled';
+  const slots = manifest && Array.isArray(manifest.slots) ? manifest.slots : [];
+  const children = slots.map((slot) => {
+    const rows = (node.slots && Array.isArray(node.slots[slot.name]) ? node.slots[slot.name] : [])
+      .map((child, index) => compositionNodeHTML(child, path + '/' + slot.name + '/' + index, depth + 1)).join('');
+    return `<div class="cmsw-comp-slot"><div class="cmsw-comp-slot-title">Slot · ${esc(slot.name)}</div>${rows || '<div class="cms-inline-hint">空 Slot，可在右侧属性面板添加子组件</div>'}</div>`;
+  }).join('');
+  return `<div class="cmsw-comp-node${selected ? ' is-selected' : ''}" style="--comp-depth:${depth}">
+    <div class="cmsw-comp-node-row">
+      <button type="button" class="cmsw-comp-node-title" data-action="select-composition-node" data-path="${esc(path)}">
+        <span>${esc(compositionNodeLabel(node))}</span>
+        <code>${esc(node.component_key)}@${esc(node.component_version || '')}</code>
+      </button>
+      <div class="cmsw-comp-node-actions">
+        <button type="button" class="btn btn-sm" data-action="composition-move-up" data-path="${esc(path)}" aria-label="上移"${disabled}>↑</button>
+        <button type="button" class="btn btn-sm" data-action="composition-move-down" data-path="${esc(path)}" aria-label="下移"${disabled}>↓</button>
+        <button type="button" class="btn btn-sm cmsw-danger" data-action="composition-remove-node" data-path="${esc(path)}"${disabled}>删除</button>
+      </div>
+    </div>
+    ${children}
+  </div>`;
+}
+
+function compositionPropertyHTML(key, definition, value, required, disabled) {
+  const title = (definition && definition.title) || key;
+  const type = (definition && definition.type) || 'string';
+  const label = esc(title) + (required ? ' *' : '');
+  const common = `data-comp-prop="${esc(key)}" data-comp-prop-type="${esc(type)}"${disabled}`;
+  if (Array.isArray(definition && definition.enum)) {
+    const options = definition.enum.map((item) => `<option value="${esc(item)}"${String(value) === String(item) ? ' selected' : ''}>${esc(item)}</option>`).join('');
+    return `<label class="form-field"><span>${label}</span><select class="select" ${common}>${options}</select></label>`;
+  }
+  if (type === 'boolean') {
+    return `<label class="cms-check"><input type="checkbox" ${common}${value ? ' checked' : ''}> ${label}</label>`;
+  }
+  if (type === 'integer' || type === 'number') {
+    return `<label class="form-field"><span>${label}</span><input class="input" type="number" ${common} value="${esc(value == null ? '' : value)}"></label>`;
+  }
+  if (type === 'array' || type === 'object') {
+    const json = JSON.stringify(value == null ? (type === 'array' ? [] : {}) : value, null, 2);
+    return `<label class="form-field"><span>${label}</span><textarea class="input cmsw-comp-json" rows="4" data-comp-prop-json="${esc(key)}" data-comp-prop-type="${esc(type)}"${disabled}>${esc(json)}</textarea></label>`;
+  }
+  if (key === 'text' || key === 'heading' || key === 'subheading' || key === 'caption') {
+    return `<label class="form-field"><span>${label}</span><textarea class="input" rows="2" ${common}>${esc(value == null ? '' : value)}</textarea></label>`;
+  }
+  const refSelect = key === 'href'
+    ? `<select class="select" data-comp-ref-for="href"${disabled}><option value="">引用已有页面…</option>${(state.pages || []).map((page) => `<option value="${esc(page.route)}">${esc(page.title || page.route)}（${esc(page.route)}）</option>`).join('')}</select>`
+    : '';
+  const assetButton = key === 'src'
+    ? `<button type="button" class="btn btn-sm" data-action="composition-pick-asset" data-prop="src"${disabled}>从素材库选择</button>`
+    : '';
+  return `<label class="form-field"><span>${label}</span><div class="cmsw-comp-prop-row"><input class="input" ${common} value="${esc(value == null ? '' : value)}">${assetButton}</div>${refSelect}</label>`;
+}
+
+function compositionInspectorHTML() {
+  const node = nodeAtPath(view.compositionSelected);
+  if (!node) return '<div class="cms-inline-hint">选择左侧组合节点后编辑属性。</div>';
+  const manifest = componentByKey(node.component_key);
+  if (!manifest) return '<div class="cms-inline-hint">未找到该组件契约，请检查组件目录或页面 JSON。</div>';
+  const disabled = isWritable() ? '' : ' disabled';
+  const props = node.props && typeof node.props === 'object' ? node.props : {};
+  const schema = manifest.property_schema || {};
+  const required = new Set(Array.isArray(schema.required) ? schema.required : []);
+  const fields = Object.entries(schema.properties || {}).map(([key, definition]) =>
+    compositionPropertyHTML(key, definition || {}, props[key], required.has(key), disabled)).join('') || '<div class="cms-inline-hint">该组件没有可编辑属性。</div>';
+  const slotEditors = (manifest.slots || []).map((slot) => {
+    const candidates = (slot.allowed_components || []).includes('*')
+      ? (state.components || [])
+      : (state.components || []).filter((item) => (slot.allowed_components || []).includes(item.key));
+    const options = candidates.map((item) => `<option value="${esc(item.key)}">${esc(COMPOSITION_COMPONENT_LABELS[item.key] || item.description || item.key)}</option>`).join('');
+    return `<div class="cmsw-comp-slot-edit">
+      <div class="cms-panel-head"><strong>Slot · ${esc(slot.name)}</strong><span class="muted">${slot.required ? '必填' : '可选'}</span></div>
+      <div class="cmsw-comp-inline-add"><select class="select" data-comp-slot-select="${esc(slot.name)}"${disabled}>${options}</select>
+      <button type="button" class="btn btn-sm" data-action="composition-add-slot" data-path="${esc(view.compositionSelected)}" data-slot="${esc(slot.name)}"${disabled}>添加子组件</button></div>
+    </div>`;
+  }).join('');
+  return `<div class="cmsw-comp-inspector-body">
+    <div class="cms-editor-head"><div><strong>${esc(compositionNodeLabel(node))}</strong><span class="muted"> ${esc(node.component_key)}@${esc(node.component_version || '')}</span></div></div>
+    <div class="cms-inline-hint">Section：${esc(COMPOSITION_SECTION_LABELS[node.key] || node.key)} · Role：${esc((manifest.accessibility && manifest.accessibility.role) || '—')}</div>
+    <div class="cmsw-comp-fields">${fields}</div>
+    ${slotEditors ? `<div class="cmsw-comp-slot-edit-wrap"><div class="cms-panel-head"><strong>子组件 Slot</strong></div>${slotEditors}</div>` : ''}
+  </div>`;
+}
+
+function compositionStageHTML() {
+  const data = compositionData(false);
+  if (!data) {
+    return `<div class="card cmsw-form-card cmsw-composition-empty">
+      <div class="cms-editor-head"><div><strong>结构化页面组合</strong><span class="muted"> 组件、Section 与属性均经过 JSON Schema 校验</span></div></div>
+      <p class="muted">当前页面尚未启用结构化组合。启用后将优先使用组件组合渲染，并可在真实预览中查看效果。</p>
+      <div><button type="button" class="btn btn-primary btn-sm" data-action="create-composition"${isWritable() ? '' : ' disabled'}>创建结构化组合</button></div>
+    </div>`;
+  }
+  const sections = state.sections || [];
+  const defaultSection = sections.some((item) => item.key === 'page-section') ? 'page-section' : ((sections[0] && sections[0].key) || 'page-section');
+  const activeSection = sections.some((item) => item.key === view.compositionSection) ? view.compositionSection : defaultSection;
+  view.compositionSection = activeSection;
+  const componentOptions = compatibleComponents(activeSection).map((item) => `<option value="${esc(item.key)}">${esc(COMPOSITION_COMPONENT_LABELS[item.key] || item.description || item.key)}（${esc(item.version)}）</option>`).join('');
+  const sectionOptions = sections.map((item) => `<option value="${esc(item.key)}"${item.key === activeSection ? ' selected' : ''}>${esc(COMPOSITION_SECTION_LABELS[item.key] || item.key)}</option>`).join('');
+  if (!view.compositionSelected || !nodeAtPath(view.compositionSelected)) {
+    view.compositionSelected = data.sections.length ? '0' : '';
+  }
+  const tree = data.sections.map((node, index) => compositionNodeHTML(node, String(index), 0)).join('') || '<div class="cmsv-empty">还没有 Section，先在左侧添加一个区域。</div>';
+  return `<div class="cmsw-composition-grid">
+    <aside class="card cmsw-comp-tree">
+      <div class="cms-editor-head"><div><strong>页面组合</strong><span class="muted"> ${data.sections.length} 个顶层 Section</span></div></div>
+      <div class="cmsw-comp-add">
+        <select class="select" id="cmsw-comp-section-select" aria-label="选择 Section"${isWritable() ? '' : ' disabled'}>${sectionOptions}</select>
+        <select class="select" id="cmsw-comp-component-select" aria-label="选择组件"${isWritable() ? '' : ' disabled'}>${componentOptions}</select>
+        <button type="button" class="btn btn-sm" data-action="composition-add-section"${isWritable() ? '' : ' disabled'}>添加 Section</button>
+      </div>
+      <div class="cmsw-comp-tree-list">${tree}</div>
+    </aside>
+    <div class="card cmsv-preview cmsw-comp-preview">
+      <iframe id="cmsw-comp-frame" title="结构化页面预览" sandbox="allow-same-origin"></iframe>
+      <div class="cmsv-tip">保存草稿后，结构化预览更新；公开站点在发布审批通过后使用同一 Renderer 切换版本</div>
+    </div>
+    <aside class="card cmsv-panel cmsw-comp-inspector" id="cmsw-comp-inspector" aria-label="组件属性">${compositionInspectorHTML()}</aside>
+  </div>`;
+}
+
+function addCompositionNode(list, sectionKey, componentKey, pathPrefix) {
+  const manifest = componentByKey(componentKey);
+  if (!manifest) return;
+  const node = { key: sectionKey, component_key: componentKey, component_version: manifest.version, props: defaultPropsFor(manifest) };
+  if ((manifest.slots || []).length) node.slots = {};
+  list.push(node);
+  const index = list.length - 1;
+  view.compositionSelected = pathPrefix ? pathPrefix + '/' + String(index) : String(index);
+  markPageDirty();
+  renderStage(true);
+  renderBar();
+  updateDirtyUI();
+}
+
+function updateCompositionProp(target) {
+  const node = nodeAtPath(view.compositionSelected);
+  if (!node) return;
+  if (!node.props || typeof node.props !== 'object') node.props = {};
+  if (target.dataset.compPropJson) {
+    try {
+      const parsed = JSON.parse(target.value);
+      node.props[target.dataset.compPropJson] = parsed;
+      markPageDirty();
+    } catch (err) {
+      state.ctx.notify.error('属性 JSON 无效：' + errorText(err));
+    }
+    return;
+  }
+  const key = target.dataset.compProp;
+  if (!key) return;
+  const type = target.dataset.compPropType || 'string';
+  let value;
+  if (target.type === 'checkbox') value = target.checked;
+  else if (type === 'integer') value = target.value === '' ? undefined : parseInt(target.value, 10);
+  else if (type === 'number') value = target.value === '' ? undefined : Number(target.value);
+  else value = target.value;
+  if (value === undefined || value === '' && type === 'integer') delete node.props[key];
+  else node.props[key] = value;
+  markPageDirty();
+}
+
+function compositionMove(path, delta) {
+  const parent = parentAtPath(path);
+  if (!parent || !Array.isArray(parent.list)) return;
+  const next = parent.index + delta;
+  if (next < 0 || next >= parent.list.length) return;
+  [parent.list[parent.index], parent.list[next]] = [parent.list[next], parent.list[parent.index]];
+  view.compositionSelected = pathWithLastIndex(path, next);
+  markPageDirty();
+  renderStage(true);
+  renderBar();
+  updateDirtyUI();
+}
+
 function splitLines(value) {
   return String(value || '').split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
 }
@@ -1162,6 +1502,11 @@ function renderStage(force) {
   const stage = view.host && view.host.querySelector('#cmsw-pages-stage');
   if (!stage) return;
   const route = state.page ? state.page.route : '';
+  if (view.lastStageRoute && view.lastStageRoute !== route) {
+    view.revisionCompare = null;
+    view.compositionSelected = '';
+  }
+  view.lastStageRoute = route;
   const modeKey = state.viewMode + '|' + route + '|' + state.locale;
   if (!force && view.renderedMode === modeKey) return;
   view.renderedMode = modeKey;
@@ -1169,6 +1514,10 @@ function renderStage(force) {
   view.textNodes = new Map();
   if (!state.page || !state.draft) {
     stage.innerHTML = '<div class="card"><div class="empty">请选择左侧页面开始装修</div></div>';
+    return;
+  }
+  if (state.viewMode === 'composition') {
+    stage.innerHTML = compositionStageHTML();
     return;
   }
   if (state.viewMode === 'visual') {
@@ -1184,7 +1533,7 @@ function renderStage(force) {
     return;
   }
   stage.innerHTML = `<div class="card cmsw-form-card">
-    <div class="cms-editor-head"><div><strong>页面 JSON</strong><span class="muted"> 完整页面文档；应用后点击顶部“保存并发布”</span></div></div>
+    <div class="cms-editor-head"><div><strong>页面 JSON</strong><span class="muted"> 完整页面文档；应用后点击顶部“保存草稿”</span></div></div>
     <textarea id="cmsw-page-json" class="cmsw-json-editor" rows="24" spellcheck="false"${isWritable() ? '' : ' disabled'}>${esc(JSON.stringify(state.draft, null, 2))}</textarea>
     <div class="cmsw-json-actions"><button type="button" class="btn btn-sm" data-action="apply-json"${isWritable() ? '' : ' disabled'}>应用 JSON 到页面</button></div>
   </div>`;
@@ -1225,6 +1574,9 @@ function render() {
       renderVisualPanel();
     }
     drawSelectedOverlay();
+  }
+  if (state.viewMode === 'composition' && state.page) {
+    loadCompositionFrame();
   }
   updateDirtyUI();
 }
@@ -1283,8 +1635,83 @@ function handleClick(event) {
     openContentCollection(button.dataset.collection || '');
     return;
   }
+  if (action === 'create-composition') {
+    const data = compositionData(true);
+    if (!data.sections.length) {
+      const manifest = componentByKey('hero');
+      if (manifest) {
+        data.sections.push({ key: sectionForComponent('hero'), component_key: 'hero', component_version: manifest.version, props: defaultPropsFor(manifest), slots: {} });
+        view.compositionSelected = '0';
+      }
+    }
+    markPageDirty();
+    view.renderedMode = '';
+    render();
+    return;
+  }
+  if (action === 'select-composition-node') {
+    view.compositionSelected = button.dataset.path || '';
+    renderStage(true);
+    return;
+  }
+  if (action === 'composition-add-section') {
+    const sectionSelect = view.host.querySelector('#cmsw-comp-section-select');
+    const componentSelect = view.host.querySelector('#cmsw-comp-component-select');
+    const sectionKey = sectionSelect ? sectionSelect.value : 'page-section';
+    const componentKey = componentSelect ? componentSelect.value : '';
+    if (!componentKey) return;
+    addCompositionNode(compositionData(true).sections, sectionKey, componentKey, '');
+    return;
+  }
+  if (action === 'composition-add-slot') {
+    const path = button.dataset.path || '';
+    const slot = button.dataset.slot || '';
+    const node = nodeAtPath(path);
+    if (!node || !slot) return;
+    const select = Array.from(view.host.querySelectorAll('[data-comp-slot-select]')).find((item) => item.dataset.compSlotSelect === slot);
+    const componentKey = select ? select.value : '';
+    if (!componentKey) return;
+    if (!node.slots || typeof node.slots !== 'object') node.slots = {};
+    if (!Array.isArray(node.slots[slot])) node.slots[slot] = [];
+    addCompositionNode(node.slots[slot], sectionForComponent(componentKey), componentKey, path + '/' + slot);
+    return;
+  }
+  if (action === 'composition-remove-node') {
+    const path = button.dataset.path || '';
+    const parent = parentAtPath(path);
+    if (!parent || !parent.node) return;
+    if (!window.confirm('确认删除该组件及其子组件？保存页面后才会写入公开站点。')) return;
+    parent.list.splice(parent.index, 1);
+    const parts = parseCompositionPath(path);
+    if (parent.list.length) view.compositionSelected = pathWithLastIndex(path, Math.min(parent.index, parent.list.length - 1));
+    else view.compositionSelected = parts.slice(0, -2).join('/');
+    markPageDirty();
+    renderStage(true);
+    renderBar();
+    updateDirtyUI();
+    return;
+  }
+  if (action === 'composition-move-up') { compositionMove(button.dataset.path || '', -1); return; }
+  if (action === 'composition-move-down') { compositionMove(button.dataset.path || '', 1); return; }
+  if (action === 'composition-pick-asset') {
+    const prop = button.dataset.prop || 'src';
+    void openAssetPicker({ returnAsset: true }).then((asset) => {
+      if (!asset || !state.alive) return;
+      const node = nodeAtPath(view.compositionSelected);
+      if (!node) return;
+      if (!node.props || typeof node.props !== 'object') node.props = {};
+      node.props[prop] = asset.url || '';
+      markPageDirty();
+      renderStage(true);
+      renderBar();
+      updateDirtyUI();
+    });
+    return;
+  }
   if (action === 'apply-json') { applyJson(); return; }
   if (action === 'reload-revisions') { void loadRevisions().then(() => renderStage(true)); return; }
+  if (action === 'compare-revision') { void comparePageRevision(Number(button.dataset.version)); return; }
+  if (action === 'close-revision-diff') { view.revisionCompare = null; renderStage(true); return; }
   if (action === 'restore-revision') { void restorePageRevision(Number(button.dataset.version)); return; }
   if (action === 'add-section') {
     if (!state.draft) return;
@@ -1344,7 +1771,7 @@ function applyJson() {
     markPageDirty();
     view.renderedMode = '';
     render();
-    state.ctx.notify.success('已应用到草稿，请点击顶部“保存并发布”提交');
+    state.ctx.notify.success('已应用到草稿，请点击顶部“保存草稿”提交');
   } catch (err) {
     state.ctx.notify.error('JSON 无效：' + errorText(err));
   }
@@ -1355,6 +1782,10 @@ function handleInput(event) {
   if (!target) return;
   if (target.dataset && target.dataset.templateText) {
     onTemplateTextInput(target.dataset.templateText, target.value);
+    return;
+  }
+  if (target.matches && target.matches('[data-comp-prop]') && target.tagName !== 'SELECT' && target.type !== 'checkbox') {
+    updateCompositionProp(target);
     return;
   }
   if (target.closest && target.closest('#cmsw-form-sections, #cmsw-form-blocks, #cmsw-collection-blocks, .cms-editor-head, #cmsw-form-title, #cmsw-form-desc')) {
@@ -1425,6 +1856,27 @@ function handleInput(event) {
 function handleChange(event) {
   const target = event.target;
   if (!target) return;
+  if (target.matches && target.matches('[data-comp-prop], [data-comp-prop-json]')) {
+    updateCompositionProp(target);
+    return;
+  }
+  if (target.id === 'cmsw-comp-section-select') {
+    view.compositionSection = target.value;
+    renderStage(true);
+    return;
+  }
+  if (target.matches && target.matches('[data-comp-ref-for]')) {
+    const key = target.dataset.compRefFor || '';
+    const node = nodeAtPath(view.compositionSelected);
+    if (!key || !node) return;
+    if (!node.props || typeof node.props !== 'object') node.props = {};
+    node.props[key] = target.value;
+    markPageDirty();
+    renderStage(true);
+    renderBar();
+    updateDirtyUI();
+    return;
+  }
   if (target.id === 'cmsw-locale' || target.id === 'cmsw-form-locale') {
     if (state.viewMode === 'form') syncFormDraft();
     setLocale(target.value);
@@ -1455,6 +1907,8 @@ export function mount(host) {
   view.templateTextSearch = '';
   view.templateSaving = false;
   view.templateDirty = false;
+  view.compositionSelected = '';
+  view.compositionSection = '';
 
   host.innerHTML = shellHTML();
   host.addEventListener('click', handleClick);

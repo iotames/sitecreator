@@ -1,9 +1,31 @@
 ﻿/**
- * 站点设置域：站点名称、默认/启用语言、导航项与完整站点文档 JSON。修改后由顶部“保存并发布”统一提交。
+ * 站点设置域：站点名称、默认/启用语言、导航项与完整站点文档 JSON。修改后由顶部“保存草稿”统一提交。
  */
 import { state, esc, clone, errorText, isWritable, defaultLocale, localeOptions, localeLabel, markSiteDirty, onUiRefresh, updateDirtyUI, emitUiRefresh, syncUrl } from '../core.js';
 
 const view = { host: null };
+
+const TOKEN_GROUPS = [
+  { key: 'colors', label: '颜色', hint: '主色、辅助色与状态色' },
+  { key: 'font_families', label: '字体', hint: '字体族或已加载字体名称' },
+  { key: 'css_variables', label: 'CSS 变量', hint: '模板与结构化组件可引用的变量' },
+  { key: 'breakpoints', label: '断点', hint: '响应式断点说明或媒体查询值' },
+];
+
+function tokenGroupHTML(draft, group, disabled) {
+  const tokens = draft.design_tokens && typeof draft.design_tokens === 'object' ? draft.design_tokens : {};
+  const rows = Array.isArray(tokens[group.key]) ? tokens[group.key] : [];
+  const body = rows.map((item, index) => `<div class="cmsw-token-row" data-token-index="${index}" data-token-count="${esc(item.count || 1)}">
+      <input class="input" data-token-field="name" value="${esc(item.name || '')}" placeholder="${esc(group.label)}名称" aria-label="${esc(group.label)}名称"${disabled}>
+      <input class="input" data-token-field="value" value="${esc(item.value || '')}" placeholder="${esc(group.label)}值" aria-label="${esc(group.label)}值"${disabled}>
+      <button class="btn btn-sm" type="button" data-action="remove-token" data-group="${esc(group.key)}" data-index="${index}"${disabled}>移除</button>
+    </div>`).join('') || '<div class="cms-inline-hint">暂无令牌</div>';
+  return `<div class="cmsw-token-group" data-token-group="${esc(group.key)}">
+    <div class="cms-panel-head"><div><strong>${esc(group.label)}</strong><span class="muted"> ${esc(group.hint)}</span></div>
+    <button class="btn btn-sm" type="button" data-action="add-token" data-group="${esc(group.key)}"${disabled}>新增</button></div>
+    <div class="cmsw-token-rows">${body}</div>
+  </div>`;
+}
 
 function localeTarget(draft) {
   if (!draft) return null;
@@ -78,9 +100,13 @@ function render() {
         <button class="btn btn-sm" type="button" data-action="add-nav"${disabled}>新增导航</button></div>
       <div id="cmsw-set-nav">${navRows}</div>
     </div>
+    <div class="cms-subgrid">
+      <div class="cms-panel-head"><strong>主题令牌</strong><span class="muted">颜色与字体用于结构化页面 CSS 变量，也可供模板引用</span></div>
+      <div class="cmsw-token-groups">${TOKEN_GROUPS.map((group) => tokenGroupHTML(draft, group, disabled)).join('')}</div>
+    </div>
     <details class="cms-advanced">
       <summary>高级 JSON（默认语言、语言配置、页脚、设计令牌与完整站点结构）</summary>
-      <div class="cms-inline-hint">可精确编辑 footer、translations、locales、design_tokens 等完整字段；应用后仍需点击“保存并发布”。</div>
+      <div class="cms-inline-hint">可精确编辑 footer、translations、locales、design_tokens 等完整字段；应用后仍需点击“保存草稿”。</div>
       <textarea id="cmsw-site-json" rows="14"${disabled}>${esc(JSON.stringify(state.siteDraft, null, 2))}</textarea>
       <button class="btn btn-sm" type="button" data-action="apply-site-json"${disabled}>应用 JSON 到站点设置</button>
     </details>
@@ -121,6 +147,16 @@ function syncDraft() {
       region: (row.querySelector('[data-nav-field="region"]') || {}).value || 'header',
     });
   });
+  if (!draft.design_tokens || typeof draft.design_tokens !== 'object') draft.design_tokens = {};
+  host.querySelectorAll('.cmsw-token-group').forEach((groupElement) => {
+    const key = groupElement.dataset.tokenGroup;
+    if (!key) return;
+    draft.design_tokens[key] = Array.from(groupElement.querySelectorAll('.cmsw-token-row')).map((row) => ({
+      name: ((row.querySelector('[data-token-field="name"]') || {}).value || '').trim(),
+      value: ((row.querySelector('[data-token-field="value"]') || {}).value || '').trim(),
+      count: Math.max(1, Number(row.dataset.tokenCount || 1)),
+    }));
+  });
 }
 
 function handleClick(event) {
@@ -144,6 +180,17 @@ function handleClick(event) {
     render();
     return;
   }
+  if (action === 'add-token' || action === 'remove-token') {
+    syncDraft();
+    const key = button.dataset.group || '';
+    if (!state.siteDraft.design_tokens || typeof state.siteDraft.design_tokens !== 'object') state.siteDraft.design_tokens = {};
+    if (!Array.isArray(state.siteDraft.design_tokens[key])) state.siteDraft.design_tokens[key] = [];
+    if (action === 'add-token') state.siteDraft.design_tokens[key].push({ name: '', value: '', count: 1 });
+    else state.siteDraft.design_tokens[key].splice(Number(button.dataset.index), 1);
+    markSiteDirty();
+    render();
+    return;
+  }
   if (action === 'apply-site-json') {
     const textarea = view.host.querySelector('#cmsw-site-json');
     if (!textarea || !state.siteDraft) return;
@@ -155,7 +202,7 @@ function handleClick(event) {
       state.siteDraft = parsed;
       markSiteDirty();
       render();
-      state.ctx.notify.success('已应用到站点设置，请点击顶部“保存并发布”提交');
+      state.ctx.notify.success('已应用到站点设置，请点击顶部“保存草稿”提交');
     } catch (err) {
       state.ctx.notify.error('站点 JSON 无效：' + errorText(err));
     }

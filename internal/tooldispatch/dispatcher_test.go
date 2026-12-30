@@ -456,3 +456,99 @@ func TestDispatcherDoesNotExposeRawAdapterError(t *testing.T) {
 		t.Fatalf("raw adapter error leaked to Agent: %v", err)
 	}
 }
+
+type memoryToolEvents struct {
+	mu     sync.Mutex
+	events []agent.ToolEvent
+	err    error
+}
+
+func (m *memoryToolEvents) EmitToolEvent(_ context.Context, event agent.ToolEvent) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.err != nil {
+		return m.err
+	}
+	m.events = append(m.events, event)
+	return nil
+}
+
+func (m *memoryToolEvents) snapshot() []agent.ToolEvent {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]agent.ToolEvent(nil), m.events...)
+}
+
+func newDispatcherWithEvents(t *testing.T, tool agent.Tool, policy *fixedPolicy, events *memoryToolEvents) (*Dispatcher, *memoryExecutions) {
+	t.Helper()
+	registry := agent.NewRegistry()
+	if err := registry.Register(tool); err != nil {
+		t.Fatal(err)
+	}
+	executions := newMemoryExecutions()
+	dispatcher, err := New(agent.ToolDispatcherDependencies{
+		Registry: registry, Validator: toolvalidation.New(), Policy: policy, Approvals: nil,
+		Executions: executions, PolicyAudit: &memoryPolicyAudit{}, Events: events,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dispatcher, executions
+}
+
+func TestDispatcherEmitsNormalizedToolEvents(t *testing.T) {
+	tool := &countingTool{spec: baseToolSpec(), result: agent.ToolResult{Data: json.RawMessage(`{"ok":true}`)}}
+	policy := &fixedPolicy{decision: agent.ToolPolicyDecision{Allowed: true, PolicyVersion: "v1"}}
+	events := &memoryToolEvents{}
+	dispatcher, _ := newDispatcherWithEvents(t, tool, policy, events)
+
+	if _, err := dispatcher.Dispatch(context.Background(), baseScope(), baseInvocation()); err != nil {
+		t.Fatal(err)
+	}
+	got := events.snapshot()
+	if len(got) != 2 || got[0].EventType != "tool.call" || got[1].EventType != "tool.result" {
+		t.Fatalf("tool events = %+v", got)
+	}
+	if got[0].ExecutionID == "" || got[0].ExecutionID != got[1].ExecutionID {
+		t.Fatalf("tool events must share one execution id: %+v", got)
+	}
+	if got[1].Status != agent.ToolExecutionSucceeded || got[1].ResultDigest == "" {
+		t.Fatalf("result event = %+v", got[1])
+	}
+}
+
+func TestDispatcherEmitsFailureEventOnPolicyDenial(t *testing.T) {
+	tool := &countingTool{spec: baseToolSpec(), result: agent.ToolResult{Data: json.RawMessage(`{"ok":true}`)}}
+	policy := &fixedPolicy{decision: agent.ToolPolicyDecision{Allowed: false, ReasonCode: "DENIED"}}
+	events := &memoryToolEvents{}
+	dispatcher, _ := newDispatcherWithEvents(t, tool, policy, events)
+
+	if _, err := dispatcher.Dispatch(context.Background(), baseScope(), baseInvocation()); !errors.Is(err, agent.ErrToolPolicyDenied) {
+		t.Fatalf("dispatch error = %v", err)
+	}
+	got := events.snapshot()
+	if len(got) != 1 || got[0].EventType != "tool.failed" || got[0].ErrorCode != "POLICY_DENIED" {
+		t.Fatalf("tool events = %+v", got)
+	}
+	if tool.count() != 0 {
+		t.Fatal("denied tool must not execute")
+	}
+}
+
+func TestDispatcherStopsBeforeExecutionWhenCallEventCannotPersist(t *testing.T) {
+	tool := &countingTool{spec: baseToolSpec(), result: agent.ToolResult{Data: json.RawMessage(`{"ok":true}`)}}
+	policy := &fixedPolicy{decision: agent.ToolPolicyDecision{Allowed: true, PolicyVersion: "v1"}}
+	events := &memoryToolEvents{err: errors.New("event store offline")}
+	dispatcher, executions := newDispatcherWithEvents(t, tool, policy, events)
+
+	if _, err := dispatcher.Dispatch(context.Background(), baseScope(), baseInvocation()); err == nil {
+		t.Fatal("dispatch must fail when the call event cannot be persisted")
+	}
+	if tool.count() != 0 {
+		t.Fatal("tool must not execute before its call event is durable")
+	}
+	records := executions.snapshot()
+	if len(records) != 1 || records[0].Status != agent.ToolExecutionFailed || records[0].ErrorCode != "EVENT_PERSIST_FAILED" {
+		t.Fatalf("execution records = %+v", records)
+	}
+}

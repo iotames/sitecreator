@@ -36,6 +36,7 @@ type Renderer struct {
 	templates       *template.Template
 	mirrorTemplates map[string]string
 	logoKeys        map[string]bool
+	components      *ComponentRegistry
 }
 
 type renderData struct {
@@ -66,7 +67,7 @@ func Load(siteDir string) (*Renderer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return compileRenderer(siteDir, manifest, site, pages)
+	return compileRenderer(siteDir, manifest, site, pages, nil)
 }
 
 // LoadManifest 读取站点实例的运行时清单。
@@ -97,10 +98,19 @@ func LoadWithContent(siteDir string, site SiteContent, pages []PageContent) (*Re
 	if err != nil {
 		return nil, err
 	}
-	return compileRenderer(siteDir, manifest, site, pages)
+	return compileRenderer(siteDir, manifest, site, pages, nil)
 }
 
-func compileRenderer(siteDir string, manifest Manifest, site SiteContent, pages []PageContent) (*Renderer, error) {
+// LoadWithComponents 使用显式组件 Registry 编译渲染器，供结构化页面与公开站点共用。
+func LoadWithComponents(siteDir string, site SiteContent, pages []PageContent, components *ComponentRegistry) (*Renderer, error) {
+	manifest, err := LoadManifest(siteDir)
+	if err != nil {
+		return nil, err
+	}
+	return compileRenderer(siteDir, manifest, site, pages, components)
+}
+
+func compileRenderer(siteDir string, manifest Manifest, site SiteContent, pages []PageContent, components *ComponentRegistry) (*Renderer, error) {
 	site = NormalizeSiteContent(site)
 	funcs := template.FuncMap{
 		"siteLang": func(site SiteContent) string {
@@ -170,7 +180,7 @@ func compileRenderer(siteDir string, manifest Manifest, site SiteContent, pages 
 		mirrorTemplates[name] = string(body)
 	}
 	_, logoKeys, _ := scanMirrorSlots(mirrorTemplates, nil)
-	return &Renderer{manifest: manifest, site: site, pages: pages, templates: root, mirrorTemplates: mirrorTemplates, logoKeys: logoKeys}, nil
+	return &Renderer{manifest: manifest, site: site, pages: pages, templates: root, mirrorTemplates: mirrorTemplates, logoKeys: logoKeys, components: components}, nil
 }
 
 // RenderRoute 渲染指定路由到 w。
@@ -206,6 +216,12 @@ func (r *Renderer) RenderRouteWithOptions(w io.Writer, route string, options Rou
 			DefaultLocale: r.site.DefaultLocale,
 			IsDefault:     locale == r.site.DefaultLocale,
 			LanguageLinks: links,
+		}
+		if page.Composition != nil {
+			if err := r.renderCompositionRoute(w, page, localizedPage, site, locale); err != nil {
+				return fmt.Errorf("rendering: render composition route %s: %w", requestedRoute, err)
+			}
+			return nil
 		}
 		if page.Mirror != nil {
 			if err := r.renderMirrorRoute(w, page, localizedPage, site, locale, r.site.DefaultLocale, options.AnnotateTextBlocks); err != nil {
@@ -378,10 +394,23 @@ func (r *Renderer) Routes() []RouteRecord {
 
 // RenderStatic 将站点全部路由渲染为静态 HTML，并复制静态资源到输出目录。
 func RenderStatic(ctx context.Context, siteDir, outDir string) error {
+	return RenderStaticWithComponents(ctx, siteDir, outDir, nil)
+}
+
+// RenderStaticWithComponents 使用显式组件 Registry 生成静态站点输出。
+func RenderStaticWithComponents(ctx context.Context, siteDir, outDir string, components *ComponentRegistry) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	renderer, err := Load(siteDir)
+	manifest, err := LoadManifest(siteDir)
+	if err != nil {
+		return err
+	}
+	site, pages, err := LoadContent(siteDir)
+	if err != nil {
+		return err
+	}
+	renderer, err := compileRenderer(siteDir, manifest, site, pages, components)
 	if err != nil {
 		return err
 	}

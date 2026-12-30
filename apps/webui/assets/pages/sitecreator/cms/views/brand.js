@@ -1,6 +1,6 @@
 ﻿/**
  * 品牌与全局域：品牌套装（Logo / Favicon）+ 全部图片槽位 + 全站通用文案（页头/页脚）。
- * 槽位替换立即写入站点版本并同步公开站点与预览；全局文案走顶部“保存并发布”。
+ * 槽位替换立即写入站点版本并同步预览；全局文案走顶部“保存草稿”。
  */
 import {
   state, esc, isWritable, defaultLocale, localeOptions, localeLabel, siteBlocks, translationOf,
@@ -76,7 +76,7 @@ function shellHTML() {
     `<option value="${esc(item.code)}"${state.locale === item.code ? ' selected' : ''}>${esc(item.label || item.code)}（${esc(item.code)}）</option>`).join('');
   return `<div class="cmsw-brand">
     <div class="cmsw-section-head">
-      <div><strong>品牌与全局</strong><span class="muted"> 一次替换全站生效：Logo、浏览器图标与全站图片槽位；全局文案修改后点击顶部“保存并发布”。</span></div>
+      <div><strong>品牌与全局</strong><span class="muted"> 一次替换全站生效：Logo、浏览器图标与全站图片槽位；全局文案修改后点击顶部“保存草稿”。</span></div>
       <label class="cmsv-tool"><span>编辑语言</span><select id="cmsw-brand-locale" class="select cmsv-select">${localeSelect}</select></label>
     </div>
     <div id="cmsw-brand-slots" class="cmsw-brand-grid"></div>

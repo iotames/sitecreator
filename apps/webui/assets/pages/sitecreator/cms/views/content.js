@@ -125,7 +125,7 @@ function renderBar() {
     </div>
     <div class="cmsv-bar-tools">
       <button type="button" class="btn btn-sm" data-action="content-open-visual">在页面装修中编辑排版与正文</button>
-      ${isWritable() ? `<button type="button" class="btn btn-primary btn-sm" data-action="content-save"${state.entryDirty && !state.saving ? '' : ' disabled'}>保存并发布</button>` : ''}
+      ${isWritable() ? `<button type="button" class="btn btn-primary btn-sm" data-action="content-save"${state.entryDirty && !state.saving ? '' : ' disabled'}>保存草稿</button>` : ''}
       <a class="btn btn-sm" href="/api/sitecreator/cms/preview?project=${encodeURIComponent(state.project)}&route=${encodeURIComponent(entry.route)}" target="_blank" rel="noopener">预览页面</a>
       ${publicHref ? `<a class="btn btn-sm" href="${esc(publicHref)}" target="_blank" rel="noopener">打开公开页</a>` : ''}
       ${entry.deletable ? '<button type="button" class="btn btn-sm cmsw-danger" data-action="content-delete">删除条目</button>' : (entry.delete_block_reason ? `<span class="cmsv-inline-hint" title="${esc(entry.delete_block_reason)}">不可删除：${esc(entry.delete_block_reason)}</span>` : '')}
@@ -380,7 +380,7 @@ async function deleteCurrentEntry() {
 async function openInVisualEditor() {
   if (!state.entry) return;
   if (state.entryDirty) {
-    state.ctx.notify.error('请先保存当前修改（顶部“保存并发布”），再前往页面装修');
+    state.ctx.notify.error('请先保存当前修改（顶部“保存草稿”），再前往页面装修');
     return;
   }
   const route = state.entry.route;

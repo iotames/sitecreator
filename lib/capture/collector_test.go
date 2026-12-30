@@ -162,6 +162,7 @@ func TestNormalizeURLAndCSSRefs(t *testing.T) {
 		{"/about#team", "https://example.com/about", true},
 		{"breeze-rib-knit", "https://example.com/products/a/breeze-rib-knit", true},
 		{"//cdn.example.com/a.css", "https://cdn.example.com/a.css", true},
+		{"https://EXAMPLE.com#frag", "https://example.com/", true},
 		{"javascript:void(0)", "", false},
 		{"mailto:sales@example.com", "", false},
 		{"#top", "", false},

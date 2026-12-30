@@ -30,6 +30,9 @@ export const state = {
   slotSearch: '',
   slots: [],
   templateGroups: [],
+  components: [],
+  sections: [],
+  componentsLoaded: false,
   assets: [],
   assetsTotal: 0,
   collections: [],
@@ -351,7 +354,7 @@ export async function saveAll() {
       state.siteDirty = false;
       const summary = state.sites.find((item) => item.project_key === state.project);
       if (summary) Object.assign(summary, { name: data.item.name, version: data.item.version });
-      saved.push(data.preview_updated ? '站点设置已保存并同步公开站点' : '站点设置已保存');
+      saved.push('站点设置草稿已保存');
     }
     if (state.pageDirty && state.page && state.draft) {
       const data = await state.ctx.api.put('/api/sitecreator/cms/page', {
@@ -364,7 +367,7 @@ export async function saveAll() {
       state.draft = clone(data.item.document);
       state.pageDirty = false;
       updatePageSummary(data.item);
-      saved.push(data.preview_updated ? '页面已保存，公开站点与静态预览已同步' : '页面已保存，公开站点已更新');
+      saved.push('页面草稿已保存');
     }
     if (state.entryDirty && state.entry && state.entryDraft) {
       const data = await state.ctx.api.put('/api/sitecreator/cms/content/entry', {
@@ -377,9 +380,9 @@ export async function saveAll() {
       applyEntryPayload(data.item);
       state.entryDirty = false;
       updatePageSummary(data.item);
-      saved.push(data.preview_updated ? '内容条目已保存并同步公开站点' : '内容条目已保存');
+      saved.push('内容条目草稿已保存');
     }
-    state.ctx.notify.success(saved.join('；') || '已保存');
+    state.ctx.notify.success((saved.join('；') || '已保存') + publishHint());
     state.canvasNonce += 1;
     return true;
   } catch (err) {
@@ -402,6 +405,13 @@ export function updatePageSummary(item) {
     title: item.title, template: item.template, version: item.version,
     updated_at: item.updated_at, updated_by: item.updated_by,
   });
+}
+
+function publishHint() {
+  if (state.siteData && state.siteData.active_release) {
+    return '；公开站点仍渲染已发布版本，需在“发布与审批”中提交并审批';
+  }
+  return '；当前尚未发布正式版本，公开站点直接渲染工作区草稿';
 }
 
 export async function loadSlots() {
@@ -432,6 +442,19 @@ export async function loadTemplateGroups() {
     state.templateGroups = Array.isArray(data.items) ? data.items : [];
   } catch (err) {
     if (state.alive) state.ctx.notify.error('读取模板组失败：' + errorText(err));
+  }
+}
+
+export async function loadComponents() {
+  if (state.componentsLoaded) return;
+  try {
+    const data = await state.ctx.api.get('/api/sitecreator/cms/components', { query: { project: state.project }, silent: true });
+    if (!state.alive) return;
+    state.components = Array.isArray(data.components) ? data.components : [];
+    state.sections = Array.isArray(data.sections) ? data.sections : [];
+    state.componentsLoaded = true;
+  } catch (err) {
+    if (state.alive) state.ctx.notify.error('读取组件目录失败：' + errorText(err));
   }
 }
 
@@ -559,6 +582,7 @@ export async function selectSite(project, options) {
       state.ctx.api.get('/api/sitecreator/cms/site', { query: { project }, loadingText: '读取站点内容…' }),
       state.ctx.api.get('/api/sitecreator/cms/pages', { query: { project } }),
       state.ctx.api.get('/api/sitecreator/cms/content/collections', { query: { project }, silent: true }),
+      loadComponents(),
     ]);
     if (!state.alive) return;
     state.siteData = siteData;
@@ -654,7 +678,7 @@ export async function reloadFromServer() {
 
 export async function discardAll() {
   if (!isDirty() || state.saving) return;
-  if (!window.confirm('确定放弃所有未保存修改，恢复为已发布内容吗？')) return;
+  if (!window.confirm('确定放弃所有未保存修改，恢复为服务器上的当前草稿吗？')) return;
   await reloadFromServer();
 }
 
@@ -801,9 +825,10 @@ export function openAssetPicker(options) {
       const card = grid.querySelector(`[data-pick-index="${picker.activeIndex}"]`);
       if (card && card.scrollIntoView) card.scrollIntoView({ block: 'nearest' });
     };
+    const resolveAsset = (asset) => (asset ? (opts.returnAsset ? asset : Number(asset.id)) : null);
     const confirmActive = () => {
       const asset = picker.items[picker.activeIndex] || picker.items[0];
-      if (asset) close(Number(asset.id));
+      if (asset) close(resolveAsset(asset));
     };
     const onKey = (event) => {
       if (event.key === 'Escape') { event.preventDefault(); close(null); return; }
@@ -818,7 +843,10 @@ export function openAssetPicker(options) {
       if (event.target === modal || event.target.closest('[data-pick-close]')) { close(null); return; }
       if (event.target.closest('#cmsw-picker-more')) { void fetchPage(false); return; }
       const pick = event.target.closest('[data-asset-id]');
-      if (pick) close(Number(pick.dataset.assetId));
+      if (pick) {
+        const asset = picker.items.find((item) => Number(item.id) === Number(pick.dataset.assetId));
+        close(resolveAsset(asset));
+      }
     });
     searchInput.addEventListener('input', () => {
       if (debounce) clearTimeout(debounce);
@@ -833,7 +861,7 @@ export function openAssetPicker(options) {
       if (!file) return;
       statusEl.textContent = '上传中…';
       void uploadAsset(file).then((asset) => {
-        if (asset) close(Number(asset.id));
+        if (asset) close(resolveAsset(asset));
         else if (!closed) statusEl.textContent = '';
       });
     });

@@ -1,6 +1,6 @@
 # P4 — 结构化内容、素材与工作流设计方案
 
-状态：部分实施（当前 CMS 已有站点/页面结构化内容与版本恢复；通用 Content Type/Entry、Asset 权利、Editorial 与 Catalog/Inquiry 待实施）；本文件是 P4 的设计依据。
+状态：已实施并验收（2026-12-29；通用 Content Type/Entry、Asset 权利/来源、Editorial、Localization 与 Catalog/Inquiry 领域层已落地，SQLite Repository/HTTP API/WebUI 接入待办）；归档保留为设计依据。
 
 ## 一、目标
 

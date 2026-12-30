@@ -1,0 +1,4 @@
+id,customer,amount,ordered_at,active
+1,Alice,12.50,2026-01-01,true
+2,Bob,20,2026-01-02,false
+3,Carol,not-a-number,2026-01-03,true,extra

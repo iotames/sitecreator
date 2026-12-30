@@ -75,6 +75,7 @@ type PageContent struct {
 	Sections      []analysis.Section          `json:"sections"`
 	FormKeys      []string                    `json:"form_keys,omitempty"`
 	Mirror        *MirrorPage                 `json:"mirror,omitempty"`
+	Composition   *PageComposition            `json:"composition,omitempty"`
 }
 
 type TextBlock struct {

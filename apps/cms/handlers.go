@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -158,12 +159,13 @@ func (m *Module) handleListSites(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Module) handleGetSite(w http.ResponseWriter, r *http.Request) {
-	site, err := m.store.GetSite(r.Context(), m.projectFromQuery(r))
+	projectKey := m.projectFromQuery(r)
+	site, err := m.store.GetSite(r.Context(), projectKey)
 	if err != nil {
 		m.writeCMSAppError(w, r, err)
 		return
 	}
-	httpapi.WriteOK(w, r, m.sitePayload(site))
+	httpapi.WriteOK(w, r, m.attachActiveRelease(r.Context(), m.sitePayload(site), projectKey))
 }
 
 type updateSiteRequest struct {
@@ -189,7 +191,10 @@ func (m *Module) handleUpdateSite(w http.ResponseWriter, r *http.Request) {
 		m.logger.WithRequestID(httpapi.RequestIDFrom(r)).Warn("刷新静态预览失败", "error", previewErr)
 	}
 	m.recordAudit(r.Context(), r, "sitecreator.cms.site.update", "site", projectKey, "更新站点设置", map[string]any{"version": site.Version})
-	httpapi.WriteOK(w, r, map[string]any{"item": m.sitePayload(site), "preview_updated": previewUpdated})
+	httpapi.WriteOK(w, r, map[string]any{
+		"item":            m.attachActiveRelease(r.Context(), m.sitePayload(site), projectKey),
+		"preview_updated": previewUpdated,
+	})
 }
 
 func (m *Module) handleListPages(w http.ResponseWriter, r *http.Request) {
@@ -243,6 +248,10 @@ func (m *Module) handleUpdatePage(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteAppError(w, r, err)
 		return
 	}
+	if err := m.validatePageComposition(route, &request.Document); err != nil {
+		httpapi.WriteAppError(w, r, err)
+		return
+	}
 	principal := principalFromContext(r.Context())
 	page, err := m.store.UpdatePage(r.Context(), projectKey, route, request.BaseVersion, request.Document, principal.User.Username)
 	if err != nil {
@@ -269,6 +278,30 @@ func (m *Module) handleListRevisions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpapi.WriteOK(w, r, map[string]any{"items": items})
+}
+
+func (m *Module) handleGetRevision(w http.ResponseWriter, r *http.Request) {
+	route, err := m.routeFromQuery(r)
+	if err != nil {
+		httpapi.WriteAppError(w, r, err)
+		return
+	}
+	version, err := strconv.ParseInt(strings.TrimSpace(httpapi.Query(r, "version")), 10, 64)
+	if err != nil || version < 1 {
+		httpapi.WriteAppError(w, r, apperror.Validation(map[string][]string{"version": {"version 必须为正整数"}}))
+		return
+	}
+	revision, err := m.store.GetPageRevision(r.Context(), m.projectFromQuery(r), route, version)
+	if err != nil {
+		m.writeCMSAppError(w, r, err)
+		return
+	}
+	httpapi.WriteOK(w, r, map[string]any{
+		"version":    revision.Version,
+		"document":   revision.Document,
+		"created_at": formatTime(revision.CreatedAt),
+		"created_by": revision.CreatedBy,
+	})
 }
 
 type restoreRevisionRequest struct {

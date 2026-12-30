@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -128,7 +129,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, scope agent.ToolScope, invoca
 	}
 	decisionRecordID, idErr := newID("policy")
 	if idErr != nil {
-		return agent.ToolResult{}, d.finishFailure(ctx, record, agent.ToolExecutionFailed, "AUDIT_ID_FAILED", "policy decision could not be recorded", idErr)
+		return agent.ToolResult{}, d.finishFailure(ctx, scope, record, agent.ToolExecutionFailed, "AUDIT_ID_FAILED", "policy decision could not be recorded", idErr)
 	}
 	decisionRecord := agent.ToolPolicyDecisionRecord{
 		ID: decisionRecordID, ExecutionID: record.ID, ProjectID: scope.ProjectID,
@@ -142,22 +143,31 @@ func (d *Dispatcher) Dispatch(ctx context.Context, scope agent.ToolScope, invoca
 		CreatedAt:        time.Now().UTC(),
 	}
 	if err := d.deps.PolicyAudit.RecordToolPolicyDecision(ctx, decisionRecord); err != nil {
-		return agent.ToolResult{}, d.finishFailure(ctx, record, agent.ToolExecutionFailed, "AUDIT_PERSIST_FAILED", "policy audit could not be persisted", err)
+		return agent.ToolResult{}, d.finishFailure(ctx, scope, record, agent.ToolExecutionFailed, "AUDIT_PERSIST_FAILED", "policy audit could not be persisted", err)
 	}
 	if policyErr != nil || !decision.Allowed {
-		return agent.ToolResult{}, d.finishFailure(ctx, record, agent.ToolExecutionDenied, "POLICY_DENIED", "tool execution denied by policy", agent.ErrToolPolicyDenied)
+		return agent.ToolResult{}, d.finishFailure(ctx, scope, record, agent.ToolExecutionDenied, "POLICY_DENIED", "tool execution denied by policy", agent.ErrToolPolicyDenied)
 	}
 
 	approvalRequired := spec.RequiresApproval || decision.ApprovalRequired
 	if approvalRequired {
 		if d.deps.Approvals == nil || invocation.ApprovalToken == "" {
-			return agent.ToolResult{}, d.finishFailure(ctx, record, agent.ToolExecutionApprovalRequired,
+			return agent.ToolResult{}, d.finishFailure(ctx, scope, record, agent.ToolExecutionApprovalRequired,
 				"APPROVAL_REQUIRED", "an approval token is required", agent.ErrToolApprovalRequired)
 		}
 		if err := d.deps.Approvals.Verify(ctx, scope, spec, actionDigest, invocation.ApprovalToken); err != nil {
-			return agent.ToolResult{}, d.finishFailure(ctx, record, agent.ToolExecutionDenied,
+			return agent.ToolResult{}, d.finishFailure(ctx, scope, record, agent.ToolExecutionDenied,
 				"APPROVAL_INVALID", "approval token is invalid or expired", agent.ErrToolApprovalRequired)
 		}
+	}
+
+	if err := d.emitEvent(ctx, agent.ToolEvent{
+		EventType: "tool.call", Scope: scope, ExecutionID: executionID,
+		ToolName: spec.Name, ToolVersion: spec.Version, Effect: spec.Effect,
+		Status: agent.ToolExecutionPending, OccurredAt: time.Now().UTC(),
+	}); err != nil {
+		return agent.ToolResult{}, d.finishFailure(ctx, scope, record, agent.ToolExecutionFailed,
+			"EVENT_PERSIST_FAILED", "tool call event could not be persisted", err)
 	}
 
 	timeout := defaultToolTimeout
@@ -184,7 +194,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, scope agent.ToolScope, invoca
 		if isMutating(spec.Effect) {
 			status = agent.ToolExecutionIndeterminate
 		}
-		return agent.ToolResult{}, d.finishFailure(ctx, record, status, "TOOL_EXECUTION_FAILED",
+		return agent.ToolResult{}, d.finishFailure(ctx, scope, record, status, "TOOL_EXECUTION_FAILED",
 			"tool execution did not complete successfully", executeErr)
 	}
 
@@ -194,7 +204,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, scope agent.ToolScope, invoca
 		if isMutating(spec.Effect) {
 			status = agent.ToolExecutionIndeterminate
 		}
-		return agent.ToolResult{}, d.finishFailure(ctx, record, status, "TOOL_OUTPUT_INVALID",
+		return agent.ToolResult{}, d.finishFailure(ctx, scope, record, status, "TOOL_OUTPUT_INVALID",
 			"tool returned invalid structured output", err)
 	}
 	if len(spec.OutputSchema) > 0 {
@@ -203,7 +213,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, scope agent.ToolScope, invoca
 			if isMutating(spec.Effect) {
 				status = agent.ToolExecutionIndeterminate
 			}
-			return agent.ToolResult{}, d.finishFailure(ctx, record, status, "TOOL_OUTPUT_SCHEMA_INVALID",
+			return agent.ToolResult{}, d.finishFailure(ctx, scope, record, status, "TOOL_OUTPUT_SCHEMA_INVALID",
 				"tool output did not match the registered schema", err)
 		}
 	}
@@ -224,11 +234,19 @@ func (d *Dispatcher) Dispatch(ctx context.Context, scope agent.ToolScope, invoca
 			agent.ToolExecutionIndeterminate, "RESULT_PERSIST_FAILED", "tool result persistence failed", time.Now().UTC())
 		return agent.ToolResult{}, fmt.Errorf("tooldispatch: result persistence failed; reconcile before retry: %w", agent.ErrToolExecutionFailed)
 	}
+	if err := d.emitEvent(ctx, agent.ToolEvent{
+		EventType: "tool.result", Scope: scope, ExecutionID: executionID,
+		ToolName: spec.Name, ToolVersion: spec.Version, Effect: spec.Effect,
+		Status: agent.ToolExecutionSucceeded, ResultDigest: resultDigest, OccurredAt: time.Now().UTC(),
+	}); err != nil {
+		return agent.ToolResult{}, err
+	}
 	return agent.ToolResult{Data: output}, nil
 }
 
 func (d *Dispatcher) finishFailure(
 	ctx context.Context,
+	scope agent.ToolScope,
 	record agent.ToolExecutionRecord,
 	status agent.ToolExecutionStatus,
 	code, summary string,
@@ -238,6 +256,11 @@ func (d *Dispatcher) finishFailure(
 	if err != nil {
 		return fmt.Errorf("tooldispatch: failed to persist the execution outcome: %w", agent.ErrToolExecutionFailed)
 	}
+	eventErr := d.emitEvent(ctx, agent.ToolEvent{
+		EventType: "tool.failed", Scope: scope, ExecutionID: record.ID,
+		ToolName: record.ToolName, ToolVersion: record.ToolVersion,
+		Effect: record.Effect, Status: status, ErrorCode: code, OccurredAt: time.Now().UTC(),
+	})
 	sentinel := agent.ErrToolExecutionFailed
 	switch code {
 	case "POLICY_DENIED":
@@ -245,7 +268,18 @@ func (d *Dispatcher) finishFailure(
 	case "APPROVAL_REQUIRED", "APPROVAL_INVALID":
 		sentinel = agent.ErrToolApprovalRequired
 	}
-	return fmt.Errorf("tooldispatch: %s: %w", summary, sentinel)
+	return errors.Join(fmt.Errorf("tooldispatch: %s: %w", summary, sentinel), eventErr)
+}
+
+// emitEvent persists a normalized tool lifecycle event when an event sink is wired.
+func (d *Dispatcher) emitEvent(ctx context.Context, event agent.ToolEvent) error {
+	if d.deps.Events == nil {
+		return nil
+	}
+	if err := d.deps.Events.EmitToolEvent(ctx, event); err != nil {
+		return fmt.Errorf("tooldispatch: persist %s event: %w", event.EventType, err)
+	}
+	return nil
 }
 
 func sameExecutionRequest(existing, requested agent.ToolExecutionRecord) bool {

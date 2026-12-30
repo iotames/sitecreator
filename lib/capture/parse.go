@@ -47,6 +47,9 @@ func normalizeURL(base *url.URL, raw string) (string, bool) {
 	}
 	abs.Scheme = strings.ToLower(abs.Scheme)
 	abs.Host = strings.ToLower(abs.Host)
+	if abs.Path == "" {
+		abs.Path = "/"
+	}
 	abs.Fragment = ""
 	return abs.String(), true
 }

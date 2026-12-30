@@ -1,6 +1,6 @@
 # SiteCreator 产品与系统架构
 
-**状态**：平台架构基线，2026-12-24。
+**状态**：平台架构基线，2026-12-30。
 
 ## 一、产品定义
 
@@ -64,7 +64,7 @@ cmd/sitecreator                         唯一组合根
         +-- content/                    通用 Content Type/Entry/Revision/Asset/Workflow
         +-- quality/                    Quality Profile/Runner 与浏览器视觉/性能/SEO 证据
         +-- delivery/                   不可变 Release、审批、部署与回滚
-        +-- discovery/                  后续多源发现和证据
+        +-- discovery/                  来源登记、URL 规范化、不可变证据与多源适配器
         +-- capture/                    参考站点采集
         +-- analysis/                   结构分析与 Blueprint 初版
         +-- rendering/                  站点实例、Go 模板渲染与静态导出
@@ -116,7 +116,7 @@ Blueprint 描述目标、Audience、Journey、IA、领域数据、Design System�
 
 开发环境保存后按版本使缓存失效，Preview 无需前端 Build、Go 重编译或通常意义上的进程重启即可看到变化。Production 只读取不可变 Release Snapshot。Visual Editor 修改结构化模型，不执行从参考网站抓取的不可信代码。
 
-当前已落地站点与页面内容的结构化编辑、SQLite 版本历史/恢复、EasyAdmin CMS 页面、CMS API 与公开仿站运行时。Jianye 仿站使用镜像模板：`tools/mirror/build.py` 把参考站点 DOM 离线转换为本地 `templates/mirror/*.html`（源站脚本、内联事件处理器已剥离，资源改写为本地文件，交互由 `static/js/mirror.js` 提供），可见文本替换为 `@@CMS:<key>@@` 文本块占位，由 `lib/rendering` 在渲染时按语言替换并转义。保存页面后数据库版本变化会触发渲染器刷新，并将内容写回站点实例和 `dist/`。独立 Component Registry、完整主题/组件编辑、不可变 Release 与发布回滚仍未实现。管理后台另提供「智能助手」域：`apps/agentchat` 通过 `lib/codexcli` 调用本机 Codex CLI 子进程（工作根 `data/`，`workspace-write` 沙箱），以自然语言修改站点模板、静态资源与脚本，并经 `sitecreator export` / `import` 修改 CMS 数据；运行使用单并发槽与运行前文件/CMS 快照，支持取消与回滚。该适配器是站点装修场景的显式窄入口，不替代 P1 通用 Provider/Executor/Policy/Approval/MCP，也不允许直接改数据库或执行参考站不可信脚本。
+当前已落地站点与页面内容的结构化编辑、SQLite 版本历史/恢复、EasyAdmin CMS 页面、CMS API 与公开仿站运行时。Jianye 仿站使用镜像模板：`tools/mirror/build.py` 把参考站点 DOM 离线转换为本地 `templates/mirror/*.html`（源站脚本、内联事件处理器已剥离，资源改写为本地文件，交互由 `static/js/mirror.js` 提供），可见文本替换为 `@@CMS:<key>@@` 文本块占位，由 `lib/rendering` 在渲染时按语言替换并转义。保存页面后数据库版本变化会触发渲染器刷新，并将内容写回站点实例和 `dist/`。组合根显式创建内置 Component/Section Registry（8 个组件、3 个 Section 契约）并注入 `apps/cms`；页面文档 `composition` 在保存时按 Registry 校验并持久化，公开站点、`/api/sitecreator/cms/preview` 与 `dist/` 共用同一组合渲染路径并注入 `site.design_tokens` CSS 变量；WebUI 提供结构编辑、主题令牌与修订对比。站点发布链路已补齐不可变 Release：`internal/cmsstore` 的 `sc_cms_release` 状态机（pending/approved/rejected/published/archived）登记快照与人工审批，`apps/cms/release_service.go` 把工作区内容、模板与静态资源固化为 `releases/<sha256>/` 快照，`apps/cms/runtime.go` 将 `RouteResolver` 接入公开站点，存在 active Release 时公开页面与 `/static/` 只读快照、无 Release 时直出工作区；保存草稿不影响已发布版本，发布与回滚需 `sitecreator.cms.publish` 权限。`lib/delivery` 仍承载通用质量门禁/Bundle/Deploy/Rollback 领域契约，尚未与站点侧快照直接联通。管理后台另提供「智能助手」域：`apps/agentchat` 通过 `lib/codexcli` 调用本机 Codex CLI 子进程（工作根 `data/`，`workspace-write` 沙箱），以自然语言修改站点模板、静态资源与脚本，并经 `sitecreator export` / `import` 修改 CMS 数据；运行使用单并发槽与运行前文件/CMS 快照，支持取消与回滚。该适配器是站点装修场景的显式窄入口，不替代 P1 通用 Provider/Executor/Policy/Approval/MCP，也不允许直接改数据库或执行参考站不可信脚本。
 
 ## 十、数据归属
 
@@ -134,4 +134,4 @@ Git 保存源码、Template、Component、Manifest、Schema 和 Migration；Data
 
 ## 十二、当前实现状态
 
-P0 平台基础、P1 Agent Runtime 初始实现和 P2 采集/分析/站点实例初版已进入 `main`。当前 `main` 已补齐 Jianye 本地 CMS 闭环：SQLite 内容与版本、EasyAdmin 管理页面、公开仿站动态渲染及 `dist/` 同步。当前 `main` 还包含管理后台 Codex 智能助手（`lib/codexcli`、`internal/agentchatstore`、`apps/agentchat`），作为站点装修的 Codex CLI 适配器。P1 生产 Policy/Approval、真实 Provider Executor、认证任务入口、MCP 与更完整故障恢复仍需完成；P4–P7 的完整内容治理、组件体系、质量发布与 Solution Pack 仍按计划推进。
+P0 平台基础、P1 Agent Runtime（STEP1–5 已验收并归档至 `docs/done/P1_AGENT_RUNTIME_DESIGN_PLAN.md`）和 P2 Discovery（已验收并归档至 `docs/done/P2_DISCOVERY_DESIGN_PLAN.md`）已进入 `main`。当前 `main` 已补齐 Jianye 本地 CMS 闭环：SQLite 内容与版本、EasyAdmin 管理页面、公开仿站动态渲染及 `dist/` 同步。当前 `main` 还包含管理后台 Codex 智能助手（`lib/codexcli`、`internal/agentchatstore`、`apps/agentchat`），作为站点装修的 Codex CLI 适配器。P1 已落地 EasyAdmin 权限策略、持久化一次性审批、工具事件流、真实 `codex.cli` Executor、认证后的项目级 Run/Retry 入口与 MCP Adapter；剩余的人类审批 HTTP 入口随首批受门禁 Tool 提供，Tool Registry 默认空。P2 已完成来源登记、URL 规范化与 SSRF 边界、Web 采集/分析、不可变证据存储与多源适配器。P5 的 Component/Section Registry、结构化页面编辑、主题令牌与共享组合渲染已接入 CMS；P4–P7 的其余 HTTP/WebUI/SQLite 接入与真实发布基线仍按计划推进。

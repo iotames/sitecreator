@@ -27,6 +27,9 @@ const (
 
 	SnapshotPolicyImmutableRelease = "immutable_release"
 	SnapshotPolicyWorkspace        = "workspace"
+
+	// RuntimeVersion 是当前内置 Runtime 的契约版本，供 RuntimeManifest 与 CMS 发布绑定复用。
+	RuntimeVersion = "1.0.0"
 )
 
 // ComponentContractRef 是 Runtime 支持的组件契约版本。
@@ -274,7 +277,7 @@ func (r *RouteResolver) Resolve(request ResolveRequest) (ResolvedRoute, error) {
 	}
 	for _, registration := range r.registrations {
 		for _, binding := range registration.bindings {
-			if binding.binding.Environment != environment || !binding.hosts[host] {
+			if binding.binding.Environment != environment || (!binding.hosts[host] && !binding.hosts["*"]) {
 				continue
 			}
 			if environment == EnvironmentProduction && (!binding.binding.Immutable || binding.binding.ContentSnapshotPolicy != SnapshotPolicyImmutableRelease) {

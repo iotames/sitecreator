@@ -8,6 +8,7 @@ require (
 	github.com/iotames/sitecreator/lib/analysis v0.0.0
 	github.com/iotames/sitecreator/lib/capture v0.0.0
 	github.com/iotames/sitecreator/lib/codexcli v0.0.0
+	github.com/iotames/sitecreator/lib/discovery v0.0.0
 	github.com/iotames/sitecreator/lib/experience v0.0.0
 	github.com/iotames/sitecreator/lib/rendering v0.0.0
 )
@@ -47,9 +48,10 @@ replace (
 	github.com/iotames/sitecreator/lib/codexcli => ./lib/codexcli
 	github.com/iotames/sitecreator/lib/content => ./lib/content
 	github.com/iotames/sitecreator/lib/delivery => ./lib/delivery
+	github.com/iotames/sitecreator/lib/discovery => ./lib/discovery
 	github.com/iotames/sitecreator/lib/experience => ./lib/experience
 	github.com/iotames/sitecreator/lib/quality => ./lib/quality
-	github.com/iotames/sitecreator/lib/solutionpacks/b2b-catalog => ./lib/solutionpacks/b2b-catalog
 	github.com/iotames/sitecreator/lib/rendering => ./lib/rendering
 	github.com/iotames/sitecreator/lib/solutionpacks => ./lib/solutionpacks
+	github.com/iotames/sitecreator/lib/solutionpacks/b2b-catalog => ./lib/solutionpacks/b2b-catalog
 )

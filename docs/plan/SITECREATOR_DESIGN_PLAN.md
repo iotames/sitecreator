@@ -103,4 +103,4 @@ Reference URL 防范 SSRF、DNS Rebinding、Redirect、私网/Metadata IP 和超
 
 ## 十二、当前状态
 
-P0 平台基础和初步 Jianye 审计已合并。P1 Agent Runtime 基础已合并，真实 PersistedCenter/SQLite 集成测试已补充；生产 Policy/Approval、真实 Provider Executor、认证任务入口、MCP 和完整故障恢复仍需完成。P2–P7 有成对计划和 STEP，不代表这些功能已经实现。
+P0 平台基础和初步 Jianye 审计已合并。P1 Agent Runtime（Executor/Session/Event、Tool Dispatcher/Policy/Approval、Task Center、认证 Run 入口、MCP）已验收归档至 `docs/done/P1_AGENT_RUNTIME_DESIGN_PLAN.md`，剩余人类审批 HTTP 入口随首批受门禁 Tool 提供。P2 Discovery（来源登记、Web 采集/分析、不可变证据、多源适配器）已全部实施并归档至 `docs/done/P2_DISCOVERY_DESIGN_PLAN.md`。P3/P4/P6/P7 领域能力已落地但尚未全面接入 HTTP/WebUI/SQLite；P5 Runtime（含审批与不可变 Release 闭环、`RouteResolver` 接入公开站点、结构化 Component/Section 编辑、主题令牌与共享组合渲染）已接入 CMS 并验收归档至 `docs/done/P5_RUNTIME_DESIGN_PLAN.md`，仅余完整 WCAG 2.2 AA 人工审查与拖拽排序等边界。计划与实际状态以 `docs/plan/TODO.md` 和 `docs/plan/FEATURE_ACCEPTANCE.md` 为准。
