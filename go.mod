@@ -35,10 +35,10 @@ require (
 	github.com/iotames/easydb v0.7.0 // indirect
 	github.com/iotames/easyserver v1.8.0 // indirect
 	github.com/iotames/miniutils v1.0.11 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/net v0.62.0
-	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/net v0.65.0
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	modernc.org/sqlite v1.34.5
 )
 
