@@ -268,7 +268,7 @@ DDL：`db/migrations/sqlite/0002_quality_release.sql`。
 - `sc_environment_active`：`environment` 主键，记录当前激活的 `release_digest`、`bundle_digest`、`activated_at`，重启后恢复环境激活态。
 
 2026-12-30 已接入 `internal/releasestore` SQLite 仓储与 `apps/factory/release_http.go` HTTP API，并由 `cmd/sitecreator` 组合根装配：质量报告/发现/人工审查、Manifest/Artifact/审批/事件、部署事实/事件、环境激活态适配器与 Bundle 映射均已持久化（`lib/delivery` 与 `lib/quality` 的内存实现仅保留给单元测试）。
-## P7 Solution Pack 注册与升级表（SQLite，2026-12-29）
+## P7 Solution Pack 注册与升级表（SQLite DDL 2026-12-29；2026-12-30 接入）
 
 DDL：`db/migrations/sqlite/0003_pack_registry.sql`。
 
@@ -277,4 +277,4 @@ DDL：`db/migrations/sqlite/0003_pack_registry.sql`。
 - `sc_pack_upgrade`：plan_digest 主键，保存 pack_key、from/to version、plan_json、backup_required、reversible、checkpoint、status（applied/rolled_back/failed）、approver、起止时间。
 - `sc_pack_event`：只追加升级审计事件（AUTOINCREMENT 主键）。
 
-当前 `lib/solutionpacks` 的 Registry/Upgrade Service 为内存实现，上述表尚未接入 Repository/HTTP。
+2026-12-30 已接入 `internal/packsstore` SQLite 仓储、`apps/factory/pack_http.go` HTTP API 与 `cmd/sitecreator` 组合根：`registry.Registry` 与 `upgrade.Service` 通过 `Repository`/`Store` 端口写穿持久化并在启动时恢复；`sc_pack_version` 对同一 `pack_key + version` 的摘要一致性做幂等/冲突检查，`sc_pack_activation` 持久化激活事实，`sc_pack_upgrade` 保存应用/失败/回滚状态，`sc_pack_event` 只追加升级事件；升级前通过 `SnapshotMigrator` 将激活计划快照写入 EasyAdmin 内容寻址存储，回滚时校验摘要并恢复。`lib/solutionpacks` 的内存实现仅保留给单元测试。

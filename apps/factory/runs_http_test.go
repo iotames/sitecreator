@@ -118,7 +118,7 @@ func newRuntimeHTTPEnvironmentWithRegistry(t *testing.T, executor *runtimeTestEx
 	}
 	module, err := NewWithRuntime(registry, executors, database, center,
 		WithProjectKey(func() string { return "demo" }), WithEvidenceStorage(objectStorage),
-		WithReleaseStorage(objectStorage))
+		WithReleaseStorage(objectStorage), WithPackStorage(objectStorage))
 	if err != nil {
 		t.Fatal(err)
 	}

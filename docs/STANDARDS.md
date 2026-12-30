@@ -79,3 +79,5 @@
 - 低层 `lib/solutionpacks`（manifest/registry/upgrade）不得导入具体 Solution Pack（如 `b2b-catalog`）；具体 Pack 依赖核心契约。
 - 通用 Catalog Core 不得包含纺织专属字段；纺织扩展与客户品牌/内容/产品记录/声明/凭证不得进入可复用 Pack 源码。
 - 有状态或非可逆迁移必须先备份 Checkpoint 并经人类 `pack-approver` 批准；升级与回滚事件只追加；旧 Pack 版本永久保留。
+- 持久化通过 `internal/packsstore` 写穿 SQLite 并在进程重启后恢复不可变版本、激活计划、升级记录与事件；同一 `pack_key + version` 内容不一致、同一 `plan_digest` 内容不一致必须冲突拒绝；升级检查点使用 EasyAdmin 内容寻址存储，回滚前校验摘要。
+- 项目级 HTTP 权限固定为：读取 `sitecreator.factory.read`、显式注册 `sitecreator.factory.write`、激活 `sitecreator.pack.activate`、升级预览/应用/回滚 `sitecreator.pack.upgrade`，应用与回滚另需 `sitecreator.pack.approve`；写请求校验 CSRF/同源并写审计，人工审批人只取认证会话身份，Agent 不得批准 Pack 升级。

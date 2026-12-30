@@ -99,6 +99,15 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 - Release 端点：`POST /releases`（`source_commit`、`pack_set_digest`、`runtime_version`、`component_versions`、`content_digest`、`config_digest`、`quality_report_digest`、`environments[]`、`files` 为 path→base64 内容；质量报告必须存在且 Gate 已通过，否则 422；生成可重现 Manifest 与确定性 zip Bundle，Bundle 以内容寻址持久化）；`GET /releases`；`GET /releases/{digest}`；`GET /releases/{digest}/approvals`；`POST /releases/{digest}/approvals`（`environment`、可选 `policy`，需 `sitecreator.release.approve`；审批绑定精确 Release、环境与质量报告摘要）；`GET /releases/{digest}/events`。
 - 环境端点：`POST /environments/{environment}/deploy` 与 `POST /environments/{environment}/rollback`（`release_digest`；需 `sitecreator.release.deploy`，Production 还需 `sitecreator.release.deploy.production`；部署前校验环境审批与不可变 Bundle，健康检查失败返回 502）；`GET /environments/{environment}`（当前激活 Release、部署记录与事件）；`GET /environments/{environment}/deployments`；`GET /environments/{environment}/events`。
 - 错误映射：质量报告/Release/审批/Bundle 不存在→404；摘要不匹配、未审批部署→409；Gate 未通过、Profile/Manifest/环境未声明非法→422；缺少审查/审批/部署权限→403；服务未装配→503。
+
+### Solution Pack 接口规则（P7）
+
+- 前缀 `/api/sitecreator/projects/{project}/packs`；`project` 必须等于组合根绑定的当前项目（不一致 404）。读需 `sitecreator.factory.read`；显式注册需 `sitecreator.factory.write`；依赖解析激活需 `sitecreator.pack.activate`；升级预览/应用与回滚需 `sitecreator.pack.upgrade`，其中应用与回滚还必须具备 `sitecreator.pack.approve`。审批人取真实认证会话的人类用户，Agent 不得冒用审批；写请求复用 `X-Requested-With: fetch` 与同源 `Origin`/`Referer` 校验，并记录 `sitecreator.pack.*` 审计。
+- 版本与查询：`POST /packs` 提交 `{ "manifest": {...} }`，Manifest 校验失败返回 422，同一 `pack_key + version` 同摘要幂等、内容不一致返回 409；`GET /packs`、`GET /packs/{key}/versions`、`GET /packs/{key}/versions/{version}` 查询不可变版本。
+- 激活：`POST /packs/activate` 提交 `{ "root_key", "root_version"?, "host": { "experience_kind", "channel", "sitecreator_api", "runtime" } }`，返回确定性依赖计划、`plan_digest`、解析出的 packs 与宿主需求；依赖缺失/冲突/不兼容/循环返回 422，同一摘要幂等；`GET /packs/activations`、`GET /packs/activations/{digest}` 查询持久化激活事实。
+- 升级：`POST /packs/upgrades/preview` 提交 `{ "pack_key", "from_version", "to_version", "host", "migrations": [...] }`，返回兼容性报告、迁移链、能力 Diff、是否可逆/需要备份与 `digest`；`POST /packs/upgrades/apply` 提交同一计划字段加 `plan_digest`，摘要与当前预览不一致返回 409，须同时持有升级与人类审批权限，有状态迁移先写入检查点；`GET /packs/upgrades?pack_key=`、`GET /packs/upgrades/{digest}` 查询升级记录；`POST /packs/upgrades/{digest}/rollback` 仅允许全部迁移可逆的升级，并同样需要升级与人类审批权限；`GET /packs/events?pack_key=` 返回只追加升级事件。
+- 错误映射：未认证 401；权限/审批人缺失 403；Pack/激活/升级记录不存在 404；版本或激活内容冲突、摘要不一致、目标弃用、未应用/不可逆回滚 409；Manifest/依赖解析/兼容性/审批校验失败 422；服务或迁移器未装配 503。
+
 ### Agent Runtime 接口规则
 
 - Profile/Session/Run 接口复用 EasyAdmin 会话：只读需要 `sitecreator.factory.read`，写入需要 `sitecreator.factory.write`；未认证返回 401，无权限返回 403。写请求必须携带 `X-Requested-With: fetch` 并提供同源 `Origin`/`Referer`。
@@ -152,7 +161,7 @@ SiteCreator API 是人类 UI、Agent Tool、MCP Adapter、自动化和外部 Cli
 | Sources | /api/sitecreator/projects/{project}/sources | 已实现来源登记、证据 Capture/Asset/Finding/CrawlEdge 接口与多源适配器库；检查任务编排与定时巡检待实施 |
 | Discovery | /api/sitecreator/projects/{project}/inspections | 扫描任务、快照、关系图、发现项和证据 |
 | Blueprint | /api/sitecreator/experiences/{experience}/blueprints | Candidate、Version、Diff、Review、Approval |
-| Packs | /api/sitecreator/packs | Pack 发现、兼容性、项目绑定和迁移 |
+| Packs | /api/sitecreator/projects/{project}/packs | 显式注册、依赖解析激活、升级预览/人工审批/应用/回滚、激活与升级事件已实现；Pack 管理 WebUI 未做 |
 | Content | /api/sitecreator/experiences/{experience}/content | Content Type、Entry、Revision、Taxonomy、本地化 |
 | Assets | /api/sitecreator/projects/{project}/assets | 上传、元数据、Rendition、权利和来源 |
 | Runtime | /api/sitecreator/experiences/{experience}/preview | Preview Session、Route/Component 校验、渲染诊断 |

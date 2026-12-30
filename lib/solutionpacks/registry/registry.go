@@ -2,15 +2,29 @@
 package registry
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/iotames/sitecreator/lib/solutionpacks/manifest"
+)
+
+var (
+	// ErrPackNotFound 表示指定 Pack/版本尚未注册。
+	ErrPackNotFound = errors.New("registry: pack is not registered")
+	// ErrPackConflict 表示同一 pack_key + version 已存在不同内容。
+	ErrPackConflict = errors.New("registry: pack version already registered with different content")
+	// ErrActivationNotFound 表示激活计划尚未持久化。
+	ErrActivationNotFound = errors.New("registry: activation plan is not stored")
+	// ErrActivationConflict 表示同一 plan_digest 对应了不一致的激活内容。
+	ErrActivationConflict = errors.New("registry: activation plan already stored with different content")
 )
 
 // ResolveRequest 描述一次 Pack 激活解析请求。
@@ -35,6 +49,22 @@ type ActivationPlan struct {
 	Digest  string         `json:"digest"`
 }
 
+// ActivationRecord 是一次已解析并持久化的激活事实。
+type ActivationRecord struct {
+	Plan      ActivationPlan            `json:"plan"`
+	Host      manifest.HostRequirements `json:"host"`
+	CreatedAt time.Time                 `json:"created_at"`
+}
+
+// Repository 是 Registry/Activation 的可选持久化端口；领域层不依赖具体数据库。
+type Repository interface {
+	SavePack(ctx context.Context, m manifest.Manifest) error
+	ListPacks(ctx context.Context) ([]manifest.Manifest, error)
+	SaveActivation(ctx context.Context, record ActivationRecord) error
+	GetActivation(ctx context.Context, digest string) (ActivationRecord, error)
+	ListActivations(ctx context.Context) ([]ActivationRecord, error)
+}
+
 // ResolutionError 携带可操作的诊断信息。
 type ResolutionError struct {
 	Issues []string
@@ -48,15 +78,55 @@ func (e *ResolutionError) Error() string {
 type Registry struct {
 	mu    sync.RWMutex
 	packs map[string]map[string]manifest.Manifest
+	repo  Repository
+	now   func() time.Time
 }
 
 // New 创建空 Registry。
 func New() *Registry {
-	return &Registry{packs: map[string]map[string]manifest.Manifest{}}
+	return &Registry{packs: map[string]map[string]manifest.Manifest{}, now: time.Now}
+}
+
+// NewWithRepository 从持久化仓储恢复不可变 Pack 版本，并将后续注册/激活写穿到仓储。
+func NewWithRepository(ctx context.Context, repo Repository) (*Registry, error) {
+	if repo == nil {
+		return nil, errors.New("registry: repository is required")
+	}
+	packs, err := repo.ListPacks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("registry: load packs: %w", err)
+	}
+	r := New()
+	r.repo = repo
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, m := range packs {
+		if err := m.Validate(); err != nil {
+			return nil, fmt.Errorf("registry: stored pack %s@%s is invalid: %w", m.Key, m.Version, err)
+		}
+		versions, ok := r.packs[m.Key]
+		if !ok {
+			versions = map[string]manifest.Manifest{}
+			r.packs[m.Key] = versions
+		}
+		if existing, ok := versions[m.Version]; ok && existing.Digest() != m.Digest() {
+			return nil, fmt.Errorf("%w: %s@%s", ErrPackConflict, m.Key, m.Version)
+		}
+		versions[m.Version] = m
+	}
+	return r, nil
 }
 
 // Register 显式注册 Manifest；重复注册同一 Digest 幂等，冲突内容被拒绝。
 func (r *Registry) Register(m manifest.Manifest) error {
+	return r.RegisterContext(context.Background(), m)
+}
+
+// RegisterContext 显式注册 Manifest 并在配置仓储时写穿持久化。
+func (r *Registry) RegisterContext(ctx context.Context, m manifest.Manifest) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := m.Validate(); err != nil {
 		return err
 	}
@@ -69,9 +139,14 @@ func (r *Registry) Register(m manifest.Manifest) error {
 	}
 	if existing, ok := versions[m.Version]; ok {
 		if existing.Digest() != m.Digest() {
-			return fmt.Errorf("registry: pack %s@%s already registered with different content", m.Key, m.Version)
+			return fmt.Errorf("%w: %s@%s", ErrPackConflict, m.Key, m.Version)
 		}
 		return nil
+	}
+	if r.repo != nil {
+		if err := r.repo.SavePack(ctx, m); err != nil {
+			return err
+		}
 	}
 	versions[m.Version] = m
 	return nil
@@ -83,25 +158,113 @@ func (r *Registry) Get(key, version string) (manifest.Manifest, error) {
 	defer r.mu.RUnlock()
 	versions, ok := r.packs[key]
 	if !ok {
-		return manifest.Manifest{}, fmt.Errorf("registry: pack %q is not registered", key)
+		return manifest.Manifest{}, fmt.Errorf("%w: pack %q", ErrPackNotFound, key)
 	}
 	m, ok := versions[version]
 	if !ok {
-		return manifest.Manifest{}, fmt.Errorf("registry: pack %s@%s is not registered", key, version)
+		return manifest.Manifest{}, fmt.Errorf("%w: pack %s@%s", ErrPackNotFound, key, version)
 	}
 	return m, nil
+}
+
+// Manifests 返回全部不可变 Pack 版本，按 key 升序、版本降序排列。
+func (r *Registry) Manifests() []manifest.Manifest {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	keys := make([]string, 0, len(r.packs))
+	for key := range r.packs {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	out := make([]manifest.Manifest, 0)
+	for _, key := range keys {
+		versions := r.versionsLocked(key)
+		for _, version := range versions {
+			out = append(out, r.packs[key][version])
+		}
+	}
+	return out
+}
+
+// ManifestsFor 返回指定 Pack 的全部版本，按语义版本降序排列。
+func (r *Registry) ManifestsFor(key string) []manifest.Manifest {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	versions := r.versionsLocked(key)
+	out := make([]manifest.Manifest, 0, len(versions))
+	for _, version := range versions {
+		out = append(out, r.packs[key][version])
+	}
+	return out
 }
 
 // Versions 返回按语义版本降序排列的已注册版本。
 func (r *Registry) Versions(key string) []string {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+	return r.versionsLocked(key)
+}
+
+func (r *Registry) versionsLocked(key string) []string {
 	versions := make([]string, 0, len(r.packs[key]))
 	for version := range r.packs[key] {
 		versions = append(versions, version)
 	}
 	sort.Slice(versions, func(i, j int) bool { return compareVersionStrings(versions[i], versions[j]) > 0 })
 	return versions
+}
+
+// Activate 解析依赖图并持久化激活计划；同一 plan_digest 幂等复用既有激活记录。
+func (r *Registry) Activate(ctx context.Context, request ResolveRequest) (ActivationRecord, error) {
+	if err := ctx.Err(); err != nil {
+		return ActivationRecord{}, err
+	}
+	plan, err := r.Resolve(request)
+	if err != nil {
+		return ActivationRecord{}, err
+	}
+	record := ActivationRecord{Plan: plan, Host: request.Host, CreatedAt: r.currentTime()}
+	if r.repo == nil {
+		return record, nil
+	}
+	existing, err := r.repo.GetActivation(ctx, plan.Digest)
+	if err == nil {
+		return existing, nil
+	}
+	if !errors.Is(err, ErrActivationNotFound) {
+		return ActivationRecord{}, err
+	}
+	if err := r.repo.SaveActivation(ctx, record); err != nil {
+		return ActivationRecord{}, err
+	}
+	stored, err := r.repo.GetActivation(ctx, plan.Digest)
+	if err != nil {
+		return ActivationRecord{}, err
+	}
+	return stored, nil
+}
+
+// Activation 查询单个已持久化激活计划。
+func (r *Registry) Activation(ctx context.Context, digest string) (ActivationRecord, error) {
+	if r.repo == nil {
+		return ActivationRecord{}, ErrActivationNotFound
+	}
+	return r.repo.GetActivation(ctx, digest)
+}
+
+// Activations 返回全部已持久化激活计划。
+func (r *Registry) Activations(ctx context.Context) ([]ActivationRecord, error) {
+	if r.repo == nil {
+		return []ActivationRecord{}, nil
+	}
+	return r.repo.ListActivations(ctx)
+}
+
+func (r *Registry) currentTime() time.Time {
+	if r.now == nil {
+		return time.Now().UTC()
+	}
+	return r.now().UTC()
 }
 
 type constraint struct {

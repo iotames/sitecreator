@@ -22,7 +22,7 @@ P0 平台基础、P1 Agent Runtime 与 P2 Discovery（均已验收归档至 `doc
 - 保存内容后写入数据库，并同步更新站点内容文件、静态预览与公开仿站，无需重启进程。
 - 智能助手（Codex 对话）：站点装修工作台「智能助手」（`/sitecreator/cms?tab=agent`）。管理员用自然语言描述修改需求，服务端调用系统中已安装的 `codex` CLI（`codex exec --json`，工作根为 `data/`，`workspace-write` 沙箱）直接修改站点模板（`templates/**`）、静态资源与脚本（`static/**`），并通过 `sitecreator export` / `import` 修改 CMS 内容并同步公开站；运行使用进程内单并发槽，运行前保存站点文件与 CMS 快照，界面展示事件时间线、变更清单和最终回复，支持取消运行与一键回滚本次的文件与 CMS 改动。未安装 `codex` 或调用失败时界面给出原因，不影响其他域。
 
-仍未完成：P1/P2 已验收归档，仅剩工程边界（P1 人类审批入口随首批受门禁 Tool 提供；P2 定时巡检/远程拉取未接入）。P3 的自定义字段与集合按分类/标签筛选；P4 的通用 Content Type/Entry/Revision/关系接入 HTTP/WebUI 与 SQLite Repository；P5 已验收归档（审批/不可变 Release 闭环与 RouteResolver 已接入 CMS，仅余完整 WCAG 2.2 AA 人工审查与拖拽排序等边界，见 `docs/done/P5_RUNTIME_DESIGN_PLAN.md`）；P6 的质量/Release 领域能力接入 HTTP/WebUI、SQLite Repository 与真实站点发布基线；P7 Solution Pack Registry/升级接入 HTTP/WebUI 与组合根。请勿将本地 CMS 闭环等同于整个平台生命周期已经验收。
+仍未完成/工程边界：P1/P2 已验收归档，仅剩工程边界（P1 人类审批入口随首批受门禁 Tool 提供；P2 定时巡检/远程拉取未接入）。P3/P4/P5/P6/P7 的领域能力均已接入 SQLite Repository/HTTP API 并由组合根装配并验收归档：P3 仍无 Blueprint WebUI；P4 仍无 Content Type 自定义字段 WebUI、批量操作与集合关系筛选；P5 仍余完整 WCAG 2.2 AA 人工审查、拖拽排序与 Jianye 生产发布；P6 仍无质量/Release WebUI，真实 Jianye 基线与 Production 发布需人工授权，Connector/Webhook 延期；P7 仍无 Pack 管理 WebUI，第二种 Experience 通用性验证因无真实第二站点需求延期（详见 `docs/done/P7_SOLUTION_PACKS_DESIGN_PLAN.md`）。请勿将本地 CMS 闭环等同于整个平台生命周期已经验收。
 
 接手工作必须以仓库文档为准，而不是依赖聊天记录：
 

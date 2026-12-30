@@ -1,7 +1,7 @@
 # SiteCreator 当前项目状态
 
 **状态日期**：2026-12-30
-**当前基线**：`main` 已包含并列的站点装修工作台（页面装修 / 品牌与全局 / 素材库 / 站点设置 / 智能助手）、独立数据管理页（产品 / 产品分类 / 文章 / 单页 CRUD，缩略图、搜索与分页）、集合模板层（商品 34 页共用模板、区块停用/恢复、共享文案与单页覆盖）、统一素材选择器、图片槽位与品牌套装（`brand:logo` / `brand:favicon`）、素材库上传/去重/引用保护、镜像文本块与 SEO 可视化装修、结构化 Component/Section 页面编辑与主题令牌、修订对比、内容快照导出/导入与部署运维文档、管理后台 Codex 智能助手（自然语言修改站点模板/静态资源与 CMS 内容，运行前快照、取消与回滚）、Windows 桌面启动器（独立目录运行、监听就绪 3 秒后自动打开浏览器并凭一次性本机票据直达后台）；站点发布链路（“发布与审批”工作台、不可变 Release 快照与审批/发布/回滚状态机、`RouteResolver` 公开路由）；P2 发现链路（来源登记、Web 采集与结构分析、不可变证据存储、多源适配器）已全部实施并归档；SQLite 在组合根统一启用 WAL + 单连接 + `busy_timeout`；远程 CI 只对精确推送提交 SHA 有效，推送后以 `main` CI 结果为准；P3–P6 领域能力已在独立 Go 模块落地并通过自动化测试，且已接入站点 HTTP API 与 SQLite Repository（Blueprint、通用内容/素材/工作流、Runtime 组件/路由/SEO、质量 Runner 与不可变 Release/审批/部署/回滚）；P7 Solution Pack 领域能力已落地但尚未接入 HTTP/SQLite。
+**当前基线**：`main` 已包含并列的站点装修工作台（页面装修 / 品牌与全局 / 素材库 / 站点设置 / 智能助手）、独立数据管理页（产品 / 产品分类 / 文章 / 单页 CRUD，缩略图、搜索与分页）、集合模板层（商品 34 页共用模板、区块停用/恢复、共享文案与单页覆盖）、统一素材选择器、图片槽位与品牌套装（`brand:logo` / `brand:favicon`）、素材库上传/去重/引用保护、镜像文本块与 SEO 可视化装修、结构化 Component/Section 页面编辑与主题令牌、修订对比、内容快照导出/导入与部署运维文档、管理后台 Codex 智能助手（自然语言修改站点模板/静态资源与 CMS 内容，运行前快照、取消与回滚）、Windows 桌面启动器（独立目录运行、监听就绪 3 秒后自动打开浏览器并凭一次性本机票据直达后台）；站点发布链路（“发布与审批”工作台、不可变 Release 快照与审批/发布/回滚状态机、`RouteResolver` 公开路由）；P2 发现链路（来源登记、Web 采集与结构分析、不可变证据存储、多源适配器）已全部实施并归档；SQLite 在组合根统一启用 WAL + 单连接 + `busy_timeout`；远程 CI 只对精确推送提交 SHA 有效，推送后以 `main` CI 结果为准；P3–P7 领域能力已在独立 Go 模块落地并通过自动化测试，且已接入站点 HTTP API 与 SQLite Repository（Blueprint、通用内容/素材/工作流、Runtime 组件/路由/SEO、质量 Runner 与不可变 Release/审批/部署/回滚、Solution Pack Registry/升级/Activation 与快照检查点）。
 
 ## 一、总体结论
 
@@ -11,7 +11,7 @@
 
 仿站采用“镜像模板 + 文本块”方案：`tools/mirror/build.py` 用无头 Edge 经本机 `7897` 代理渲染源站，把每个路由的 DOM、CSS、图片和字体下载到本地（`static/source/**`），剥离源站脚本、内联事件处理器与第三方组件（翻译、Chaty 等），把可见文本替换为 `@@CMS:<key>@@` 占位标记并登记为文本块（页面 3439 条 + 页头/页脚全局 45 条，中文默认值先填英文）。运行时不会执行任何参考站点 JavaScript，交互由自带的 `static/js/mirror.js` 提供。
 
-该闭环不代表平台全部完成。P1 Agent Runtime（Executor/Session/Event、Tool Dispatcher/Policy/Approval、Task Center、认证 Run 入口、MCP）与 P2 Discovery（来源登记、Web 采集/分析、不可变证据、多源适配器）已实施并验收归档（`docs/done/P1_AGENT_RUNTIME_DESIGN_PLAN.md`、`docs/done/P2_DISCOVERY_DESIGN_PLAN.md`）；P5 已实施并验收归档（审批与不可变 Release 闭环、RouteResolver 接入公开站点、结构化 Component/Section Registry 与编辑、主题令牌与共享组合渲染均已落地，见 `docs/done/P5_RUNTIME_DESIGN_PLAN.md`）；P4 完整内容与素材治理、P3 Blueprint、P6 质量门禁与不可变发布均已验收归档（`docs/done/P4_CONTENT_DESIGN_PLAN.md`、`docs/done/P3_BLUEPRINT_DESIGN_PLAN.md`、`docs/done/P6_QUALITY_RELEASE_DESIGN_PLAN.md`）；P7 Solution Pack 接入仍待办。
+该闭环不代表平台全部完成。P1 Agent Runtime（Executor/Session/Event、Tool Dispatcher/Policy/Approval、Task Center、认证 Run 入口、MCP）与 P2 Discovery（来源登记、Web 采集/分析、不可变证据、多源适配器）已实施并验收归档（`docs/done/P1_AGENT_RUNTIME_DESIGN_PLAN.md`、`docs/done/P2_DISCOVERY_DESIGN_PLAN.md`）；P5 已实施并验收归档（审批与不可变 Release 闭环、RouteResolver 接入公开站点、结构化 Component/Section Registry 与编辑、主题令牌与共享组合渲染均已落地，见 `docs/done/P5_RUNTIME_DESIGN_PLAN.md`）；P4 完整内容与素材治理、P3 Blueprint、P6 质量门禁与不可变发布均已验收归档（`docs/done/P4_CONTENT_DESIGN_PLAN.md`、`docs/done/P3_BLUEPRINT_DESIGN_PLAN.md`、`docs/done/P6_QUALITY_RELEASE_DESIGN_PLAN.md`）；P7 Solution Pack 已实施并验收归档（Registry/升级治理、B2B Catalog Pack、SQLite 仓储与项目级 HTTP API，见 `docs/done/P7_SOLUTION_PACKS_DESIGN_PLAN.md`）。
 
 ## 二、当前可用能力
 
@@ -53,6 +53,7 @@
 - P2/STEP3–4 证据与多源适配器、P5 结构化编辑验收（2026-12-30）：`go test -count=1 ./...`（根模块）与全部嵌套模块、`go vet` 通过；`cd lib/discovery && go test -count=1 ./... && go vet ./...`、`cd lib/rendering && go test -count=1 ./... && go vet ./...`、`go test -count=1 ./internal/cmsstore ./apps/cms ./cmd/sitecreator` 通过；`gofmt -l` 无未格式化文件；`node --check` 通过 CMS WebUI 四个 JS 文件。覆盖证据持久化/恢复、SHA-256 去重、保留期/法律保全/引用保护、项目隔离、多源 Fixture、组件目录认证/权限、`composition` 保存校验与 422、共享组合渲染、修订读取与组合数量限制。P2 已归档至 `docs/done/P2_DISCOVERY_DESIGN_PLAN.md`。
 
 - P5 审批发布闭环与 RouteResolver 接入验收（2026-12-30）：`go test -count=1 ./...`（根模块全量）与全部 13 个嵌套模块、`go vet ./...`（根与全部嵌套模块）、`gofmt -l`、`go build ./...`、`git diff --check`、9 个 CMS WebUI JS 文件 `node --check` 通过；`CGO_ENABLED=1 go test -race -count=1 ./apps/cms -run TestCMSRelease` 与 `lib/easyadmin` `go test -count=1 ./...` 通过。Edge + Playwright 隔离实例（非默认端口、临时数据库与临时站点目录）：提交发布候选 → 批准 → 发布上线 → 公开站点与 `/static/` 读取不可变 Release 快照 → 保存工作区草稿（预览显示草稿、公开站点仍为旧 Release）→ 第二次提交/批准/发布（公开站点切换）→ 回滚恢复首个 Release；结构化编辑器组件目录 8 个、创建结构化组合、添加 Section、保存草稿、结构预览渲染且公开站点不受工作区保存影响；预览 desktop/tablet/mobile 视口（1440/768/390px）与父视口 1440/768/390 无横向溢出；键盘 Enter 激活模式按钮；可视化/表单/JSON/结构四模式可见控件均有可访问名称；console error 0、页面异常 0、失败请求 0。未做完整 WCAG 2.2 AA 人工审查；本机 Windows 无法直接执行 Makefile POSIX 目标，已逐项等价执行门禁。
+- P7 Solution Pack 接入验收（2026-12-30）：`internal/packsstore` 实现 `sc_pack_version`、`sc_pack_activation`、`sc_pack_upgrade`、`sc_pack_event` 的 SQLite 读写与重启恢复，`SnapshotMigrator` 基于 EasyAdmin 内容寻址存储写入升级前激活快照并校验恢复；`lib/solutionpacks/registry` 与 `upgrade` 增加持久化端口，`apps/factory/pack_http.go` 提供项目级注册、版本/激活查询、依赖解析激活、升级预览/应用/回滚、升级记录与事件查询接口，写操作复用 CSRF/同源校验与审计，应用/回滚需同时具备 `sitecreator.pack.upgrade` 与 `sitecreator.pack.approve` 且审批人来自真实登录会话；`cmd/sitecreator` 显式注入 Pack 存储并注册 `b2b-catalog`/`textile-fabric`。验证：`go test -count=1 ./...`（根模块全量，含 `internal/packsstore`、`apps/factory` 的 `TestSolutionPackRegistryUpgradeHTTPFlow` 与 `internal/archtest`）、全部 12 个嵌套模块测试、根/嵌套模块 `go vet`、`gofmt -l`、`git diff --check`、`go mod tidy -diff`、`go build ./...`、`CGO_ENABLED=1 go test -race -count=1 ./internal/packsstore ./apps/factory -run 'TestPackRegistryActivationPersistsAcrossRestart|TestUpgradeStorePersistsAndRestoresCheckpoint|TestFailedUpgradePersistsStatusAndEvent|TestSolutionPackRegistryUpgradeHTTPFlow'` 均通过。
 - 逐项测试名、命令与未覆盖边界见 `docs/plan/FEATURE_ACCEPTANCE.md`。
 
 ## 四、未完成事项
@@ -62,7 +63,7 @@
 - **P3/P4 领域层已落地**：`lib/experience`（Blueprint Schema/版本/Diff/治理）、`lib/content`（ContentType/Revision/Asset/Workflow/Localization）、`lib/solutionpacks/b2b-catalog`（Jianye Catalog/Inquiry，询盘生成人工跟进任务）均有自动化测试；P4 已完成接入并验收归档（`docs/done/P4_CONTENT_DESIGN_PLAN.md`）：`internal/contentstore` SQLite 仓储（Content Type/Entry/Revision/关系/Taxonomy/Workflow 迁移历史/Locale Variant/Asset 元数据与审计）与 `apps/factory/content_http.go` HTTP API 已接入组合根，`go test ./...` 通过；WebUI 表单未做；P3 Blueprint 已完成接入并验收归档（`docs/done/P3_BLUEPRINT_DESIGN_PLAN.md`）：`internal/experiencestore` SQLite 仓储与只追加治理、`apps/factory/experience_http.go` HTTP API（批准角色映射 EasyAdmin `sitecreator.blueprint.approve`）已接入组合根，`go test ./...` 通过；Blueprint WebUI 未做；产品/产品分类/文章数据管理与集合模板层等站点侧能力已独立交付。
 - **P5 Runtime/Authoring**：已验收归档至 `docs/done/P5_RUNTIME_DESIGN_PLAN.md`：`lib/rendering` 的 Route 解析、模板热重载、Component/Section Registry、SEO 与共享 Renderer 已由组合根注入 `apps/cms`；结构化 Component/Section 编辑、主题令牌、修订对比、审批/不可变 Release 闭环（`sc_cms_release` + `releases/<sha256>` 快照）与 `RouteResolver` 接入公开站点均已落地并通过自动化 + Edge/Playwright 验收。剩余边界：完整 WCAG 2.2 AA 人工审查、拖拽排序、非镜像页面不能镜像预览点选、Jianye 生产发布未执行。
 - **P6 质量与发布**：已验收归档至 `docs/done/P6_QUALITY_RELEASE_DESIGN_PLAN.md`。`lib/quality`（九维度 Fail-closed Runner、浏览器证据/像素与布局 Diff/SEO/性能检查、真实 CDP 单页取证）与 `lib/delivery`（不可变 Release、人类审批、部署、健康检查、回滚、只追加审计）已落地；`internal/releasestore` SQLite 仓储（质量报告/发现/人工审查、Manifest/Artifact/审批/事件、部署事实/事件、环境激活态、Bundle 映射）与 `apps/factory/release_http.go` HTTP API（质量评估/人工审查、Release 创建/人工审批、部署/回滚/环境视图，权限/CSRF/写审计）已接入组合根，Bundle 二进制复用 EasyAdmin 内容寻址存储。剩余边界：Connector/Webhook（STEP1–2）经评估延期；真实 Jianye 质量基线与 Production 发布属需人工授权的运维操作，尚未执行；无质量/Release WebUI。
-- **P7 Solution Pack**：`lib/solutionpacks`（Manifest、版本 Registry、依赖解析、升级/迁移/回滚治理）与 B2B Catalog Pack 拆分已落地并有自动化测试；仍缺 SQLite Repository/HTTP API/组合根接入；第二种 Experience 验证（STEP3）经评估延期（当前无真实第二站点需求）。
+- **P7 Solution Pack**：已验收归档至 `docs/done/P7_SOLUTION_PACKS_DESIGN_PLAN.md`。`lib/solutionpacks`（Manifest、版本 Registry、依赖解析、升级/迁移/回滚治理）与 B2B Catalog Pack 拆分已落地；`internal/packsstore` SQLite 仓储、`apps/factory/pack_http.go` HTTP API 与 `cmd/sitecreator` 组合根接入已完成，支持重启恢复、幂等/冲突检查、人工审批、快照检查点与只追加事件。剩余边界：无 Pack 管理 WebUI；第二种 Experience 验证（原 STEP3）经评估延期（当前无真实第二站点需求）；具体领域数据迁移需出现真实 Pack 迁移需求时通过 `DataMigrator` 扩展。
 
 ## 五、运行与接手入口
 
@@ -75,6 +76,7 @@
 - `docs/plan/README.md`、`docs/plan/REVIEW.md`：计划与审查规则。
 - `docs/done/AGENT_WORKBENCH_DESIGN_PLAN.md`：管理后台 Codex 智能助手的设计与验收。
 - `docs/done/P5_RUNTIME_DESIGN_PLAN.md`：P5 动态 Runtime 与可视化编辑设计、验收结论与已知边界。
+- `docs/done/P7_SOLUTION_PACKS_DESIGN_PLAN.md`：P7 Solution Pack 设计与接入验收结论、已知边界。
 - `tools/mirror/README.md`：镜像采集脚本的依赖、用法与处理规则。
 
 ## 六、需要人类确认

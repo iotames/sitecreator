@@ -14,6 +14,8 @@ require (
 	github.com/iotames/sitecreator/lib/experience v0.0.0
 	github.com/iotames/sitecreator/lib/quality v0.0.0
 	github.com/iotames/sitecreator/lib/rendering v0.0.0
+	github.com/iotames/sitecreator/lib/solutionpacks v0.0.0
+	github.com/iotames/sitecreator/lib/solutionpacks/b2b-catalog v0.0.0-00010101000000-000000000000
 )
 
 require (

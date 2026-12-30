@@ -190,7 +190,7 @@ go build -trimpath -o bin\sitecreator.exe .\cmd\sitecreator
 - **升级程序**：替换 `sitecreator` 二进制并重启；CMS 表创建是幂等的，已有 `data/` 保持不变。升级前先执行一次内容快照与数据库备份。
 - **更新内容**：通过 CMS 页面/API 修改；保存后数据库、`content/*.json` 与 `dist/` 同步更新。重启不会用旧的 `content/*.json` 覆盖数据库已有页面。
 - **重建 Jianye 镜像**：`python tools/mirror/build.py` 需要 Python 3.11+、`playwright`、`lxml`、`requests`、本机 Edge 和代理，属于构建环境工具，不属于生产运行时。重复执行会保留已有 CMS 编辑值；如果文本块结构（key 集合）变化，需要先导出快照并备份，再清空 `sc_cms_*` 表或删除 `data/easyadmin.db`，重启后由新的 `content/*.json` 重新灌库。
-- **回退程序**：恢复旧二进制并重启；如果旧版本不识别新写入的字段或数据，回退结构化数据时使用对应版本的完整数据库备份或内容快照。不可变 Release 与自动回滚领域能力已在 `lib/delivery` 实现并通过自动化测试，但尚未接入站点运行时/发布操作；当前回退仍按上述二进制与备份流程执行。
+- **回退程序**：恢复旧二进制并重启；如果旧版本不识别新写入的字段或数据，回退结构化数据时使用对应版本的完整数据库备份或内容快照。CMS 发布闭环与 P6 `apps/factory/release_http.go` 已提供不可变 Release、审批、部署与回滚能力；本机部署脚本尚未自动接管这些发布操作，当前二进制回退仍按上述流程执行。
 
 ## 八、反向代理与安全边界
 

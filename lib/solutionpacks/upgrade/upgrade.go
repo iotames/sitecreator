@@ -43,6 +43,8 @@ var (
 	ErrMigratorRequired    = errors.New("upgrade: stateful migration requires a DataMigrator")
 	ErrRollbackUnsupported = errors.New("upgrade: one-way or non-reversible migrations cannot be rolled back; restore from backup checkpoint")
 	ErrUpgradeNotApplied   = errors.New("upgrade: no applied upgrade for plan")
+	ErrAppliedNotFound     = errors.New("upgrade: applied upgrade record not found")
+	ErrInvalidPlan         = errors.New("upgrade: invalid upgrade request")
 )
 
 // Migration 描述一次版本间的显式迁移。
@@ -138,16 +140,16 @@ type Plan struct {
 // PlanUpgrade 计算升级计划；不兼容、许可证不允许、目标弃用或无迁移路径都会失败并给出诊断。
 func PlanUpgrade(reg *registry.Registry, request Request) (Plan, error) {
 	if reg == nil {
-		return Plan{}, errors.New("upgrade: registry is required")
+		return Plan{}, fmt.Errorf("%w: registry is required", ErrInvalidPlan)
 	}
 	if _, err := manifest.ParseVersion(request.FromVersion); err != nil {
-		return Plan{}, err
+		return Plan{}, fmt.Errorf("%w: %v", ErrInvalidPlan, err)
 	}
 	if _, err := manifest.ParseVersion(request.ToVersion); err != nil {
-		return Plan{}, err
+		return Plan{}, fmt.Errorf("%w: %v", ErrInvalidPlan, err)
 	}
 	if request.FromVersion == request.ToVersion {
-		return Plan{}, errors.New("upgrade: from and to versions must differ")
+		return Plan{}, fmt.Errorf("%w: from and to versions must differ", ErrInvalidPlan)
 	}
 	from, err := reg.Get(request.PackKey, request.FromVersion)
 	if err != nil {
@@ -185,7 +187,7 @@ func PlanUpgrade(reg *registry.Registry, request Request) (Plan, error) {
 	}
 	for _, m := range chain {
 		if err := m.Validate(); err != nil {
-			return plan, err
+			return plan, fmt.Errorf("%w: %v", ErrInvalidPlan, err)
 		}
 	}
 	plan.Migrations = chain
@@ -362,10 +364,18 @@ type Applied struct {
 	RolledBackAt *time.Time `json:"rolled_back_at,omitempty"`
 }
 
+// Store 是已执行升级与只追加事件的可选持久化端口。
+type Store interface {
+	SaveApplied(ctx context.Context, applied Applied, event Event) error
+	ListApplied(ctx context.Context) ([]Applied, error)
+	ListEvents(ctx context.Context) ([]Event, error)
+}
+
 // Service 执行经审批的升级与可逆回滚。
 type Service struct {
 	Registry *registry.Registry
 	Migrator DataMigrator
+	Store    Store
 	Now      func() time.Time
 
 	mu      sync.Mutex
@@ -379,6 +389,34 @@ func NewService(reg *registry.Registry, migrator DataMigrator) (*Service, error)
 		return nil, errors.New("upgrade: registry is required")
 	}
 	return &Service{Registry: reg, Migrator: migrator, Now: time.Now, applied: map[string]Applied{}}, nil
+}
+
+// NewServiceWithStore 创建升级服务并从仓储恢复已执行升级与审计事件。
+func NewServiceWithStore(ctx context.Context, reg *registry.Registry, migrator DataMigrator, store Store) (*Service, error) {
+	service, err := NewService(reg, migrator)
+	if err != nil {
+		return nil, err
+	}
+	service.Store = store
+	if store == nil {
+		return service, nil
+	}
+	applied, err := store.ListApplied(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("upgrade: load applied upgrades: %w", err)
+	}
+	events, err := store.ListEvents(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("upgrade: load upgrade events: %w", err)
+	}
+	for _, item := range applied {
+		if item.Plan.Digest == "" {
+			continue
+		}
+		service.applied[item.Plan.Digest] = item
+	}
+	service.events = append(service.events, events...)
+	return service, nil
 }
 
 // Apply 执行已审批的升级计划；有状态迁移先备份，失败时尝试恢复 Checkpoint。
@@ -398,8 +436,11 @@ func (s *Service) Apply(ctx context.Context, plan Plan, approval Approval) (Appl
 	if s.Migrator != nil {
 		checkpoint, err = s.Migrator.Backup(ctx, plan.PackKey, plan.FromVersion, plan.ToVersion)
 		if err != nil {
-			s.record(Event{Type: "upgrade.failed", PackKey: plan.PackKey, FromVersion: plan.FromVersion, ToVersion: plan.ToVersion,
-				PlanDigest: plan.Digest, Actor: approval.Approver, Role: approval.Role, Detail: "backup: " + err.Error(), At: now})
+			event := Event{Type: "upgrade.failed", PackKey: plan.PackKey, FromVersion: plan.FromVersion, ToVersion: plan.ToVersion,
+				PlanDigest: plan.Digest, Actor: approval.Approver, Role: approval.Role, Detail: "backup: " + err.Error(), At: now}
+			failed := Applied{Plan: plan, Approval: approval, Status: "failed", AppliedAt: now}
+			_ = s.persistApplied(ctx, failed, event)
+			s.record(event)
 			return Applied{}, fmt.Errorf("upgrade: backup before migration: %w", err)
 		}
 	}
@@ -413,17 +454,23 @@ func (s *Service) Apply(ctx context.Context, plan Plan, approval Approval) (Appl
 					detail += "; restored checkpoint"
 				}
 			}
-			s.record(Event{Type: "upgrade.failed", PackKey: plan.PackKey, FromVersion: plan.FromVersion, ToVersion: plan.ToVersion,
-				PlanDigest: plan.Digest, Actor: approval.Approver, Role: approval.Role, Detail: detail, At: now})
-			return Applied{}, fmt.Errorf("upgrade: %s", detail)
+			event := Event{Type: "upgrade.failed", PackKey: plan.PackKey, FromVersion: plan.FromVersion, ToVersion: plan.ToVersion,
+				PlanDigest: plan.Digest, Actor: approval.Approver, Role: approval.Role, Detail: detail, At: now}
+			failed := Applied{Plan: plan, Approval: approval, Checkpoint: checkpoint, Status: "failed", AppliedAt: now}
+			if persistErr := s.persistApplied(ctx, failed, event); persistErr != nil {
+				detail += "; persist failed: " + persistErr.Error()
+			}
+			s.record(event)
+			return Applied{}, fmt.Errorf("upgrade: %s: %w", detail, err)
 		}
 	}
 	applied := Applied{Plan: plan, Approval: approval, Checkpoint: checkpoint, Status: "applied", AppliedAt: now}
-	s.mu.Lock()
-	s.applied[plan.Digest] = applied
-	s.mu.Unlock()
-	s.record(Event{Type: "upgrade.applied", PackKey: plan.PackKey, FromVersion: plan.FromVersion, ToVersion: plan.ToVersion,
-		PlanDigest: plan.Digest, Actor: approval.Approver, Role: approval.Role, Detail: "checkpoint=" + checkpoint, At: now})
+	event := Event{Type: "upgrade.applied", PackKey: plan.PackKey, FromVersion: plan.FromVersion, ToVersion: plan.ToVersion,
+		PlanDigest: plan.Digest, Actor: approval.Approver, Role: approval.Role, Detail: "checkpoint=" + checkpoint, At: now}
+	if err := s.persistApplied(ctx, applied, event); err != nil {
+		return Applied{}, fmt.Errorf("upgrade: persist applied upgrade: %w", err)
+	}
+	s.remember(applied, event)
 	return applied, nil
 }
 
@@ -457,12 +504,44 @@ func (s *Service) Rollback(ctx context.Context, planDigest string, approval Appr
 	now := s.now()
 	applied.Status = "rolled_back"
 	applied.RolledBackAt = &now
-	s.mu.Lock()
-	s.applied[planDigest] = applied
-	s.mu.Unlock()
-	s.record(Event{Type: "upgrade.rolled_back", PackKey: applied.Plan.PackKey, FromVersion: applied.Plan.FromVersion,
-		ToVersion: applied.Plan.ToVersion, PlanDigest: planDigest, Actor: approval.Approver, Role: approval.Role, At: now})
+	event := Event{Type: "upgrade.rolled_back", PackKey: applied.Plan.PackKey, FromVersion: applied.Plan.FromVersion,
+		ToVersion: applied.Plan.ToVersion, PlanDigest: planDigest, Actor: approval.Approver, Role: approval.Role, At: now}
+	if err := s.persistApplied(ctx, applied, event); err != nil {
+		return Applied{}, fmt.Errorf("upgrade: persist rolled back upgrade: %w", err)
+	}
+	s.remember(applied, event)
 	return applied, nil
+}
+
+// Applied 返回单个升级记录（含失败、已应用和已回滚状态）。
+func (s *Service) Applied(planDigest string) (Applied, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	applied, ok := s.applied[planDigest]
+	if !ok {
+		return Applied{}, fmt.Errorf("%w: %s", ErrAppliedNotFound, planDigest)
+	}
+	return applied, nil
+}
+
+// AppliedList 返回全部升级记录；可按 packKey 过滤，按执行时间与摘要确定性排序。
+func (s *Service) AppliedList(packKey string) []Applied {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Applied, 0, len(s.applied))
+	for _, applied := range s.applied {
+		if packKey != "" && applied.Plan.PackKey != packKey {
+			continue
+		}
+		out = append(out, applied)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].AppliedAt.Equal(out[j].AppliedAt) {
+			return out[i].AppliedAt.Before(out[j].AppliedAt)
+		}
+		return out[i].Plan.Digest < out[j].Plan.Digest
+	})
+	return out
 }
 
 // Events 返回只追加审计事件副本。
@@ -470,6 +549,33 @@ func (s *Service) Events() []Event {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]Event(nil), s.events...)
+}
+
+// EventsFor 返回指定 Pack 的只追加升级事件副本。
+func (s *Service) EventsFor(packKey string) []Event {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Event, 0, len(s.events))
+	for _, event := range s.events {
+		if packKey == "" || event.PackKey == packKey {
+			out = append(out, event)
+		}
+	}
+	return out
+}
+
+func (s *Service) persistApplied(ctx context.Context, applied Applied, event Event) error {
+	if s.Store == nil {
+		return nil
+	}
+	return s.Store.SaveApplied(ctx, applied, event)
+}
+
+func (s *Service) remember(applied Applied, event Event) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.applied[applied.Plan.Digest] = applied
+	s.events = append(s.events, event)
 }
 
 func (s *Service) record(event Event) {

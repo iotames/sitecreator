@@ -20,6 +20,7 @@ import (
 	"github.com/iotames/sitecreator/internal/contentstore"
 	"github.com/iotames/sitecreator/internal/discoverystore"
 	"github.com/iotames/sitecreator/internal/experiencestore"
+	"github.com/iotames/sitecreator/internal/packsstore"
 	"github.com/iotames/sitecreator/internal/releasestore"
 	"github.com/iotames/sitecreator/internal/tooldispatch"
 	"github.com/iotames/sitecreator/internal/toolvalidation"
@@ -30,6 +31,9 @@ import (
 	"github.com/iotames/sitecreator/lib/discovery"
 	"github.com/iotames/sitecreator/lib/experience"
 	"github.com/iotames/sitecreator/lib/quality/runner"
+	"github.com/iotames/sitecreator/lib/solutionpacks/b2b-catalog"
+	"github.com/iotames/sitecreator/lib/solutionpacks/registry"
+	"github.com/iotames/sitecreator/lib/solutionpacks/upgrade"
 )
 
 const (
@@ -45,6 +49,12 @@ const (
 	PermissionReleaseDeploy = "sitecreator.release.deploy"
 	// PermissionReleaseDeployProduction 是 Production 部署与回滚的额外授权。
 	PermissionReleaseDeployProduction = "sitecreator.release.deploy.production"
+	// PermissionPackActivate 授予解析并激活 Solution Pack 依赖计划的权限。
+	PermissionPackActivate = "sitecreator.pack.activate"
+	// PermissionPackUpgrade 授予预览、应用与回滚 Pack 升级的权限。
+	PermissionPackUpgrade = "sitecreator.pack.upgrade"
+	// PermissionPackApprove 授予人类按精确升级计划批准 Pack 升级的权限。
+	PermissionPackApprove = "sitecreator.pack.approve"
 )
 
 type Module struct {
@@ -66,6 +76,9 @@ type Module struct {
 	releaseStore        *releasestore.Store
 	releaseBundles      release.BundleStore
 	deployService       *deploy.Service
+	packRepo            *packsstore.Store
+	packRegistry        *registry.Registry
+	packUpgrade         *upgrade.Service
 	evidenceRepo        discovery.EvidenceRepository
 	evidenceService     *discovery.EvidenceService
 	runTasks            *agenttask.RunService
@@ -130,6 +143,21 @@ func WithReleaseStorage(local *storage.Local) Option {
 	}
 }
 
+// WithPackStorage 注入 Pack 升级快照存储（复用 EasyAdmin 内容寻址 storage.Local）。
+func WithPackStorage(local *storage.Local) Option {
+	return func(m *Module) {
+		if m == nil || m.configErr != nil || m.packRepo == nil || m.packUpgrade == nil {
+			return
+		}
+		migrator, err := packsstore.NewSnapshotMigrator(m.packRepo, local)
+		if err != nil {
+			m.configErr = err
+			return
+		}
+		m.packUpgrade.Migrator = migrator
+	}
+}
+
 // attachDelivery 装配质量报告、不可变 Release、审批、部署与回滚的 SQLite 仓储和领域服务。
 func (m *Module) attachDelivery(database *db.DB) error {
 	store, err := releasestore.New(database)
@@ -157,6 +185,30 @@ func (m *Module) attachDelivery(database *db.DB) error {
 	m.qualityService = qualityService
 	m.releaseRegistry = registry
 	m.deployService = deployService
+	return nil
+}
+
+// attachSolutionPacks 装配 P7 Pack Registry/升级 SQLite 仓储、领域服务与内置显式 Pack。
+func (m *Module) attachSolutionPacks(database *db.DB) error {
+	ctx := context.Background()
+	store, err := packsstore.New(database)
+	if err != nil {
+		return err
+	}
+	packRegistry, err := registry.NewWithRepository(ctx, store)
+	if err != nil {
+		return err
+	}
+	if _, err := b2bcatalog.RegisterIn(packRegistry); err != nil {
+		return fmt.Errorf("factory: register built-in solution packs: %w", err)
+	}
+	packUpgrade, err := upgrade.NewServiceWithStore(ctx, packRegistry, nil, store)
+	if err != nil {
+		return err
+	}
+	m.packRepo = store
+	m.packRegistry = packRegistry
+	m.packUpgrade = packUpgrade
 	return nil
 }
 
@@ -227,6 +279,9 @@ func NewWithDB(tools *agent.Registry, executors *agent.ExecutorRegistry, databas
 	if err := m.attachDelivery(database); err != nil {
 		return nil, err
 	}
+	if err := m.attachSolutionPacks(database); err != nil {
+		return nil, err
+	}
 	return m, nil
 }
 
@@ -272,6 +327,9 @@ func NewWithRuntime(tools *agent.Registry, executors *agent.ExecutorRegistry, da
 		return nil, err
 	}
 	if err := m.attachDelivery(database); err != nil {
+		return nil, err
+	}
+	if err := m.attachSolutionPacks(database); err != nil {
 		return nil, err
 	}
 	for _, option := range options {
@@ -352,6 +410,9 @@ func (m *Module) Manifest() module.Manifest {
 			{Code: PermissionReleaseApprove, Name: "Approve immutable releases per environment"},
 			{Code: PermissionReleaseDeploy, Name: "Deploy and roll back approved releases"},
 			{Code: PermissionReleaseDeployProduction, Name: "Additional authorization for production deployment and rollback"},
+			{Code: PermissionPackActivate, Name: "Resolve and activate solution pack dependency plans"},
+			{Code: PermissionPackUpgrade, Name: "Preview, apply and roll back solution pack upgrades"},
+			{Code: PermissionPackApprove, Name: "Approve exact solution pack upgrade plans as a human"},
 		},
 	}
 }
@@ -385,6 +446,9 @@ func (m *Module) Register(reg module.Registrar) error {
 		return err
 	}
 	if err := m.registerReleaseRoutes(reg); err != nil {
+		return err
+	}
+	if err := m.registerPackRoutes(reg); err != nil {
 		return err
 	}
 	return m.registerAgentRuntimeRoutes(reg)
