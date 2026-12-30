@@ -107,7 +107,7 @@ func (s *Store) ListReports(ctx context.Context, projectKey, sourceCommit string
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]profile.Report, 0)
 	for rows.Next() {
 		var encoded string
@@ -134,7 +134,7 @@ func (s *Store) ListFindings(ctx context.Context, reportDigest string) ([]profil
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]profile.Finding, 0)
 	for rows.Next() {
 		var (

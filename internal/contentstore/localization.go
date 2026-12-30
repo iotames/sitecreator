@@ -78,7 +78,7 @@ func (s *Store) ListVariants(ctx context.Context, scope content.Scope, entryKey 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]content.LocaleVariant, 0)
 	for rows.Next() {
 		variant, err := scanVariant(rows)

@@ -65,7 +65,7 @@ func (s *Store) ListContentTypes(ctx context.Context) ([]content.ContentType, er
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]content.ContentType, 0)
 	for rows.Next() {
 		item, err := scanContentType(rows)
@@ -83,7 +83,7 @@ func (s *Store) loadContentTypes() error {
 	if err != nil {
 		return fmt.Errorf("contentstore: load content types: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		item, err := scanContentType(rows)
 		if err != nil {
@@ -340,7 +340,7 @@ func (s *Store) ListEntries(ctx context.Context, scope content.Scope, filter con
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]content.Entry, 0)
 	for rows.Next() {
 		entry, err := scanEntry(rows)
@@ -369,7 +369,7 @@ func (s *Store) ListRevisions(ctx context.Context, scope content.Scope, key stri
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]content.Revision, 0)
 	for rows.Next() {
 		revision, err := scanRevision(rows)
@@ -518,7 +518,7 @@ func (s *Store) ListRelations(ctx context.Context, scope content.Scope, entryKey
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]content.Relation, 0)
 	for rows.Next() {
 		var relation content.Relation
@@ -596,7 +596,7 @@ func (s *Store) ListTerms(ctx context.Context, scope content.Scope) ([]content.T
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]content.TaxonomyTerm, 0)
 	for rows.Next() {
 		var term content.TaxonomyTerm
@@ -659,7 +659,7 @@ func (s *Store) EntryTerms(ctx context.Context, scope content.Scope, entryKey st
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]string, 0)
 	for rows.Next() {
 		var termKey string

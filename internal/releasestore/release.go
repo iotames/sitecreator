@@ -63,7 +63,7 @@ func (s *Store) LoadManifests(ctx context.Context) ([]release.Manifest, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]release.Manifest, 0)
 	for rows.Next() {
 		var encoded string
@@ -107,7 +107,7 @@ func (s *Store) LoadApprovals(ctx context.Context) ([]release.Approval, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]release.Approval, 0)
 	for rows.Next() {
 		var (
@@ -149,7 +149,7 @@ func (s *Store) LoadEvents(ctx context.Context) ([]release.Event, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]release.Event, 0)
 	for rows.Next() {
 		var (

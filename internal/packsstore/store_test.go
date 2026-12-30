@@ -28,6 +28,13 @@ func openPacksStore(t *testing.T, dsn string) (*Store, *db.DB) {
 	return store, database
 }
 
+func closePacksDB(t *testing.T, database *db.DB) {
+	t.Helper()
+	if err := database.Close(); err != nil {
+		t.Errorf("close database: %v", err)
+	}
+}
+
 func packManifest(key, version, description string, requires ...manifest.Dependency) manifest.Manifest {
 	return manifest.Manifest{
 		Key: key, Version: version, Kind: manifest.KindSolution, Owner: "iotames", License: "Apache-2.0",
@@ -100,7 +107,7 @@ func TestPackRegistryActivationPersistsAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	store, database = openPacksStore(t, dsn)
-	defer database.Close()
+	defer closePacksDB(t, database)
 	restored, err := registry.NewWithRepository(ctx, store)
 	if err != nil {
 		t.Fatalf("restart NewWithRepository: %v", err)
@@ -122,7 +129,7 @@ func TestUpgradeStorePersistsAndRestoresCheckpoint(t *testing.T) {
 	ctx := context.Background()
 	dsn := filepath.ToSlash(filepath.Join(t.TempDir(), "upgrade.db")) + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
 	store, database := openPacksStore(t, dsn)
-	defer database.Close()
+	defer closePacksDB(t, database)
 	reg, err := registry.NewWithRepository(ctx, store)
 	if err != nil {
 		t.Fatal(err)
@@ -225,7 +232,7 @@ func TestFailedUpgradePersistsStatusAndEvent(t *testing.T) {
 	ctx := context.Background()
 	dsn := filepath.ToSlash(filepath.Join(t.TempDir(), "failed.db")) + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
 	store, database := openPacksStore(t, dsn)
-	defer database.Close()
+	defer closePacksDB(t, database)
 	reg, err := registry.NewWithRepository(ctx, store)
 	if err != nil {
 		t.Fatal(err)

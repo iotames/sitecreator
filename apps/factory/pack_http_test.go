@@ -149,7 +149,7 @@ func TestSolutionPackRegistryUpgradeHTTPFlow(t *testing.T) {
 
 	// 依赖解析与激活计划持久化。
 	activateBody := map[string]any{"root_key": "textile-fabric", "root_version": "1.0.0", "host": testPackHost()}
-	recorder = servePackRoute(t, env, http.MethodPost, "demo", "/packs/activate", "/packs/activate", env.adminCookie, origin, activateBody, nil)
+	recorder = servePackRoute(t, env, http.MethodPost, "demo", "/pack-activations", "/pack-activations", env.adminCookie, origin, activateBody, nil)
 	var activationBody struct {
 		Item registry.ActivationRecord `json:"item"`
 	}
@@ -160,13 +160,13 @@ func TestSolutionPackRegistryUpgradeHTTPFlow(t *testing.T) {
 		t.Fatalf("activation dependency order = %+v", activationBody.Item.Plan.Packs)
 	}
 	activationDigest := activationBody.Item.Plan.Digest
-	if recorder := servePackRoute(t, env, http.MethodGet, "demo", "/packs/activations/{digest}", "/packs/activations/"+activationDigest, env.adminCookie, "", nil, map[string]string{"digest": activationDigest}); recorder.Code != http.StatusOK {
+	if recorder := servePackRoute(t, env, http.MethodGet, "demo", "/pack-activations/{digest}", "/pack-activations/"+activationDigest, env.adminCookie, "", nil, map[string]string{"digest": activationDigest}); recorder.Code != http.StatusOK {
 		t.Fatalf("get activation status = %d body=%s", recorder.Code, recorder.Body.String())
 	}
-	if recorder := servePackRoute(t, env, http.MethodGet, "demo", "/packs/activations", "/packs/activations", env.adminCookie, "", nil, nil); recorder.Code != http.StatusOK {
+	if recorder := servePackRoute(t, env, http.MethodGet, "demo", "/pack-activations", "/pack-activations", env.adminCookie, "", nil, nil); recorder.Code != http.StatusOK {
 		t.Fatalf("list activations status = %d", recorder.Code)
 	}
-	if recorder := servePackRoute(t, env, http.MethodPost, "demo", "/packs/activate", "/packs/activate", env.adminCookie, origin, map[string]any{
+	if recorder := servePackRoute(t, env, http.MethodPost, "demo", "/pack-activations", "/pack-activations", env.adminCookie, origin, map[string]any{
 		"root_key": "missing-pack", "host": testPackHost(),
 	}, nil); recorder.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("missing pack activate status = %d body=%s", recorder.Code, recorder.Body.String())
@@ -181,7 +181,7 @@ func TestSolutionPackRegistryUpgradeHTTPFlow(t *testing.T) {
 			"affects": []string{"schema:demo"},
 		}},
 	}
-	recorder = servePackRoute(t, env, http.MethodPost, "demo", "/packs/upgrades/preview", "/packs/upgrades/preview", upgraderCookie, origin, upgradeRequest, nil)
+	recorder = servePackRoute(t, env, http.MethodPost, "demo", "/pack-upgrades/preview", "/pack-upgrades/preview", upgraderCookie, origin, upgradeRequest, nil)
 	var previewBody struct {
 		Item upgrade.Plan `json:"item"`
 	}
@@ -193,14 +193,14 @@ func TestSolutionPackRegistryUpgradeHTTPFlow(t *testing.T) {
 		applyBody[key] = value
 	}
 	applyBody["plan_digest"] = "wrong-digest"
-	if recorder := servePackRoute(t, env, http.MethodPost, "demo", "/packs/upgrades/apply", "/packs/upgrades/apply", env.adminCookie, origin, applyBody, nil); recorder.Code != http.StatusConflict {
+	if recorder := servePackRoute(t, env, http.MethodPost, "demo", "/pack-upgrades/apply", "/pack-upgrades/apply", env.adminCookie, origin, applyBody, nil); recorder.Code != http.StatusConflict {
 		t.Fatalf("plan digest mismatch status = %d body=%s", recorder.Code, recorder.Body.String())
 	}
 	applyBody["plan_digest"] = previewBody.Item.Digest
-	if recorder := servePackRoute(t, env, http.MethodPost, "demo", "/packs/upgrades/apply", "/packs/upgrades/apply", upgraderCookie, origin, applyBody, nil); recorder.Code != http.StatusForbidden {
+	if recorder := servePackRoute(t, env, http.MethodPost, "demo", "/pack-upgrades/apply", "/pack-upgrades/apply", upgraderCookie, origin, applyBody, nil); recorder.Code != http.StatusForbidden {
 		t.Fatalf("missing pack approve status = %d body=%s", recorder.Code, recorder.Body.String())
 	}
-	recorder = servePackRoute(t, env, http.MethodPost, "demo", "/packs/upgrades/apply", "/packs/upgrades/apply", env.adminCookie, origin, applyBody, nil)
+	recorder = servePackRoute(t, env, http.MethodPost, "demo", "/pack-upgrades/apply", "/pack-upgrades/apply", env.adminCookie, origin, applyBody, nil)
 	var appliedBody struct {
 		Item upgrade.Applied `json:"item"`
 	}
@@ -208,18 +208,18 @@ func TestSolutionPackRegistryUpgradeHTTPFlow(t *testing.T) {
 		t.Fatalf("apply response = %d %s", recorder.Code, recorder.Body.String())
 	}
 	upgradeDigest := previewBody.Item.Digest
-	if recorder := servePackRoute(t, env, http.MethodGet, "demo", "/packs/upgrades", "/packs/upgrades?pack_key=demo-pack", upgraderCookie, "", nil, nil); recorder.Code != http.StatusOK {
+	if recorder := servePackRoute(t, env, http.MethodGet, "demo", "/pack-upgrades", "/pack-upgrades?pack_key=demo-pack", upgraderCookie, "", nil, nil); recorder.Code != http.StatusOK {
 		t.Fatalf("list upgrades status = %d body=%s", recorder.Code, recorder.Body.String())
 	}
-	if recorder := servePackRoute(t, env, http.MethodGet, "demo", "/packs/upgrades/{digest}", "/packs/upgrades/"+upgradeDigest, upgraderCookie, "", nil, map[string]string{"digest": upgradeDigest}); recorder.Code != http.StatusOK {
+	if recorder := servePackRoute(t, env, http.MethodGet, "demo", "/pack-upgrades/{digest}", "/pack-upgrades/"+upgradeDigest, upgraderCookie, "", nil, map[string]string{"digest": upgradeDigest}); recorder.Code != http.StatusOK {
 		t.Fatalf("get upgrade status = %d body=%s", recorder.Code, recorder.Body.String())
 	}
-	if recorder := servePackRoute(t, env, http.MethodGet, "demo", "/packs/upgrades/{digest}", "/packs/upgrades/missing", upgraderCookie, "", nil, map[string]string{"digest": "missing"}); recorder.Code != http.StatusNotFound {
+	if recorder := servePackRoute(t, env, http.MethodGet, "demo", "/pack-upgrades/{digest}", "/pack-upgrades/missing", upgraderCookie, "", nil, map[string]string{"digest": "missing"}); recorder.Code != http.StatusNotFound {
 		t.Fatalf("missing upgrade status = %d, want 404", recorder.Code)
 	}
 	events := func() []upgrade.Event {
 		t.Helper()
-		rec := servePackRoute(t, env, http.MethodGet, "demo", "/packs/events", "/packs/events?pack_key=demo-pack", upgraderCookie, "", nil, nil)
+		rec := servePackRoute(t, env, http.MethodGet, "demo", "/pack-upgrades/events", "/pack-upgrades/events?pack_key=demo-pack", upgraderCookie, "", nil, nil)
 		var out struct {
 			Items []upgrade.Event `json:"items"`
 		}
@@ -231,17 +231,17 @@ func TestSolutionPackRegistryUpgradeHTTPFlow(t *testing.T) {
 	if got := events(); len(got) != 1 || got[0].Type != "upgrade.applied" || got[0].FromVersion != "1.0.0" {
 		t.Fatalf("upgrade events = %+v", got)
 	}
-	if recorder := servePackRoute(t, env, http.MethodPost, "demo", "/packs/upgrades/{digest}/rollback", "/packs/upgrades/"+upgradeDigest+"/rollback", upgraderCookie, origin, nil, map[string]string{"digest": upgradeDigest}); recorder.Code != http.StatusForbidden {
+	if recorder := servePackRoute(t, env, http.MethodPost, "demo", "/pack-upgrades/{digest}/rollback", "/pack-upgrades/"+upgradeDigest+"/rollback", upgraderCookie, origin, nil, map[string]string{"digest": upgradeDigest}); recorder.Code != http.StatusForbidden {
 		t.Fatalf("missing rollback approve status = %d body=%s", recorder.Code, recorder.Body.String())
 	}
-	recorder = servePackRoute(t, env, http.MethodPost, "demo", "/packs/upgrades/{digest}/rollback", "/packs/upgrades/"+upgradeDigest+"/rollback", env.adminCookie, origin, nil, map[string]string{"digest": upgradeDigest})
+	recorder = servePackRoute(t, env, http.MethodPost, "demo", "/pack-upgrades/{digest}/rollback", "/pack-upgrades/"+upgradeDigest+"/rollback", env.adminCookie, origin, nil, map[string]string{"digest": upgradeDigest})
 	var rolledBody struct {
 		Item upgrade.Applied `json:"item"`
 	}
 	if envelope := decodeEnvelope(t, recorder, &rolledBody); !envelope.OK || rolledBody.Item.Status != "rolled_back" {
 		t.Fatalf("rollback response = %d %s", recorder.Code, recorder.Body.String())
 	}
-	if recorder := servePackRoute(t, env, http.MethodPost, "demo", "/packs/upgrades/{digest}/rollback", "/packs/upgrades/"+upgradeDigest+"/rollback", env.adminCookie, origin, nil, map[string]string{"digest": upgradeDigest}); recorder.Code != http.StatusConflict {
+	if recorder := servePackRoute(t, env, http.MethodPost, "demo", "/pack-upgrades/{digest}/rollback", "/pack-upgrades/"+upgradeDigest+"/rollback", env.adminCookie, origin, nil, map[string]string{"digest": upgradeDigest}); recorder.Code != http.StatusConflict {
 		t.Fatalf("second rollback status = %d body=%s", recorder.Code, recorder.Body.String())
 	}
 	if got := events(); len(got) != 2 || got[1].Type != "upgrade.rolled_back" {

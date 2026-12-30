@@ -27,17 +27,6 @@ type TokenSet struct {
 	Breakpoint map[string]string `json:"breakpoint,omitempty"`
 }
 
-var tokenGroups = map[string]map[string]string{
-	"color":      nil,
-	"typography": nil,
-	"spacing":    nil,
-	"size":       nil,
-	"border":     nil,
-	"z_index":    nil,
-	"motion":     nil,
-	"breakpoint": nil,
-}
-
 // Groups 返回确定顺序的 Token 分组视图。
 func (t TokenSet) Groups() map[string]map[string]string {
 	return map[string]map[string]string{

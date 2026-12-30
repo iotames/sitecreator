@@ -80,7 +80,7 @@ func (s *Store) ListApplied(ctx context.Context) ([]upgrade.Applied, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]upgrade.Applied, 0)
 	for rows.Next() {
 		var (
@@ -128,7 +128,7 @@ func (s *Store) ListEvents(ctx context.Context) ([]upgrade.Event, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]upgrade.Event, 0)
 	for rows.Next() {
 		var (

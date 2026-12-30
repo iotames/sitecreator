@@ -43,7 +43,7 @@ func (s *Store) ListTransitions(ctx context.Context, scope content.Scope, entryK
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]content.TransitionRecord, 0)
 	for rows.Next() {
 		var (

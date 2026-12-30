@@ -55,7 +55,7 @@ func (s *Store) ListGovernance(ctx context.Context, projectKey, experienceKey st
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]experience.GovernanceRecord, 0)
 	for rows.Next() {
 		var (

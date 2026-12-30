@@ -56,7 +56,7 @@ func (s *Store) ListPacks(ctx context.Context) ([]manifest.Manifest, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]manifest.Manifest, 0)
 	for rows.Next() {
 		var encoded string
@@ -150,7 +150,7 @@ func (s *Store) ListActivations(ctx context.Context) ([]registry.ActivationRecor
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]registry.ActivationRecord, 0)
 	for rows.Next() {
 		var digest, rootKey, packsJSON, hostJSON, createdAt string

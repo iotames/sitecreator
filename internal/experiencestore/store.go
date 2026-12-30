@@ -124,7 +124,7 @@ func (s *Store) List(ctx context.Context, projectKey, experienceKey string) ([]e
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]experience.BlueprintVersion, 0)
 	for rows.Next() {
 		item, err := scanBlueprintVersion(rows)

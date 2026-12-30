@@ -129,7 +129,7 @@ func (s *Store) ListRenditions(ctx context.Context, assetID string) ([]content.R
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]content.Rendition, 0)
 	for rows.Next() {
 		var (
@@ -180,7 +180,7 @@ func (s *Store) ListAssetReferences(ctx context.Context, assetID string) ([]stri
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]string, 0)
 	for rows.Next() {
 		var reference string
@@ -213,7 +213,7 @@ func (s *Store) ListAssetAudit(ctx context.Context, assetID string) ([]content.A
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]content.AssetAuditEvent, 0)
 	for rows.Next() {
 		var (

@@ -57,7 +57,7 @@ func (s *Store) ListDeployments(ctx context.Context, environment string) ([]depl
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]deploy.Deployment, 0)
 	for rows.Next() {
 		var (
@@ -97,7 +97,7 @@ func (s *Store) ListEvents(ctx context.Context, environment string) ([]deploy.Ev
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]deploy.Event, 0)
 	for rows.Next() {
 		var (

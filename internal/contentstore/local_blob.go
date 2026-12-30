@@ -45,7 +45,7 @@ func (s *LocalBlobStore) Get(ctx context.Context, key string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: blob %s: %v", content.ErrNotFound, key, err)
 	}
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 	data, err := io.ReadAll(reader)
 	if err != nil {
 		return nil, err

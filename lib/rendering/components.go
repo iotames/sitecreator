@@ -151,7 +151,7 @@ func (r *ComponentRegistry) renderSectionNode(builder *strings.Builder, node Sec
 	switch node.ComponentKey {
 	case "heading":
 		level := clampInt(intValue(props["level"], 2), 1, 6)
-		builder.WriteString(fmt.Sprintf(`<h%d class="sc-heading %s">%s</h%d>`, level, componentToneClasses(stringValue(props["align"]), stringValue(props["tone"])), html.EscapeString(stringValue(props["text"])), level))
+		fmt.Fprintf(builder, `<h%d class="sc-heading %s">%s</h%d>`, level, componentToneClasses(stringValue(props["align"]), stringValue(props["tone"])), html.EscapeString(stringValue(props["text"])), level)
 	case "paragraph":
 		builder.WriteString(`<p class="sc-paragraph ` + html.EscapeString(componentToneClasses(stringValue(props["align"]), stringValue(props["tone"]))+boolClass("is-lead", boolValue(props["lead"]))) + `">` + html.EscapeString(stringValue(props["text"])) + `</p>`)
 	case "button":

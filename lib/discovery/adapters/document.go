@@ -434,7 +434,7 @@ func decodePDFHexString(raw []byte) (string, error) {
 		if char == ' ' || char == '\n' || char == '\r' || char == '\t' {
 			continue
 		}
-		if !((char >= '0' && char <= '9') || (char >= 'a' && char <= 'f') || (char >= 'A' && char <= 'F')) {
+		if (char < '0' || char > '9') && (char < 'a' || char > 'f') && (char < 'A' || char > 'F') {
 			return "", fmt.Errorf("%w: invalid PDF hex string", ErrInvalidInput)
 		}
 		digits = append(digits, char)

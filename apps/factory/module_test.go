@@ -13,13 +13,15 @@ import (
 
 type testRegistrar struct {
 	routes map[string]http.Handler
+	mux    *http.ServeMux
 }
 
 func newTestRegistrar() *testRegistrar {
-	return &testRegistrar{routes: make(map[string]http.Handler)}
+	return &testRegistrar{routes: make(map[string]http.Handler), mux: http.NewServeMux()}
 }
 
 func (r *testRegistrar) Handle(pattern string, handler http.Handler) error {
+	r.mux.Handle(pattern, handler)
 	r.routes[pattern] = handler
 	return nil
 }
