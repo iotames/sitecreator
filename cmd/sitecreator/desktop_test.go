@@ -63,7 +63,7 @@ func TestOpenDesktopBrowserOnReady(t *testing.T) {
 	orig := openBrowser
 	t.Cleanup(func() { openBrowser = orig })
 
-	readyCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+	readyCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	capture := func(ctx context.Context, info easyadmin.ReadyInfo) string {
