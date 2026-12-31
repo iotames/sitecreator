@@ -103,6 +103,14 @@ function onBeforeUnload(event) {
   return '';
 }
 
+function onKeyDown(event) {
+  if (!(event.ctrlKey || event.metaKey) || String(event.key || '').toLowerCase() !== 's') return;
+  event.preventDefault();
+  if (!state.alive || !isWritable() || state.saving) return;
+  if (!anyDirty()) return;
+  void saveAll();
+}
+
 export function mount(ctx) {
   state.ctx = ctx;
   state.alive = true;
@@ -161,6 +169,7 @@ export function mount(ctx) {
   ctx.el.addEventListener('click', handleChromeClick);
   ctx.el.addEventListener('change', handleChromeChange);
   window.addEventListener('beforeunload', onBeforeUnload);
+  window.addEventListener('keydown', onKeyDown);
   ctx.onCleanup(() => {
     state.alive = false;
     state.switchTabImpl = null;
@@ -168,6 +177,7 @@ export function mount(ctx) {
     state.beforeSaveCheck = null;
     state.afterReload = null;
     window.removeEventListener('beforeunload', onBeforeUnload);
+    window.removeEventListener('keydown', onKeyDown);
     ctx.el.removeEventListener('click', handleChromeClick);
     ctx.el.removeEventListener('change', handleChromeChange);
     if (viewCleanup) {

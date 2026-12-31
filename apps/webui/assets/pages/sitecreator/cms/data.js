@@ -2,7 +2,7 @@
  * 数据管理独立页面（/sitecreator/data）：内容条目的 CRUD，与站点装修菜单并列。
  * 只维护数据层（标题、摘要、参数）；视图模板与版式在站点装修中统一维护。
  */
-import { state, clone, esc, errorText, askUnsavedChanges, saveAll } from './core.js';
+import { state, clone, esc, errorText, askUnsavedChanges, saveAll, isWritable } from './core.js';
 import * as contentView from './views/content.js';
 
 function pageShell(siteName, project, sites) {
@@ -124,11 +124,19 @@ export function mount(ctx) {
     }
     window.location.href = link.getAttribute('href') || '/sitecreator/cms';
   };
+  const onKeyDown = (event) => {
+    if (!(event.ctrlKey || event.metaKey) || String(event.key || '').toLowerCase() !== 's') return;
+    event.preventDefault();
+    if (!state.alive || state.saving || !state.entryDirty || !isWritable()) return;
+    void saveAll();
+  };
   ctx.el.addEventListener('change', onSiteChange);
   ctx.el.addEventListener('click', onOpenCms);
+  window.addEventListener('keydown', onKeyDown);
   void boot();
 
   ctx.onCleanup(() => {
+    window.removeEventListener('keydown', onKeyDown);
     ctx.el.removeEventListener('change', onSiteChange);
     ctx.el.removeEventListener('click', onOpenCms);
     state.alive = false;

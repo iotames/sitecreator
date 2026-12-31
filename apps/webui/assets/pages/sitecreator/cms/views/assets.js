@@ -60,7 +60,7 @@ function assetCardHTML(asset, disabled) {
   const slots = Array.isArray(asset.slots) ? asset.slots : [];
   const slotHint = used ? `被 ${used} 个槽位引用：${slots.join('、')}` : '未被任何槽位引用';
   return `<div class="card cmsw-asset-card" data-asset-card="${esc(asset.id)}">
-    <div class="cmsw-asset-preview"><img src="${esc(previewURL(asset))}" alt="${esc(asset.filename)}" loading="lazy"></div>
+    <button type="button" class="cmsw-asset-preview" title="点击查看大图" aria-label="查看 ${esc(asset.filename)} 大图"><img src="${esc(previewURL(asset))}" alt="${esc(asset.filename)}" loading="lazy"></button>
     <div class="cmsw-asset-meta">
       <strong title="${esc(asset.filename)}">${esc(asset.filename)}</strong>
       <span class="muted">${esc(asset.width)}×${esc(asset.height)} · ${Math.max(1, Math.round(asset.size / 1024))} KB · ${esc(asset.mime)}</span>
@@ -71,6 +71,38 @@ function assetCardHTML(asset, disabled) {
       <button type="button" class="btn btn-sm" data-action="asset-delete" data-asset-id="${esc(asset.id)}" title="${esc(slotHint)}"${disabled || used ? ' disabled' : ''}>删除</button>
     </div>
   </div>`;
+}
+
+function openAssetPreview(asset) {
+  if (!asset) return;
+  const used = Number(asset.slot_count || 0);
+  const slots = Array.isArray(asset.slots) ? asset.slots : [];
+  const slotHint = used ? `被 ${used} 个槽位引用：${slots.join('、')}` : '未被任何槽位引用';
+  const modal = document.createElement('div');
+  modal.className = 'cmsw-modal-mask';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', '查看素材大图');
+  modal.innerHTML = `<div class="card cmsw-modal cmsw-asset-lightbox">
+    <div class="cms-panel-head">
+      <strong title="${esc(asset.filename)}">${esc(asset.filename)}</strong>
+      <button type="button" class="btn btn-sm" data-asset-preview-close aria-label="关闭预览">关闭</button>
+    </div>
+    <div class="cmsw-asset-lightbox-img"><img src="${esc(previewURL(asset))}" alt="${esc(asset.filename)}"></div>
+    <div class="muted cmsw-asset-lightbox-meta">${esc(asset.width)}×${esc(asset.height)} · ${Math.max(1, Math.round(asset.size / 1024))} KB · ${esc(asset.mime)}<br>${esc(slotHint)}</div>
+  </div>`;
+  const close = () => {
+    modal.remove();
+    document.removeEventListener('keydown', onKey);
+  };
+  const onKey = (event) => { if (event.key === 'Escape') close(); };
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal || event.target.closest('[data-asset-preview-close]')) close();
+  });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(modal);
+  const closeBtn = modal.querySelector('[data-asset-preview-close]');
+  if (closeBtn) closeBtn.focus();
 }
 
 function render() {
@@ -120,6 +152,13 @@ async function fetchAssets(reset) {
 function handleClick(event) {
   if (!view.host || !view.host.contains(event.target)) return;
   if (event.target.closest('#cmsw-asset-more')) { void fetchAssets(false); return; }
+  const preview = event.target.closest('.cmsw-asset-preview');
+  if (preview) {
+    const card = preview.closest('[data-asset-card]');
+    const asset = card ? view.items.find((item) => String(item.id) === String(card.dataset.assetCard)) : null;
+    openAssetPreview(asset);
+    return;
+  }
   const button = event.target.closest('[data-action="asset-delete"]');
   if (!button || button.disabled) return;
   const id = Number(button.dataset.assetId);

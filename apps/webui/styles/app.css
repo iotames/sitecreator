@@ -401,13 +401,20 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
   aspect-ratio: 4 / 3;
   padding: 8px;
   overflow: hidden;
+  cursor: zoom-in;
   border: 1px solid var(--ea-border, #e5e7eb);
   border-radius: 8px;
   background: var(--ea-surface-muted, #f8fafc);
 }
+.cmsw-asset-preview:focus-visible { outline: 2px solid var(--ea-primary, #2563eb); outline-offset: 2px; }
+.cmsw-asset-lightbox { width: min(92vw, 1100px); max-height: 92vh; overflow: auto; display: grid; gap: 12px; }
+.cmsw-asset-lightbox-img { display: flex; align-items: center; justify-content: center; background: var(--ea-surface-muted, #f8fafc); border-radius: 8px; padding: 8px; }
+.cmsw-asset-lightbox-img img { max-width: 100%; max-height: 72vh; object-fit: contain; display: block; }
+.cmsw-asset-lightbox-meta { font-size: 12px; line-height: 1.7; }
 .cmsw-asset-preview img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 .cmsw-asset-meta { display: grid; gap: 2px; min-width: 0; }
 .cmsw-asset-meta strong { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -659,6 +666,16 @@
 .cmsa-msg-user .cmsa-bubble { background: var(--ea-primary, #2563eb); color: #fff; border-bottom-right-radius: 4px; }
 .cmsa-msg-assistant .cmsa-bubble { background: var(--ea-surface-muted, #f1f5f9); border-bottom-left-radius: 4px; }
 .cmsa-bubble-running { font-style: italic; color: var(--ea-text-muted, #475569); }
+.cmsa-md-h { margin: 10px 0 4px; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.cmsa-md-h:first-child { margin-top: 0; }
+.cmsa-md-p { margin: 6px 0; }
+.cmsa-md-p:first-child { margin-top: 0; }
+.cmsa-md-p:last-child { margin-bottom: 0; }
+.cmsa-md-list { margin: 6px 0; padding-left: 20px; }
+.cmsa-md-list li { margin: 2px 0; }
+.cmsa-md-code { margin: 8px 0; padding: 10px 12px; overflow: auto; border-radius: 8px; background: var(--ea-surface, #fff); border: 1px solid var(--ea-border, #d7dce3); font-size: 12px; line-height: 1.6; white-space: pre; }
+.cmsa-bubble code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; background: rgba(15, 23, 42, 0.08); border-radius: 4px; padding: 1px 4px; }
+.cmsa-md-code code { background: none; padding: 0; font-size: 12px; }
 .cmsa-time { font-size: 11px; color: var(--ea-text-muted, #6b7280); padding: 0 2px; }
 .cmsa-run {
   width: 100%;

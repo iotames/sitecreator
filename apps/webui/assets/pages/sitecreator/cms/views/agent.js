@@ -160,6 +160,58 @@ function runHTML(run, rolledBack) {
   </div>`;
 }
 
+function renderInlineMarkdown(text) {
+  return esc(text)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+}
+
+/** 保守渲染助手回复中的标题、列表、粗体、行内代码与围栏代码块；所有文本先转义。 */
+function renderMarkdown(text) {
+  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  const out = [];
+  let listItems = [];
+  let inCode = false;
+  let codeLines = [];
+  const flushList = () => {
+    if (!listItems.length) return;
+    out.push('<ul class="cmsa-md-list">' + listItems.map((item) => '<li>' + item + '</li>').join('') + '</ul>');
+    listItems = [];
+  };
+  const flushCode = () => {
+    if (!inCode && !codeLines.length) return;
+    out.push('<pre class="cmsa-md-code"><code>' + esc(codeLines.join('\n')) + '</code></pre>');
+    codeLines = [];
+    inCode = false;
+  };
+  lines.forEach((line) => {
+    if (/^```/.test(line.trim())) {
+      if (inCode) flushCode();
+      else { flushList(); inCode = true; codeLines = []; }
+      return;
+    }
+    if (inCode) { codeLines.push(line); return; }
+    const trimmed = line.trim();
+    if (!trimmed) { flushList(); return; }
+    const heading = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+    if (heading) {
+      flushList();
+      const level = heading[1].length + 2;
+      out.push('<h' + level + ' class="cmsa-md-h">' + renderInlineMarkdown(heading[2]) + '</h' + level + '>');
+      return;
+    }
+    const bullet = /^[-*]\s+(.+)$/.exec(trimmed);
+    if (bullet) { listItems.push(renderInlineMarkdown(bullet[1])); return; }
+    const ordered = /^\d+[.)]\s+(.+)$/.exec(trimmed);
+    if (ordered) { listItems.push(renderInlineMarkdown(ordered[1])); return; }
+    flushList();
+    out.push('<p class="cmsa-md-p">' + renderInlineMarkdown(trimmed) + '</p>');
+  });
+  flushList();
+  flushCode();
+  return out.join('');
+}
+
 function messagesHTML() {
   const detail = view.detail;
   if (!view.sessionId || !detail) {
@@ -198,8 +250,11 @@ function messagesHTML() {
       renderedRuns.add(run.id);
       runBlock = runHTML(run, rolledBackRuns.has(run.id));
     }
+    const bubble = mine
+      ? esc(message.content || '').replace(/\n/g, '<br>')
+      : renderMarkdown(message.content || '');
     parts.push(`<div class="cmsa-msg ${mine ? 'cmsa-msg-user' : 'cmsa-msg-assistant'}">
-      <div class="cmsa-bubble">${esc(message.content || '').replace(/\n/g, '<br>')}</div>
+      <div class="cmsa-bubble">${bubble}</div>
       <div class="cmsa-time">${mine ? '你' : '助手'} · ${esc(formatTime(message.created_at))}</div>
       ${runBlock}
     </div>`);
