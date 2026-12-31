@@ -37,6 +37,7 @@ type Module struct {
 	siteDir    *string
 	siteKey    *string
 	siteListen *string
+	previewDir *string
 
 	releaseApproval *bool
 	enabledLocales  *string
@@ -72,6 +73,7 @@ func NewWithComponentRegistry(database *db.DB, logger *logx.Logger, components *
 	siteDir := filepath.ToSlash(filepath.Join("data", "sites", "jianyetextiles"))
 	siteKey := "jianyetextiles"
 	siteListen := "127.0.0.1:19528"
+	previewDir := ""
 	releaseApproval := false
 	enabledLocales := rendering.LocaleEnglish
 	m := &Module{
@@ -84,6 +86,7 @@ func NewWithComponentRegistry(database *db.DB, logger *logx.Logger, components *
 		siteDir:         &siteDir,
 		siteKey:         &siteKey,
 		siteListen:      &siteListen,
+		previewDir:      &previewDir,
 		releaseApproval: &releaseApproval,
 		enabledLocales:  &enabledLocales,
 		releaseRuntimes: make(map[string]*siteRuntime),
@@ -138,9 +141,14 @@ func (m *Module) Declare(reg module.ConfigRegistrar) error {
 		"false（默认）：保存草稿即时生效于公开站点，发布审批流程停用；true：走不可变 Release + 人工审批/发布/回滚流程"); err != nil {
 		return err
 	}
-	return reg.Register(m.enabledLocales, "SITECREATOR_ENABLED_LOCALES", *m.enabledLocales, "站点允许启用的语言",
+	if err := reg.Register(m.enabledLocales, "SITECREATOR_ENABLED_LOCALES", *m.enabledLocales, "站点允许启用的语言",
 		module.ConfigMeta{Group: "sitecreator", Order: 14, HotReload: module.HotReloadHot},
-		"逗号分隔的语言代码；当前仅支持 en-US（默认，单语言英文）；后续开放多语言时可加入 zh-CN")
+		"逗号分隔的语言代码；当前仅支持 en-US（默认，单语言英文）；后续开放多语言时可加入 zh-CN"); err != nil {
+		return err
+	}
+	return reg.Register(m.previewDir, "SITECREATOR_PREVIEW_DIR", filepath.ToSlash(filepath.Join("tmp", "dist")), "静态预览输出目录",
+		module.ConfigMeta{Group: "sitecreator", Order: 15, HotReload: module.HotReloadRestart},
+		"由 CMS 保存、导入或启动时重建的 dist 静态预览目录，默认 tmp/dist（与 data 并列）；可填相对运行目录或绝对路径")
 }
 
 func (m *Module) Register(reg module.Registrar) error {
@@ -214,6 +222,17 @@ func (m *Module) siteDirValue() string {
 
 // SiteDir 返回当前站点实例目录（配置回填后的最终值），供其他应用模块只读引用。
 func (m *Module) SiteDir() string { return m.siteDirValue() }
+
+// previewDirValue 返回静态预览输出目录；未注册配置时退回站点目录下的 dist（兼容测试与旧调用）。
+func (m *Module) previewDirValue() string {
+	if m == nil || m.previewDir == nil || strings.TrimSpace(*m.previewDir) == "" {
+		return filepath.Join(m.siteDirValue(), "dist")
+	}
+	return filepath.Clean(strings.TrimSpace(*m.previewDir))
+}
+
+// PreviewDir 返回静态预览输出目录。
+func (m *Module) PreviewDir() string { return m.previewDirValue() }
 
 // ProjectKey 返回当前站点项目标识。
 func (m *Module) ProjectKey() string { return m.siteKeyValue() }

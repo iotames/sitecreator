@@ -226,6 +226,33 @@ func newRequest(method, target, cookie, origin string, body []byte) *http.Reques
 	return request
 }
 
+func TestPreviewDirValueAndLegacyCleanup(t *testing.T) {
+	siteDir := t.TempDir()
+	empty := ""
+	m := &Module{siteDir: &siteDir, previewDir: &empty}
+	if got := m.PreviewDir(); got != filepath.Join(siteDir, "dist") {
+		t.Fatalf("PreviewDir()=%q, want legacy fallback", got)
+	}
+	custom := filepath.Join(t.TempDir(), "tmp", "dist")
+	m.previewDir = &custom
+	if got := m.PreviewDir(); got != filepath.Clean(custom) {
+		t.Fatalf("PreviewDir()=%q, want %q", got, custom)
+	}
+	legacyDir := filepath.Join(siteDir, "dist")
+	if err := os.MkdirAll(legacyDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyDir, "index.html"), []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanupLegacyPreviewDir(siteDir, custom); err != nil {
+		t.Fatalf("cleanupLegacyPreviewDir(): %v", err)
+	}
+	if _, err := os.Stat(legacyDir); !os.IsNotExist(err) {
+		t.Fatalf("legacy dist still exists, err=%v", err)
+	}
+}
+
 func writeSiteFixture(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()

@@ -116,6 +116,10 @@ func runImport(args []string) error {
 	if err != nil {
 		return err
 	}
+	resolvedPreviewDir, err := resolveImportPreviewDir(manager)
+	if err != nil {
+		return err
+	}
 	previewEnabled := !*noPreview
 	if previewEnabled {
 		if _, err := os.Stat(filepath.Join(resolvedSiteDir, "runtime-manifest.json")); err != nil {
@@ -153,14 +157,15 @@ func runImport(args []string) error {
 	if err := rendering.ExportContent(resolvedSiteDir, siteRecord.Document, pages); err != nil {
 		return fmt.Errorf("同步站点内容文件失败（数据库已导入）: %w", err)
 	}
-	if err := resetPreviewDir(resolvedSiteDir); err != nil {
+	if err := resetPreviewDir(resolvedPreviewDir); err != nil {
 		return err
 	}
-	if err := rendering.RenderStatic(ctx, resolvedSiteDir, filepath.Join(resolvedSiteDir, "dist")); err != nil {
+	if err := rendering.RenderStatic(ctx, resolvedSiteDir, resolvedPreviewDir); err != nil {
 		return fmt.Errorf("重建静态预览失败（数据库和内容文件已更新）: %w", err)
 	}
+	cleanupLegacyPreviewDir(resolvedSiteDir, resolvedPreviewDir)
 	fmt.Printf("site files: %s\n", resolvedSiteDir)
-	fmt.Printf("preview: %s\n", filepath.Join(resolvedSiteDir, "dist", "index.html"))
+	fmt.Printf("preview: %s\n", filepath.Join(resolvedPreviewDir, "index.html"))
 	return nil
 }
 
@@ -206,6 +211,19 @@ func resolveImportSiteDir(explicit, projectKey string, manager conf.Manager) (st
 		return "", fmt.Errorf("加载 SITECREATOR_SITE_DIR: %w", err)
 	}
 	return strings.TrimSpace(resolved), nil
+}
+
+// resolveImportPreviewDir 按 SITECREATOR_PREVIEW_DIR > 默认 tmp/dist 解析静态预览输出目录。
+func resolveImportPreviewDir(manager conf.Manager) (string, error) {
+	defaultDir := filepath.Join("tmp", "dist")
+	var resolved string
+	if err := manager.Register(&resolved, "SITECREATOR_PREVIEW_DIR", defaultDir, "静态预览输出目录"); err != nil {
+		return "", fmt.Errorf("加载 SITECREATOR_PREVIEW_DIR: %w", err)
+	}
+	if strings.TrimSpace(resolved) == "" {
+		resolved = defaultDir
+	}
+	return filepath.Clean(strings.TrimSpace(resolved)), nil
 }
 
 func sqliteCLIDSN(cfg *conf.Config) (dsn, path string, err error) {
@@ -294,20 +312,38 @@ func readSnapshotFile(path string) (cmsstore.ContentSnapshot, error) {
 	return snapshot, nil
 }
 
-func resetPreviewDir(siteDir string) error {
-	siteAbs, err := filepath.Abs(siteDir)
-	if err != nil {
-		return fmt.Errorf("解析站点目录: %w", err)
+func resetPreviewDir(previewDir string) error {
+	trimmed := strings.TrimSpace(previewDir)
+	if trimmed == "" || trimmed == "." {
+		return fmt.Errorf("静态预览目录不能为空或当前目录: %q", previewDir)
 	}
-	distAbs, err := filepath.Abs(filepath.Join(siteDir, "dist"))
+	distAbs, err := filepath.Abs(trimmed)
 	if err != nil {
 		return fmt.Errorf("解析静态预览目录: %w", err)
 	}
-	if distAbs == siteAbs || !strings.HasPrefix(distAbs, siteAbs+string(os.PathSeparator)) {
-		return fmt.Errorf("拒绝清理站点目录之外的预览目录: %s", distAbs)
+	if distAbs == filepath.VolumeName(distAbs)+string(os.PathSeparator) {
+		return fmt.Errorf("拒绝清理根目录作为静态预览目录: %s", distAbs)
+	}
+	if cwd, cwdErr := os.Getwd(); cwdErr == nil {
+		if cwdAbs, absErr := filepath.Abs(cwd); absErr == nil && cwdAbs == distAbs {
+			return fmt.Errorf("拒绝清理当前工作目录作为静态预览目录: %s", distAbs)
+		}
 	}
 	if err := os.RemoveAll(distAbs); err != nil {
 		return fmt.Errorf("清理旧静态预览失败: %w", err)
 	}
 	return nil
+}
+
+// cleanupLegacyPreviewDir 清理旧布局 data/sites/<project>/dist，避免迁移到 tmp/dist 后残留双份预览。
+func cleanupLegacyPreviewDir(siteDir, previewDir string) {
+	legacyAbs, err := filepath.Abs(filepath.Join(siteDir, "dist"))
+	if err != nil {
+		return
+	}
+	previewAbs, err := filepath.Abs(previewDir)
+	if err != nil || previewAbs == legacyAbs || strings.HasPrefix(previewAbs, legacyAbs+string(os.PathSeparator)) {
+		return
+	}
+	_ = os.RemoveAll(legacyAbs)
 }

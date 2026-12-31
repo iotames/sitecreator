@@ -23,7 +23,7 @@
 | `data/sites/<project>/templates/` | 是 | 页面模板；Jianye 仿站为 `templates/mirror/*.html`（64 个） | 同上 |
 | `data/sites/<project>/content/site.json`、`content/pages.json` | 是 | 启动时由 `rendering.LoadContent` 读取，用于首次灌库和静态构建；CMS 保存或导入后会写回为数据库当前内容 | 生成脚本产出；`import` 或 CMS 保存时覆盖为数据库内容 |
 | `data/sites/<project>/static/` | 是 | 公开站点 `/static/*` 资源：`static/source/**`（CSS、图片、字体等）与 `static/js/mirror.js` | 生成脚本产出或已有部署复制；Jianye 约 230 MB |
-| `data/sites/<project>/dist/` | 否 | 由数据库内容、模板和静态资源渲染出的静态预览/纯静态托管产物（Jianye 约 239 MB） | 可省略；CMS 保存或 `import` 时重建。公开动态服务不读取 `dist/` |
+| `tmp/dist/` | 否 | 由数据库内容、模板和静态资源渲染出的静态预览/纯静态托管产物（与 `data/` 并列，默认由 `SITECREATOR_PREVIEW_DIR` 指定） | 可省略；CMS 保存、启动或 `import` 时重建，旧布局 `data/sites/<project>/dist/` 会在重建成功后清理。公开动态服务不读取 `dist/` |
 | `data/sites/<project>/releases/<sha256>/` | 自动创建 | 不可变 Release 快照（`runtime-manifest.json`、`content/*.json`、`templates/`、`static/`、`release-manifest.json`）；有 active Release 时公开站点与 `/static/` 只读该快照 | 在“发布与审批”页提交发布候选时生成；发布/回滚只在 `sc_cms_release` 中切换 active 状态，可保留历史快照用于回滚 |
 | `data/files/` | 自动创建 | EasyAdmin 上传文件存储目录 | 启动时自动创建；当前 Jianye 仿站未使用上传功能 |
 | `data/logs/` | 否 | 文件日志目录，仅当 `EASYADMIN_LOG_TO_FILE=true` 时使用 | 启动时按配置写入；否则输出到标准输出/错误流 |
@@ -33,7 +33,7 @@
 - `data/captures/`：参考站点原始采集产物，只用于分析和重建，不参与运行。
 - `tools/mirror/` 及其 Python 依赖：仅用于重建 Jianye 镜像，属于构建工具，不是运行依赖。
 - `lib/`、`apps/`、`internal/` 等源码：运行二进制不需要，构建时才需要（`make lib` 会拉取 `lib/easyadmin`）。
-- `dist/`：公开动态站点不需要；如果直接把 `dist/` 当静态站托管，则 `dist/` 自身就是交付产物，仍需同时保留站点源码目录以便后续重建。
+- `tmp/dist/`：公开动态站点不需要；如果直接把 `tmp/dist/` 当静态站托管，则它自身就是交付产物，仍需同时保留站点源码目录以便后续重建。
 
 ## 三、配置项
 
@@ -57,6 +57,7 @@ EasyAdmin 按“命令行 > 环境变量 > 活动配置文件 > `.env` > `defaul
 | `SITECREATOR_SITE_LISTEN` | `127.0.0.1:19528` | 公开仿站监听地址 |
 | `SITECREATOR_RELEASE_APPROVAL` | `false` | 是否启用“不可变 Release + 人工审批/发布/回滚”流程；`false` 时保存草稿即时生效，Release 写接口返回 409；支持热更新 |
 | `SITECREATOR_ENABLED_LOCALES` | `en-US` | 允许启用的语言集合（逗号分隔，当前支持 `en-US`/`zh-CN`）；默认仅英文，单语言站点不渲染语言切换器；支持热更新 |
+| `SITECREATOR_PREVIEW_DIR` | `tmp/dist` | 静态预览 `dist` 输出目录，相对运行目录或绝对路径；默认与 `data/` 并列，不放在 `data/` 内 |
 
 `.env` 示例（按实际环境修改）：
 
@@ -70,9 +71,10 @@ SITECREATOR_SITE_KEY = "jianyetextiles"
 SITECREATOR_SITE_LISTEN = "127.0.0.1:19528"
 SITECREATOR_RELEASE_APPROVAL = "false"
 SITECREATOR_ENABLED_LOCALES = "en-US"
+SITECREATOR_PREVIEW_DIR = "tmp/dist"
 ```
 
-`SITECREATOR_SITE_DIR` / `SITECREATOR_SITE_KEY` / `SITECREATOR_SITE_LISTEN` 修改后需要重启进程生效；`SITECREATOR_RELEASE_APPROVAL` 与 `SITECREATOR_ENABLED_LOCALES` 支持热更新（语言集合变更会使工作区渲染缓存按签名失效）。启动时会把全部已注册配置项的默认值写入 `default.env`，并把缺失项追加到活动配置文件；已有值不会被覆盖，环境变量和命令行覆盖值也不会被写入文件。`.env` 可能包含环境相关路径和后续凭证，不提交到 Git。
+`SITECREATOR_SITE_DIR` / `SITECREATOR_SITE_KEY` / `SITECREATOR_SITE_LISTEN` / `SITECREATOR_PREVIEW_DIR` 修改后需要重启进程生效；`SITECREATOR_RELEASE_APPROVAL` 与 `SITECREATOR_ENABLED_LOCALES` 支持热更新（语言集合变更会使工作区渲染缓存按签名失效）。启动时会把全部已注册配置项的默认值写入 `default.env`，并把缺失项追加到活动配置文件；已有值不会被覆盖，环境变量和命令行覆盖值也不会被写入文件。`.env` 可能包含环境相关路径和后续凭证，不提交到 Git。
 
 ## 四、从 git clone 到构建
 
@@ -126,7 +128,7 @@ go build -trimpath -o bin\sitecreator.exe .\cmd\sitecreator
 
 ### 方式 C：迁移已有完整数据（保留管理员、历史和审计）
 
-停掉源环境服务后，复制 `data/easyadmin.db` 与整个 `data/sites/jianyetextiles/`（包括 `templates/`、`static/`、`content/`、`runtime-manifest.json`；`dist/` 可省略），复制并按需修改 `.env`，然后启动新环境。此方式保留账号、CMS 修订历史、审计和任务记录；仅导入内容快照不会迁移这些数据库表。
+停掉源环境服务后，复制 `data/easyadmin.db` 与整个 `data/sites/jianyetextiles/`（包括 `templates/`、`static/`、`content/`、`runtime-manifest.json`；`tmp/dist/` 可省略），复制并按需修改 `.env`，然后启动新环境。此方式保留账号、CMS 修订历史、审计和任务记录；仅导入内容快照不会迁移这些数据库表。
 
 ## 六、内容导出、导入与备份
 
@@ -135,7 +137,7 @@ go build -trimpath -o bin\sitecreator.exe .\cmd\sitecreator
 | 目的 | 内容 | 命令/位置 | 是否包含账号与历史 |
 |---|---|---|---|
 | 内容版本化、跨环境迁移 | 当前站点文档与全部页面文档 | `sitecreator export` / `sitecreator import` | 否 |
-| 站点外观与媒体备份 | `templates/`、`static/`、`content/`、`runtime-manifest.json` | 复制 `data/sites/<project>/`（可排除 `dist/`） | 否 |
+| 站点外观与媒体备份 | `templates/`、`static/`、`content/`、`runtime-manifest.json` | 复制 `data/sites/<project>/`（`tmp/dist/` 可省略） | 否 |
 | 灾难恢复 | 完整 SQLite 数据库文件 | 停服务后复制 `data/easyadmin.db`（若同目录存在 `-wal`/`-shm` 一并处理） | 是 |
 
 ### 导出内容快照
@@ -174,7 +176,7 @@ go build -trimpath -o bin\sitecreator.exe .\cmd\sitecreator
 - 目标项目不存在：直接导入为 v1；不需要 `--replace`。
 - 目标项目已存在且未传 `--replace`：拒绝导入，数据库不变。
 - 传入 `--replace`：站点和同名页面追加新版本写入，快照中不存在的当前页面被移除；页面历史版本保留（重新导入同一路由时版本号会接在历史最大版本之后）。快照本身不携带历史版本。
-- 导入成功后，如果 `--site-dir` 存在 `runtime-manifest.json`（未指定时按 `SITECREATOR_SITE_DIR` 解析，来源优先级为命令行 > 环境变量 > 活动配置文件/`.env`；仍未配置时默认 `data/sites/<project>`），命令会把数据库当前内容写回 `content/`，清理并重建 `dist/`。加 `--no-preview` 可只导入数据库。
+- 导入成功后，如果 `--site-dir` 存在 `runtime-manifest.json`（未指定时按 `SITECREATOR_SITE_DIR` 解析，来源优先级为命令行 > 环境变量 > 活动配置文件/`.env`；仍未配置时默认 `data/sites/<project>`），命令会把数据库当前内容写回 `content/`，清理并重建 `dist/`；`dist` 默认输出到与 `data/` 并列的 `tmp/dist/`（由 `SITECREATOR_PREVIEW_DIR` 配置），并清理旧布局 `data/sites/<project>/dist/`。加 `--no-preview` 可只导入数据库。
 - 建议恢复时先停服务，再执行导入并重启；在线导入虽然会被公开站点在后续请求中按数据库版本感知，但与 CMS 保存并发时仍可能产生写竞争。
 - 如果快照页面引用的镜像模板在目标站点目录中不存在，导入的数据库写入仍会完成，但渲染/静态重建会报错；应先把匹配版本的 `templates/` 与 `static/` 部署到位并验证。
 
@@ -208,6 +210,6 @@ go build -trimpath -o bin\sitecreator.exe .\cmd\sitecreator
 - `数据库文件不可用`：检查 `EASYADMIN_DATA_DIR` / `EASYADMIN_DB_DSN` 是否与主程序一致；首次部署先启动主程序或用 `import` 创建数据库。
 - `站点目录 ... 尚未生成` 或缺少 `runtime-manifest.json`：先准备站点实例目录，或导入时加 `--no-preview` 仅恢复数据库。
 - `目标项目已有内容`：确认目标正确后再加 `--replace`；该操作会替换当前内容，但不会删除历史版本。
-- 样式、图片 404：确认 `data/sites/<project>/static/source/**` 与 `static/js/mirror.js` 已复制；仅部署 `dist/` 时确认 `dist/static/**` 完整。
-- `dist/` 缺失或过期：公开动态站点不依赖它；保存任一 CMS 页面或执行不带 `--no-preview` 的 `import` 即可重建。
+- 样式、图片 404：确认 `data/sites/<project>/static/source/**` 与 `static/js/mirror.js` 已复制；仅部署静态预览时确认 `tmp/dist/static/**` 完整。
+- `tmp/dist/` 缺失或过期：公开动态站点不依赖它；保存任一 CMS 页面、执行不带 `--no-preview` 的 `import` 或 `sitecreator generate` 即可重建（`generate` 默认输出到 `tmp/dist/`，可用 `--preview-dir` 覆盖）。
 - 浏览器没有自动打开：仅 Windows 支持自动打开；端口被占用等监听失败会直接报错退出、不会打开；管理后台与公开站点等全部监听端口启动成功后立即打开，不再固定等待。可查看 stderr 的 运行目录: ... 与 已在系统默认浏览器打开管理后台 日志，或手动访问 http://127.0.0.1:19527/（以 .env 的 EASYADMIN_LISTEN 端口为准）。

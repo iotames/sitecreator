@@ -61,10 +61,30 @@ func (m *Module) refreshPreviewFiles(ctx context.Context, projectKey string) (bo
 	if err := rendering.ExportContent(siteDir, m.applyLocalePolicy(site.Document), pages); err != nil {
 		return false, err
 	}
-	if err := rendering.RenderStaticWithComponents(ctx, siteDir, filepath.Join(siteDir, "dist"), m.components); err != nil {
+	previewDir := m.previewDirValue()
+	if err := rendering.RenderStaticWithComponents(ctx, siteDir, previewDir, m.components); err != nil {
 		return false, err
 	}
+	if err := cleanupLegacyPreviewDir(siteDir, previewDir); err != nil && m.logger != nil {
+		m.logger.Warn("清理旧站点 dist 目录失败", "dir", filepath.Join(siteDir, "dist"), "error", err)
+	}
 	return true, nil
+}
+
+// cleanupLegacyPreviewDir 清理旧布局 data/sites/<project>/dist，避免迁移到 tmp/dist 后残留双份预览。
+func cleanupLegacyPreviewDir(siteDir, previewDir string) error {
+	legacyAbs, err := filepath.Abs(filepath.Join(siteDir, "dist"))
+	if err != nil {
+		return err
+	}
+	previewAbs, err := filepath.Abs(previewDir)
+	if err != nil {
+		return err
+	}
+	if previewAbs == legacyAbs || strings.HasPrefix(previewAbs, legacyAbs+string(os.PathSeparator)) {
+		return nil
+	}
+	return os.RemoveAll(legacyAbs)
 }
 
 func (m *Module) rendererFor(ctx context.Context, projectKey string) (*rendering.Renderer, error) {

@@ -114,9 +114,10 @@ func TestSnapshotFileRoundTrip(t *testing.T) {
 }
 
 func TestResetPreviewDir(t *testing.T) {
-	siteDir := t.TempDir()
-	distFile := filepath.Join(siteDir, "dist", "index.html")
-	siblingFile := filepath.Join(siteDir, "dist-backup", "keep.txt")
+	root := t.TempDir()
+	previewDir := filepath.Join(root, "tmp", "dist")
+	distFile := filepath.Join(previewDir, "index.html")
+	siblingFile := filepath.Join(root, "tmp", "dist-backup", "keep.txt")
 	if err := os.MkdirAll(filepath.Dir(distFile), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -129,11 +130,11 @@ func TestResetPreviewDir(t *testing.T) {
 	if err := os.WriteFile(siblingFile, []byte("keep"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := resetPreviewDir(siteDir); err != nil {
+	if err := resetPreviewDir(previewDir); err != nil {
 		t.Fatalf("resetPreviewDir(): %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(siteDir, "dist")); !os.IsNotExist(err) {
-		t.Fatalf("dist dir still exists, err=%v", err)
+	if _, err := os.Stat(previewDir); !os.IsNotExist(err) {
+		t.Fatalf("preview dir still exists, err=%v", err)
 	}
 	if _, err := os.Stat(siblingFile); err != nil {
 		t.Fatalf("sibling directory was removed: %v", err)

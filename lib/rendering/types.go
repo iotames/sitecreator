@@ -15,6 +15,7 @@ type Options struct {
 	OutputDir     string
 	ProjectKey    string
 	Name          string
+	PreviewDir    string
 	RenderPreview bool
 }
 

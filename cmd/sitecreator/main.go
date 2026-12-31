@@ -104,6 +104,12 @@ func run(ctx context.Context) (runErr error) {
 					}
 					return ""
 				},
+				PreviewDir: func() string {
+					if cmsModule != nil {
+						return cmsModule.PreviewDir()
+					}
+					return ""
+				},
 				ProjectKey: func() string {
 					if cmsModule != nil {
 						return cmsModule.ProjectKey()
@@ -335,7 +341,7 @@ func orderAnalyzeArgs(args []string) ([]string, error) {
 	return reorderPositionalArgs(args, valueFlags, analyzeUsageLine)
 }
 
-const generateUsageLine = "usage: sitecreator generate <capture-dir> [--out dir] [--analysis dir] [--project key] [--name name] [--no-preview]"
+const generateUsageLine = "usage: sitecreator generate <capture-dir> [--out dir] [--analysis dir] [--project key] [--name name] [--preview-dir dir] [--no-preview]"
 
 // runGenerate 先确保分析产物存在，再生成独立站点实例和静态预览。
 func runGenerate(args []string) error {
@@ -348,6 +354,7 @@ func runGenerate(args []string) error {
 	analysisDir := flags.String("analysis", "", "分析产物目录；默认与采集目录相同")
 	projectKey := flags.String("project", "", "项目标识；默认取采集目录名")
 	name := flags.String("name", "", "展示名称；默认取蓝图名称")
+	previewDir := flags.String("preview-dir", "", "静态预览输出目录；默认 tmp/dist（与 data 并列）")
 	noPreview := flags.Bool("no-preview", false, "只生成站点实例，不渲染 dist 静态预览")
 	if err := flags.Parse(ordered); err != nil {
 		return err
@@ -368,17 +375,25 @@ func runGenerate(args []string) error {
 	}); err != nil {
 		return err
 	}
+	resolvedPreviewDir := strings.TrimSpace(*previewDir)
+	if resolvedPreviewDir == "" {
+		resolvedPreviewDir = filepath.Join("tmp", "dist")
+	}
+	resolvedPreviewDir = filepath.Clean(resolvedPreviewDir)
 	manifest, err := rendering.Generate(ctx, rendering.Options{
 		CaptureDir: captureDir, AnalysisDir: *analysisDir, OutputDir: *outDir,
-		ProjectKey: *projectKey, Name: *name, RenderPreview: !*noPreview,
+		ProjectKey: *projectKey, Name: *name, PreviewDir: resolvedPreviewDir, RenderPreview: !*noPreview,
 	})
 	if err != nil {
 		return err
 	}
+	if !*noPreview {
+		cleanupLegacyPreviewDir(*outDir, resolvedPreviewDir)
+	}
 	fmt.Printf("generated %d routes, project %s\n", len(manifest.Routes), manifest.ProjectKey)
 	fmt.Printf("site: %s\n", *outDir)
 	if !*noPreview {
-		fmt.Printf("preview: %s\n", filepath.Join(*outDir, "dist", "index.html"))
+		fmt.Printf("preview: %s\n", filepath.Join(resolvedPreviewDir, "index.html"))
 	}
 	return nil
 }
@@ -389,6 +404,7 @@ func orderGenerateArgs(args []string) ([]string, error) {
 		"-analysis": true, "--analysis": true,
 		"-project": true, "--project": true,
 		"-name": true, "--name": true,
+		"-preview-dir": true, "--preview-dir": true,
 	}
 	return reorderPositionalArgs(args, valueFlags, generateUsageLine)
 }

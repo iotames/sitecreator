@@ -163,7 +163,11 @@ func Generate(ctx context.Context, opts Options) (Manifest, error) {
 		return Manifest{}, err
 	}
 	if opts.RenderPreview {
-		if err := RenderStatic(ctx, opts.OutputDir, filepath.Join(opts.OutputDir, "dist")); err != nil {
+		previewDir := strings.TrimSpace(opts.PreviewDir)
+		if previewDir == "" {
+			previewDir = filepath.Join(opts.OutputDir, "dist")
+		}
+		if err := RenderStatic(ctx, opts.OutputDir, filepath.Clean(previewDir)); err != nil {
 			return Manifest{}, err
 		}
 	}

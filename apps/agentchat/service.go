@@ -39,6 +39,7 @@ type Runner interface {
 type Options struct {
 	DataDir    string
 	SiteDir    func() string
+	PreviewDir func() string
 	ProjectKey func() string
 	CMS        *cmsstore.Store
 	BinaryPath string
@@ -84,6 +85,9 @@ func NewService(database *db.DB, store *agentchatstore.Store, opts Options) (*Se
 	}
 	if opts.SiteDir == nil {
 		opts.SiteDir = func() string { return filepath.Join(opts.DataDir, "sites", "jianyetextiles") }
+	}
+	if opts.PreviewDir == nil {
+		opts.PreviewDir = func() string { return filepath.Join(opts.SiteDir(), "dist") }
 	}
 	if opts.ProjectKey == nil {
 		opts.ProjectKey = func() string { return "jianyetextiles" }
@@ -503,15 +507,25 @@ func (s *Service) restoreCMS(ctx context.Context, snapshotFile, projectKey, site
 	if err := rendering.ExportContent(siteDir, site.Document, pages); err != nil {
 		return true, append(warnings, "同步站点内容文件失败："+err.Error()), nil
 	}
-	distDir, err := safeJoin(siteDir, "dist")
-	if err != nil {
-		return true, append(warnings, "解析 dist 目录失败："+err.Error()), nil
+	distDir := strings.TrimSpace(s.previewDir())
+	if distDir == "" || distDir == "." || distDir == string(filepath.Separator) {
+		return true, append(warnings, "静态预览目录配置无效："+distDir), nil
 	}
+	distDir = filepath.Clean(distDir)
 	_ = os.RemoveAll(distDir)
 	if err := rendering.RenderStatic(ctx, siteDir, distDir); err != nil {
 		return true, append(warnings, "重建静态预览失败："+err.Error()), nil
 	}
 	return true, warnings, nil
+}
+
+func (s *Service) previewDir() string {
+	if s.opts.PreviewDir != nil {
+		if dir := strings.TrimSpace(s.opts.PreviewDir()); dir != "" {
+			return dir
+		}
+	}
+	return filepath.Join(s.opts.SiteDir(), "dist")
 }
 
 // mapCodexEvent 把 codexcli 事件映射为界面时间线条目。
