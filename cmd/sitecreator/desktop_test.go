@@ -22,17 +22,6 @@ func TestDesktopLoginURL(t *testing.T) {
 	}
 }
 
-func TestWaitDesktopOpen(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if waitDesktopOpen(ctx, time.Second) {
-		t.Fatal("停机后不应继续等待打开浏览器")
-	}
-	if !waitDesktopOpen(context.Background(), 10*time.Millisecond) {
-		t.Fatal("正常等待应返回 true")
-	}
-}
-
 func TestRuntimeDir(t *testing.T) {
 	root := t.TempDir()
 	binDir := filepath.Join(root, "bin")
@@ -74,34 +63,38 @@ func TestOpenDesktopBrowserOnReady(t *testing.T) {
 	orig := openBrowser
 	t.Cleanup(func() { openBrowser = orig })
 
-	capture := func(info easyadmin.ReadyInfo) (string, bool) {
-		ch := make(chan string, 1)
+	readyCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	capture := func(ctx context.Context, info easyadmin.ReadyInfo) string {
+		capturedURL := ""
 		openBrowser = func(url string) error {
-			ch <- url
+			capturedURL = url
 			return nil
 		}
-		go openDesktopBrowserOnReady(context.Background(), info)
-		select {
-		case url := <-ch:
-			return url, true
-		case <-time.After(8 * time.Second):
-			return "", false
-		}
+		openDesktopBrowserOnReady(ctx, info)
+		return capturedURL
 	}
 
-	url, ok := capture(easyadmin.ReadyInfo{
+	url := capture(readyCtx, easyadmin.ReadyInfo{
 		BaseURL:       "http://127.0.0.1:19527",
 		DesktopTicket: func(context.Context) (string, error) { return "tkt-1", nil },
 	})
-	if !ok || url != "http://127.0.0.1:19527/#desktop-login=tkt-1" {
-		t.Fatalf("有票据时应打开直达地址，实际 ok=%v url=%q", ok, url)
+	if url != "http://127.0.0.1:19527/#desktop-login=tkt-1" {
+		t.Fatalf("有票据时应打开直达地址，实际 url=%q", url)
 	}
 
-	url, ok = capture(easyadmin.ReadyInfo{
+	url = capture(readyCtx, easyadmin.ReadyInfo{
 		BaseURL:       "http://127.0.0.1:19527",
 		DesktopTicket: func(context.Context) (string, error) { return "", errors.New("no super admin") },
 	})
-	if !ok || url != "http://127.0.0.1:19527/" {
-		t.Fatalf("无票据时应打开首页，实际 ok=%v url=%q", ok, url)
+	if url != "http://127.0.0.1:19527/" {
+		t.Fatalf("无票据时应打开首页，实际 url=%q", url)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if url := capture(ctx, easyadmin.ReadyInfo{BaseURL: "http://127.0.0.1:19527"}); url != "" {
+		t.Fatalf("停机后不应打开浏览器，实际 url=%q", url)
 	}
 }

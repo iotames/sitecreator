@@ -77,14 +77,14 @@ cd bin
 
 运行目录：开发态（源码仓库内）固定为 `bin/`，从仓库内任意目录启动（`bin\sitecreator.exe` 或 `go run ./cmd/sitecreator`）都会先切换到 `bin/`；产品运行态（可执行文件不在源码仓库内）一律以可执行文件所在目录为运行目录，不看启动时的工作目录。启动时会在 stderr 打印 `运行目录: ...`，`.env`、`data/` 等相对路径均相对运行目录解析。
 
-独立目录运行：把 `sitecreator.exe` 与完整的 `data/`（含 `data/easyadmin.db` 与 `data/sites/jianyetextiles/` 站点资源包）放到同一目录，双击 exe 即可；`.env` / `default.env` 首次启动自动生成。Windows 下服务开始监听 3 秒后会自动用系统默认浏览器打开管理后台（监听 `0.0.0.0` 时地址取 `127.0.0.1`）：已有启用中的超级管理员时凭一次性本机票据直接进入后台，空库则进入“首次初始化”页；非 Windows 不自动打开。
+独立目录运行：把 `sitecreator.exe` 与完整的 `data/`（含 `data/easyadmin.db` 与 `data/sites/jianyetextiles/` 站点资源包）放到同一目录，双击 exe 即可；`.env` / `default.env` 首次启动自动生成。Windows 下管理后台与公开站点等全部监听端口启动成功后，会立即用系统默认浏览器打开管理后台（监听 `0.0.0.0` 时地址取 `127.0.0.1`）：已有启用中的超级管理员时凭一次性本机票据直接进入后台，空库则进入“首次初始化”页；非 Windows 不自动打开。
 
 首次启动前必须单独准备站点资源包 `bin/data/sites/jianyetextiles/`（源码仓库不含，属于本地运行数据）：从已有部署复制整个目录，或用下文 `python tools/mirror/build.py` 重建；至少含 `runtime-manifest.json`、`templates/`、`content/site.json`、`content/pages.json`、`static/`，`dist/` 可省略。数据库不用手工建：首次启动自动创建 `bin/data/easyadmin.db`，把 `content/*.json` 中不存在的站点和页面灌入（已有页面不覆盖）；已有快照或整库则用 `sitecreator import` / 直接复制 `data/easyadmin.db`，详见 [部署与运维](docs/DEPLOY.md)。`.env` 与 `default.env` 也在首次启动时于 `bin/` 自动生成。
 
 以下采集、分析、生成与内容命令均在 `bin/` 目录执行（`go run ../cmd/sitecreator` 用于运行最新源码，也可直接使用 `.\sitecreator.exe`）。启动后：
 
 - 管理后台：<http://127.0.0.1:19527>；首次访问按页面引导创建管理员账号，之后从并列菜单进入：“SiteCreator / 站点装修”（`/sitecreator/cms`，视图模板与全局）或“SiteCreator / 数据管理”（`/sitecreator/data`，结构化内容）；旧地址 `/sitecreator/cms/visual` 自动跳转到页面装修域。
-- Windows 自动打开浏览器：监听就绪 3 秒后打开默认浏览器；已初始化（存在启用超管）时凭一次性本机登录票据直接进入后台，未初始化时显示“首次初始化”页；监听失败（如端口被占用）不打开。
+- Windows 自动打开浏览器：管理后台与公开站点等全部监听端口就绪后立即打开默认浏览器；已初始化（存在启用超管）时凭一次性本机登录票据直接进入后台，未初始化时显示“首次初始化”页；监听失败（如端口被占用）不打开。
 - 智能助手：工作台「智能助手」标签（`/sitecreator/cms?tab=agent`），需要本机已安装且在 PATH 中可用的 `codex` CLI（`codex --version` 可探测）；服务通过子进程调用，无需重新编译 Go 二进制。
 - 公开仿站：<http://127.0.0.1:19528>。
 - CMS 相关配置项：`SITECREATOR_SITE_DIR`（默认 `data/sites/jianyetextiles`，相对 `bin/`）、`SITECREATOR_SITE_KEY`（默认 `jianyetextiles`）、`SITECREATOR_SITE_LISTEN`（默认 `127.0.0.1:19528`），修改后需重启；`SITECREATOR_RELEASE_APPROVAL`（默认 `false`，`true` 才启用发布审批流程）与 `SITECREATOR_ENABLED_LOCALES`（默认 `en-US`，当前仅支持 `en-US`/`zh-CN`）支持热更新。启动时 EasyAdmin 会在运行目录 `bin/` 生成 `.env` 与 `default.env`：`default.env` 覆盖全部已注册配置项的默认值，`.env` 保存本地覆盖值；也可用 `EASYADMIN_CONFIG` 指定额外配置文件。二者是本地运行产物，不提交到仓库。
