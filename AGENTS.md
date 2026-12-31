@@ -95,6 +95,7 @@ cmd/sitecreator                         唯一组合根
 - CI 结果只对其报告的精确 Commit SHA 有效；后续 Commit 会使此前绿色结果失效。
 - CI 失败时检查首个失败步骤和完整日志，修复根因并运行对应本地目标后再推送；禁止对未变化的失败反复重跑。
 - 未执行的测试或构建绝不能标为通过。
+- 仓库根目录只放源码：编译/构建产物必须输出到 `bin/`（`make build`，或 `go build -trimpath -o bin/sitecreator ./cmd/sitecreator`，Windows 为 `bin\sitecreator.exe`）；禁止在仓库根目录执行不带 `-o` 的 `go build`。构建后检查 `git status`，确认根目录没有可执行产物。
 - 不得强推或改写共享历史。允许在本地完整门禁通过后直接推送 main，也可按需使用聚焦分支和 PR；合入 main 的提交须完成 REVIEW 与完整 Go/lint 门禁，推送后核对精确提交的 main CI。
 
 ## 强制代码审查

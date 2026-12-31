@@ -1,13 +1,14 @@
 /**
- * 页面装修域：页面列表 + 可视化（点选文字/图片）/ 表单 / JSON 三种编辑方式，共用 core 的草稿与保存编排。
+ * 页面装修域：页面列表 + 可视化（点选文字/图片）/ 结构 / 表单 / JSON 四种编辑方式，共用 core 的草稿与保存编排。
   */
   import {
     state, esc, clone, errorText, formatTime, isWritable, defaultLocale, localeOptions, localeLabel,
       pageByRoute, pageBlocks, findBlock, translationOf, resolvedBlockValue,
 	        templateGroupForCurrentPage, templateTextForBlock, pageBlockOverridden,
-        markPageDirty, markSiteDirty, updateDirtyUI, onUiRefresh, loadPage, loadRevisions, restorePageRevision,
+        markPageDirty, markSiteDirty, updateDirtyUI, onUiRefresh, loadPage, loadRevisions, restorePageRevision, loadTemplateGroups,
           blockEntries, applySlotBinding, uploadAsset, syncUrl, VIEWPORT_WIDTHS,
           openAssetPicker, openContentEntry, openContentCollection, isDirty, saveAll, updatePageSummary,
+          hasMultipleLocales, releaseApprovalEnabled, saveButtonLabel, extraDirty, anyDirty, askUnsavedChanges,
           } from '../core.js';
 
 const view = {
@@ -24,10 +25,17 @@ const view = {
                       slotSearch: '',
 	                      templateTextSearch: '',
 	                      templateSaving: false,
+	                      templateDirtyCollections: new Set(),
+	                      templatePanelOpen: false,
 	                      compositionSelected: '',
 	                      compositionSection: '',
 	                      revisionCompare: null,
 	                      lastStageRoute: '',
+	                      pageFilter: '',
+	                      pageJsonDirty: false,
+	                      lastProject: '',
+	                      historyModal: null,
+	                      historyKeyHandler: null,
                       };
 
 const PREVIEW_STATIC_PREFIX = '/api/sitecreator/cms/preview/static/';
@@ -46,7 +54,10 @@ function shellHTML() {
       <div class="cmsw-pages">
             <aside class="card cmsv-pages" aria-label="页面列表">
                     <div class="cmsv-side-head"><strong>页面</strong><span class="muted" id="cmsw-page-count">0</span></div>
-                            <input id="cmsw-page-search" class="input" type="search" placeholder="搜索页面标题或路由" autocomplete="off">
+                            <div class="cmsv-page-tools">
+                              <input id="cmsw-page-search" class="input" type="search" placeholder="搜索页面标题或路由" autocomplete="off">
+                              <select id="cmsw-page-filter" class="select" aria-label="按集合筛选页面"></select>
+                            </div>
                                     <div id="cmsw-page-list" class="cmsv-page-list"></div>
                                           </aside>
                                                 <section class="cmsv-stage" aria-label="页面编辑">
@@ -56,27 +67,54 @@ function shellHTML() {
                                                                           </div>`;
                                                                           }
 
+function pageCollectionLabel(page) {
+  return page.collection_label || page.collection || '';
+}
+
 function renderPageList() {
   const host = view.host;
     if (!host) return;
       const list = host.querySelector('#cmsw-page-list');
         const counter = host.querySelector('#cmsw-page-count');
+          const filterSelect = host.querySelector('#cmsw-page-filter');
           if (!list) return;
-            if (counter) counter.textContent = String(state.pages.length);
+          const collectionCounts = new Map();
+          state.pages.forEach((page) => {
+            const key = page.collection || '';
+            if (!key) return;
+            const current = collectionCounts.get(key) || { label: pageCollectionLabel(page) || key, count: 0 };
+            current.count += 1;
+            collectionCounts.set(key, current);
+          });
+          if (filterSelect) {
+            const options = [`<option value="">全部页面（${state.pages.length}）</option>`].concat(
+              Array.from(collectionCounts.entries()).map(([key, item]) =>
+                `<option value="${esc(key)}">${esc(item.label)}（${item.count}）</option>`));
+            filterSelect.innerHTML = options.join('');
+            if (!collectionCounts.has(view.pageFilter)) view.pageFilter = '';
+            filterSelect.value = view.pageFilter;
+          }
               const keyword = state.pageSearch.trim().toLowerCase();
-                const items = state.pages.filter((page) => !keyword ||
-                    String(page.title || '').toLowerCase().includes(keyword) || String(page.route || '').toLowerCase().includes(keyword));
+                const items = state.pages.filter((page) => {
+                  if (view.pageFilter && page.collection !== view.pageFilter) return false;
+                  if (!keyword) return true;
+                  return String(page.title || '').toLowerCase().includes(keyword) || String(page.route || '').toLowerCase().includes(keyword);
+                });
+                if (counter) counter.textContent = items.length === state.pages.length ? String(state.pages.length) : `${items.length} / ${state.pages.length}`;
                       if (!items.length) {
                           list.innerHTML = '<div class="cmsv-empty">没有匹配的页面</div>';
                               return;
                                 }
                                   list.innerHTML = items.map((page) => {
                                       const active = state.page && state.page.route === page.route;
+                                      const collectionLabel = pageCollectionLabel(page);
                                           return `<button type="button" class="cmsv-page-item${active ? ' active' : ''}" data-action="pick-page" data-route="${esc(page.route)}">
                                                 <span class="cmsv-page-title">${esc(page.title || '未命名页面')}</span>
-                                                      <span class="cmsv-page-route">${esc(page.route)}  v${esc(page.version)}</span>
+                                                      <span class="cmsv-page-route">${collectionLabel ? esc(collectionLabel) + ' · ' : ''}${esc(page.route)} · v${esc(page.version)}</span>
                                                           </button>`;
                                                             }).join('');
+                                  const activeItem = list.querySelector('.cmsv-page-item.active');
+                                  if (activeItem && typeof activeItem.scrollIntoView === 'function') activeItem.scrollIntoView({ block: 'nearest' });
                                                             }
 
 function renderBar() {
@@ -91,12 +129,15 @@ function renderBar() {
                         `<button type="button" class="btn btn-sm" data-action="view-mode" data-mode="${value}" aria-pressed="${state.viewMode === value}">${label}</button>`).join('');
                           const localeSelect = localeOptions().map((item) =>
                               `<option value="${esc(item.code)}"${state.locale === item.code ? ' selected' : ''}>${esc(item.label || item.code)}（${esc(item.code)}）</option>`).join('');
+                          const localeTool = hasMultipleLocales()
+                              ? `<label class="cmsv-tool"><span>语言</span><select id="cmsw-locale" class="select cmsv-select" aria-label="编辑语言">${localeSelect}</select></label>`
+                              : '';
                                 const viewportButtons = ['desktop', 'tablet', 'mobile'].map((value) =>
                                     `<button type="button" class="btn btn-sm" data-action="viewport" data-viewport="${value}" aria-pressed="${state.viewport === value}">${{ desktop: '桌面', tablet: '平板', mobile: '手机' }[value]}</button>`).join('');
                                       const dirty = state.pageDirty ? '<span class="cmsv-dirty">有未保存修改</span>' : '';
                                         const pageSummary = pageByRoute(state.page.route);
                                         const contentLink = pageSummary && pageSummary.collection
-                                            ? `<button type="button" class="btn btn-sm" data-action="open-content" data-route="${esc(state.page.route)}">结构化内容：${esc(pageSummary.collection_label || pageSummary.collection)} →</button>`
+                                            ? `<button type="button" class="btn btn-sm" data-action="open-content" data-route="${esc(state.page.route)}">管理${esc(pageSummary.collection_label || pageSummary.collection)}数据 →</button>`
                                             : '';
                                         bar.innerHTML = `
                                             <div class="cmsv-bar-main">
@@ -106,7 +147,8 @@ function renderBar() {
                                                             </div>
                                                                 <div class="cmsv-bar-tools">
                                                                       <div class="cmsv-devices" role="group" aria-label="编辑方式">${modeButtons}</div>
-                                                                            <label class="cmsv-tool"><span>语言</span><select id="cmsw-locale" class="select cmsv-select" aria-label="编辑语言">${localeSelect}</select></label>
+                                                                            <button type="button" class="btn btn-sm" data-action="open-history">历史版本</button>
+                                                                            ${localeTool}
                                                                                   ${state.viewMode === 'visual' ? `<div class="cmsv-devices" role="group" aria-label="预览宽度">${viewportButtons}</div>` : ''}
                                                                                       </div>`;
                                                                                       }
@@ -256,10 +298,12 @@ function renderVisualPanel() {
   const selectedSlot = state.selectedSlotKey ? slotByKey(state.selectedSlotKey) : null;
   const selected = state.selectedKey ? findBlock(state.selectedKey) : null;
   const imageSlots = state.slots.filter((slot) => slot.kind !== 'favicon' && !String(slot.key || '').startsWith('brand:'));
+  const prevTemplatePanel = host.querySelector('.cmsv-template-panel');
+  if (prevTemplatePanel) view.templatePanelOpen = prevTemplatePanel.open;
   host.innerHTML = `
     ${templatePanelHTML()}
     <div class="cmsv-panel-head"><strong>内容属性</strong><span class="muted">点击预览文字/图片即可编辑</span></div>
-    ${isMirrorPage() ? '' : '<div class="cmsv-notice">当前页面不是镜像模板页面，无法在预览中直接点选文案；请切换到“表单”使用结构化编辑。</div>'}
+    ${isMirrorPage() ? '' : '<div class="cmsv-notice">当前页面不是镜像模板页面，无法在预览中直接点选文案；请切换到“表单”编辑文案。</div>'}
     <label class="form-field"><span>页面标题（SEO）</span><input class="input" id="cmsv-meta-title" value="${esc(state.draft.title || '')}"${disabled}></label>
     <label class="form-field"><span>页面摘要（SEO）</span><textarea class="input" id="cmsv-meta-desc" rows="2"${disabled}>${esc(state.draft.description || '')}</textarea></label>
     <div class="cmsv-divider"></div>
@@ -285,9 +329,38 @@ function templateTextDisplay(text) {
   return text.value || text.original || '';
 }
 
+function currentTemplateCollection() {
+  const group = templateGroupForCurrentPage();
+  return group ? (group.collection || '') : '';
+}
+
+function markTemplateDirty() {
+  const collection = currentTemplateCollection();
+  if (collection) view.templateDirtyCollections.add(collection);
+  syncTemplateDirtyUI();
+  updateDirtyUI();
+}
+
+function isCurrentTemplateDirty() {
+  const collection = currentTemplateCollection();
+  return !!collection && view.templateDirtyCollections.has(collection);
+}
+
+function anyTemplateDirty() {
+  return view.templateDirtyCollections.size > 0;
+}
+
+function syncTemplateDirtyUI() {
+  const host = view.host;
+  if (!host) return;
+  const dirty = isCurrentTemplateDirty();
+  host.querySelectorAll('.cmsv-template-dirty-flag').forEach((flag) => flag.classList.toggle('cmsw-hidden', !dirty));
+}
+
 function templatePanelHTML() {
   const group = templateGroupForCurrentPage();
   if (!group || Number(group.member_count || 0) < 2) return '';
+  const templateDirty = isCurrentTemplateDirty();
   const locked = !isWritable() || state.saving || view.templateSaving;
   const disabled = locked ? ' disabled' : '';
   const keyword = view.templateTextSearch.trim().toLowerCase();
@@ -310,8 +383,8 @@ function templatePanelHTML() {
       <div class="cmsv-template-text-foot"><span class="cmsv-original">原文：${esc(text.original || '')}</span>
         <button type="button" class="btn btn-sm" data-action="template-text-reset" data-key="${esc(text.key)}"${disabled}>恢复跟随原文</button></div>
     </div>`).join('') || '<div class="cmsv-empty">没有匹配的模板共享文案</div>';
-  return `<details class="cmsv-template-panel" open>
-    <summary><strong>${esc(group.name || '集合模板')}</strong><span class="badge">${esc(group.member_count)} 页共用</span></summary>
+  return `<details class="cmsv-template-panel"${view.templatePanelOpen ? ' open' : ''}>
+    <summary><strong>${esc(group.name || '集合模板')}</strong><span class="cmsv-template-summary-right"><em class="cmsv-dirty cmsv-template-dirty-flag${templateDirty ? '' : ' cmsw-hidden'}">模板设置未保存</em><span class="badge">${esc(group.member_count)} 页共用</span></span></summary>
     <div class="cmsv-inline-hint">所有${esc(group.collection_label || group.collection)}页面套用同一模板；停用区块或修改模板文案后，全部成员页同步生效。单个条目的产品名称、规格等数据请到数据管理维护。</div>
     <div class="cmsv-template-actions">
       <a class="btn btn-sm" href="${esc(dataHref)}">管理 ${esc(group.member_count)} 个${esc(group.collection_label || group.collection)}条目 →</a>
@@ -324,7 +397,7 @@ function templatePanelHTML() {
     <input class="input" id="cmsv-template-text-search" type="search" placeholder="搜索模板文案" value="${esc(view.templateTextSearch)}" autocomplete="off"${disabled}>
     <div class="cmsv-template-texts">${textRows}</div>
     <div class="cmsv-template-save">
-      <span class="cmsv-inline-hint">${state.locale === defaultLocale() ? '正在编辑默认语言共享文案' : '正在编辑 ' + esc(localeLabel(state.locale)) + ' 共享翻译'}</span>
+      <span class="cmsv-inline-hint">${state.locale === defaultLocale() ? '正在编辑默认语言共享文案' : '正在编辑 ' + esc(localeLabel(state.locale)) + ' 共享翻译'} <em class="cmsv-dirty cmsv-template-dirty-flag${templateDirty ? '' : ' cmsw-hidden'}">模板设置未保存</em></span>
       <button type="button" class="btn btn-primary btn-sm" data-action="template-save"${disabled}>保存模板设置</button>
     </div>
   </details>`;
@@ -352,7 +425,7 @@ function onTemplateTextInput(key, value) {
     if (!text.translations || typeof text.translations !== 'object') text.translations = {};
     text.translations[state.locale] = value;
   }
-  view.templateDirty = true;
+  markTemplateDirty();
 }
 
 function resetTemplateText(key) {
@@ -362,7 +435,7 @@ function resetTemplateText(key) {
   if (!text) return;
   if (state.locale === defaultLocale()) text.value = text.original || '';
   else if (text.translations) delete text.translations[state.locale];
-  view.templateDirty = true;
+  markTemplateDirty();
   renderVisualPanel();
 }
 
@@ -396,7 +469,8 @@ async function saveTemplateGroup() {
     state.siteVersion = data.item.version;
     state.siteDraft = clone(data.item.document);
     state.templateGroups = Array.isArray(data.groups) ? data.groups : state.templateGroups;
-    view.templateDirty = false;
+    view.templateDirtyCollections.delete(group.collection || '');
+    updateDirtyUI();
     state.ctx.notify.success(`${group.name || '集合模板'}已保存，${group.member_count} 个页面同步生效`);
     state.canvasNonce += 1;
     renderVisualPanel();
@@ -429,8 +503,12 @@ function renderSlotList() {
   const host = view.host && view.host.querySelector('#cmsv-slot-list');
   if (!host) return;
   const keyword = view.slotSearch.trim().toLowerCase();
-  const items = state.slots.filter((slot) => slot.kind !== 'favicon' && !String(slot.key || '').startsWith('brand:')).filter((slot) =>
-    !keyword || `${slot.label} ${slot.key}`.toLowerCase().includes(keyword)).slice(0, 40);
+  const filtered = state.slots.filter((slot) => slot.kind !== 'favicon' && !String(slot.key || '').startsWith('brand:')).filter((slot) =>
+    !keyword || `${slot.label} ${slot.key}`.toLowerCase().includes(keyword));
+  const items = filtered.slice(0, 40);
+  const hint = filtered.length > items.length
+    ? `<div class="cmsv-inline-hint">仅显示前 ${items.length} 个，共 ${filtered.length} 个，可用上方搜索缩小范围。</div>`
+    : '';
   host.innerHTML = items.map((slot) => {
     const active = state.selectedSlotKey === slot.key;
     const previewURL = slotPreviewURL(slot);
@@ -438,7 +516,7 @@ function renderSlotList() {
       <span class="cmsw-slot-thumb">${previewURL ? `<img src="${esc(previewURL)}" alt="">` : ''}</span>
       <span class="cmsv-block-label">${esc(slot.label || slot.key)}<span class="cmsv-scope">${esc(slot.page_count)} 页</span></span>
     </button>`;
-  }).join('') || '<div class="cmsv-empty">没有匹配的图片槽位</div>';
+  }).join('') + hint || '<div class="cmsv-empty">没有匹配的图片槽位</div>';
 }
 
 function syncEditableFields() {
@@ -485,8 +563,18 @@ function fitViewport() {
 function loadFrame(force) {
   const frame = view.host && view.host.querySelector('#cmsv-frame');
   if (!frame || !state.page) return;
+  const docKey = [state.project, state.page.route, state.locale].join('|');
+  const prevKey = view.canvasKey || '';
+  const sameDoc = prevKey.split('|').slice(0, 3).join('|') === docKey;
   const key = [state.project, state.page.route, state.locale, state.canvasNonce].join('|');
   if (!force && view.canvasKey === key) return;
+  let scrollY = 0;
+  if (sameDoc) {
+    try {
+      const win = frame.contentWindow;
+      if (win && frame.contentDocument) scrollY = win.scrollY || frame.contentDocument.documentElement.scrollTop || 0;
+    } catch (err) { scrollY = 0; }
+  }
   view.canvasKey = key;
   view.doc = null;
   view.textNodes = new Map();
@@ -499,6 +587,9 @@ function loadFrame(force) {
   frame.onload = () => {
     if (!state.alive || seq !== view.frameSeq) return;
     onFrameLoad();
+    if (scrollY > 0) {
+      try { frame.contentWindow.scrollTo(0, scrollY); } catch (err) { /* 忽略滚动恢复失败 */ }
+    }
   };
   frame.src = previewURL();
 }
@@ -815,6 +906,17 @@ function hidePreviewNote() {
   if (note) note.classList.add('cmsw-hidden');
 }
 
+function scrollPanelToSelected() {
+  const panel = view.host && view.host.querySelector('.cmsv-panel');
+  const card = panel && panel.querySelector('.cmsv-selected-card');
+  if (!panel || !card) return;
+  const panelRect = panel.getBoundingClientRect();
+  const cardRect = card.getBoundingClientRect();
+  if (cardRect.top < panelRect.top || cardRect.bottom > panelRect.bottom) {
+    if (typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'nearest' });
+  }
+}
+
 function selectBlock(key, options) {
   const opts = options || {};
   const found = findBlock(key);
@@ -831,6 +933,7 @@ function selectBlock(key, options) {
   }
   renderVisualPanel();
   drawSelectedOverlay();
+  window.requestAnimationFrame(scrollPanelToSelected);
 }
 
 function selectSlot(key) {
@@ -839,6 +942,7 @@ function selectSlot(key) {
   state.selectedKey = '';
   renderVisualPanel();
   drawSelectedOverlay();
+  window.requestAnimationFrame(scrollPanelToSelected);
 }
 
 function locateSelectedBlock() {
@@ -901,10 +1005,35 @@ function restoreSelectedBlock() {
   applyBlockToFrame(state.selectedKey);
 }
 
+async function guardAndOpenContent(targetFn) {
+  if (extraDirty()) {
+    state.ctx.notify.error('有未应用的模板设置或高级 JSON 修改，请先保存或放弃后再前往数据管理');
+    return;
+  }
+  if (isDirty()) {
+    const choice = await askUnsavedChanges('当前有未保存修改，是否保存后再前往数据管理？');
+    if (choice === 'cancel') return;
+    if (choice === 'save') {
+      const ok = await saveAll();
+      if (!ok) return;
+    }
+  }
+  targetFn();
+}
+
 async function pickPage(route) {
   if (!route || (state.page && state.page.route === route)) return;
-  if (state.pageDirty && !window.confirm('当前页面有未保存修改，确定切换页面吗？未保存的页面修改会被放弃。')) return;
+  const dirtyReasons = [];
+  if (state.pageDirty) dirtyReasons.push('页面');
+  if (anyTemplateDirty()) dirtyReasons.push('模板设置');
+  if (view.pageJsonDirty) dirtyReasons.push('高级 JSON');
+  if (dirtyReasons.length && !window.confirm(`当前${dirtyReasons.join('、')}有未保存修改，确定切换页面吗？未保存的修改会被放弃。`)) return;
   state.pageDirty = false;
+  view.pageJsonDirty = false;
+  if (anyTemplateDirty()) {
+    view.templateDirtyCollections.clear();
+    await loadTemplateGroups();
+  }
   await loadPage(route);
 }
 
@@ -917,11 +1046,14 @@ function setViewport(viewport) {
 }
 
 function setLocale(code) {
-  if (!code || code === state.locale) return;
+  if (!code || code === state.locale) return true;
+  if (view.pageJsonDirty && !window.confirm('高级 JSON 有未应用修改，切换语言会丢失这些修改，确定继续吗？')) return false;
+  view.pageJsonDirty = false;
   state.locale = code;
   syncUrl();
   view.renderedMode = '';
   render();
+  return true;
 }
 function localizedDocTarget(draft) {
   if (!draft) return null;
@@ -992,7 +1124,7 @@ function formHTML() {
   }).join('') || '<div class="cms-inline-hint">此页面没有镜像文本块。</div>';
   const sections = Array.isArray(target.sections) ? target.sections : [];
   const sectionsHTML = sections.map((section, index) => sectionHTML(section, index, sections.length, disabled)).join('') ||
-    '<div class="cms-inline-hint">此页面没有结构化区块（镜像页面请使用“可视化”或上方文本块编辑）。</div>';
+    '<div class="cms-inline-hint">此页面没有页面区块（镜像页面请使用“可视化”或上方文本块编辑）。</div>';
   const revisions = state.revisions.map((item) =>
     `<div class="cms-revision-row"><span>v${esc(item.version)} · ${esc(formatTime(item.created_at))}${item.created_by ? ' · ' + esc(item.created_by) : ''}</span>
       <span class="cmsw-revision-actions">
@@ -1000,12 +1132,9 @@ function formHTML() {
         <button type="button" class="btn btn-sm" data-action="restore-revision" data-version="${esc(item.version)}"${disabled || !isWritable() ? ' disabled' : ''}>恢复此版本</button>
       </span></div>`).join('') ||
     '<div class="cms-inline-hint">暂无历史版本。</div>';
-  const localeSelect = localeOptions().map((item) =>
-    `<option value="${esc(item.code)}"${state.locale === item.code ? ' selected' : ''}>${esc(item.label || item.code)}（${esc(item.code)}）</option>`).join('');
   return `<div class="card cmsw-form-card">
     <div class="cms-editor-head">
       <div><strong>页面信息</strong> <span class="badge">v${esc(state.page.version)}</span> <span class="muted">${esc(state.page.template)}</span></div>
-      <div class="cms-editor-meta"><label class="cmsv-tool"><span>编辑语言</span><select id="cmsw-form-locale" class="select cmsv-select">${localeSelect}</select></label></div>
     </div>
     <div class="form-grid">
       <label class="form-field"><span>页面标题（SEO）</span><input class="input" id="cmsw-form-title" value="${esc(target.title || '')}"${disabled}></label>
@@ -1020,7 +1149,7 @@ function formHTML() {
       <div id="cmsw-form-blocks">${blocksHTML}</div>
     </div>
     <div class="cms-subgrid" style="margin-top:14px">
-      <div class="cms-panel-head"><strong>结构化区块</strong><button type="button" class="btn btn-sm" data-action="add-section"${disabled}>新增区块</button></div>
+      <div class="cms-panel-head"><strong>页面区块</strong><button type="button" class="btn btn-sm" data-action="add-section"${disabled}>新增区块</button></div>
       <div id="cmsw-form-sections">${sectionsHTML}</div>
     </div>
     <div class="cms-subgrid" style="margin-top:14px">
@@ -1029,9 +1158,12 @@ function formHTML() {
     </div>
     <details class="cms-advanced">
       <summary>高级 JSON（完整页面文档：sections / mirror / translations）</summary>
-      <div class="cms-inline-hint">修改后点击“应用 JSON”，再点击顶部“保存草稿”。</div>
+      <div class="cms-inline-hint">修改后点击“应用 JSON”，再点击顶部“${esc(saveButtonLabel())}”。</div>
       <textarea id="cmsw-page-json" rows="12"${disabled}>${esc(JSON.stringify(state.draft, null, 2))}</textarea>
-      <button class="btn btn-sm" type="button" data-action="apply-json"${disabled}>应用 JSON 到页面</button>
+      <div class="cmsw-json-actions">
+        <em class="cmsv-dirty${view.pageJsonDirty ? '' : ' cmsw-hidden'}" id="cmsw-page-json-dirty">高级 JSON 已修改，尚未应用</em>
+        <button class="btn btn-sm" type="button" data-action="apply-json"${disabled}>应用 JSON 到页面</button>
+      </div>
     </details>
     <div class="cms-subgrid" style="margin-top:14px">
       <div class="cms-panel-head"><strong>历史版本</strong><button type="button" class="btn btn-sm" data-action="reload-revisions">刷新</button></div>
@@ -1059,12 +1191,70 @@ function revisionDiffValue(value) {
   return text.length > 220 ? text.slice(0, 217) + '…' : text;
 }
 
+function describeRevisionPath(path, beforeDoc, afterDoc) {
+  const parts = String(path || '').split('.');
+  const prefix = [];
+  let index = 0;
+  if (parts[0] === 'translations' && parts[1]) {
+    prefix.push('翻译（' + parts[1] + '）');
+    index = 2;
+  }
+  const rest = parts.slice(index);
+  if (!rest.length) return prefix.join(' · ') || path;
+  if (rest[0] === 'title') return prefix.concat('页面标题（SEO）').join(' · ');
+  if (rest[0] === 'description') return prefix.concat('页面摘要（SEO）').join(' · ');
+  if (rest[0] === 'mirror' && rest[1] === 'text_blocks' && rest[2] != null) {
+    const blockIndex = Number(rest[2]);
+    const afterBlocks = afterDoc && afterDoc.mirror && Array.isArray(afterDoc.mirror.text_blocks) ? afterDoc.mirror.text_blocks : [];
+    const beforeBlocks = beforeDoc && beforeDoc.mirror && Array.isArray(beforeDoc.mirror.text_blocks) ? beforeDoc.mirror.text_blocks : [];
+    const block = afterBlocks[blockIndex] || beforeBlocks[blockIndex] || {};
+    const label = block.label || block.original || block.key || ('文本块 #' + (blockIndex + 1));
+    const field = rest[3] || '';
+    let fieldLabel = '文案';
+    if (field === 'translations') fieldLabel = '翻译：' + (rest[4] || '');
+    else if (field === 'original') fieldLabel = '原文';
+    else if (field === 'label') fieldLabel = '标签';
+    else if (field === 'key') fieldLabel = '标识';
+    return prefix.concat('文案「' + String(label).slice(0, 40) + '」' + fieldLabel).join(' · ');
+  }
+  if (rest[0] === 'sections' && rest[1] != null) {
+    const sectionIndex = Number(rest[1]);
+    const sections = afterDoc && Array.isArray(afterDoc.sections) ? afterDoc.sections : (beforeDoc && Array.isArray(beforeDoc.sections) ? beforeDoc.sections : []);
+    const section = sections[sectionIndex] || {};
+    const heading = section.heading ? String(section.heading).slice(0, 30) : '';
+    const name = '区块 ' + (sectionIndex + 1) + (heading ? '「' + heading + '」' : '');
+    const field = rest[2] || '';
+    const labels = { heading: '标题', text: '正文', subheadings: '子标题', ctas: '按钮', cards: '卡片', kind: '类型' };
+    return prefix.concat(name + (labels[field] ? ' · ' + labels[field] : '')).join(' · ');
+  }
+  if (rest[0] === 'navigation' && rest[1] != null) {
+    const fieldLabels = { text: '文字', url: '链接', region: '位置' };
+    return prefix.concat('导航项 ' + (Number(rest[1]) + 1) + (fieldLabels[rest[2]] ? ' · ' + fieldLabels[rest[2]] : '')).join(' · ');
+  }
+  if (rest[0] === 'design_tokens') {
+    const group = rest[1] || '';
+    const labels = { colors: '颜色', font_families: '字体', css_variables: 'CSS 变量', breakpoints: '断点' };
+    const fieldLabels = { name: '名称', value: '值' };
+    return prefix.concat('主题令牌 · ' + (labels[group] || group) + (rest[2] != null ? ' #' + (Number(rest[2]) + 1) : '') + (fieldLabels[rest[3]] ? ' · ' + fieldLabels[rest[3]] : '')).join(' · ');
+  }
+  if (rest[0] === 'mirror' && rest[1] === 'collection_blocks' && rest[2] != null) {
+    return prefix.concat('集合区块 #' + (Number(rest[2]) + 1) + (rest[3] === 'limit' ? ' · 显示条数' : '')).join(' · ');
+  }
+  if (rest[0] === 'composition') {
+    return prefix.concat('页面组合').join(' · ') + (rest.length > 1 ? '（' + rest.slice(1).join('.') + '）' : '');
+  }
+  return prefix.concat(path).join(' · ');
+}
+
 function revisionDiffHTML() {
   const revision = view.revisionCompare;
   if (!revision) return '';
   const diffs = [];
   collectRevisionDiff(revision.document, state.draft, '', diffs);
-  const rows = diffs.map((item) => `<tr><td><code>${esc(item.path)}</code></td><td>${esc(revisionDiffValue(item.before))}</td><td>${esc(revisionDiffValue(item.after))}</td></tr>`).join('') ||
+  const rows = diffs.map((item) => {
+    const label = describeRevisionPath(item.path, revision.document, state.draft);
+    return `<tr><td>${esc(label)}<br><code>${esc(item.path)}</code></td><td>${esc(revisionDiffValue(item.before))}</td><td>${esc(revisionDiffValue(item.after))}</td></tr>`;
+  }).join('') ||
     `<tr><td colspan="3" class="muted">当前草稿与 v${esc(revision.version)} 完全一致</td></tr>`;
   return `<div class="cms-subgrid cmsw-revision-diff">
     <div class="cms-panel-head"><strong>修订对比：v${esc(revision.version)} → 当前草稿</strong><button type="button" class="btn btn-sm" data-action="close-revision-diff">关闭对比</button></div>
@@ -1072,7 +1262,7 @@ function revisionDiffHTML() {
   </div>`;
 }
 
-async function comparePageRevision(version) {
+async function comparePageRevision(version, options) {
   if (!state.page || !version) return;
   try {
     const data = await state.ctx.api.get('/api/sitecreator/cms/page/revision', {
@@ -1080,10 +1270,93 @@ async function comparePageRevision(version) {
     });
     if (!state.alive) return;
     view.revisionCompare = { version: data.version, document: data.document };
-    renderStage(true);
+    if (options && options.modal) renderHistoryModal();
+    else renderStage(true);
   } catch (err) {
     if (state.alive) state.ctx.notify.error('读取修订版本失败：' + errorText(err));
   }
+}
+
+function historyListHTML() {
+  if (!state.revisions.length) return '<div class="cmsv-empty">暂无历史版本。</div>';
+  const disabled = isWritable() ? '' : ' disabled';
+  return `<div class="cmsw-history-list">${state.revisions.map((item) =>
+    `<div class="cms-revision-row"><span>v${esc(item.version)} · ${esc(formatTime(item.created_at))}${item.created_by ? ' · ' + esc(item.created_by) : ''}</span>
+      <span class="cmsw-revision-actions">
+        <button type="button" class="btn btn-sm" data-history-action="compare" data-version="${esc(item.version)}">对比当前草稿</button>
+        <button type="button" class="btn btn-sm" data-history-action="restore" data-version="${esc(item.version)}"${disabled}>恢复此版本</button>
+      </span></div>`).join('')}</div>`;
+}
+
+function historyDiffHTML() {
+  const revision = view.revisionCompare;
+  if (!revision) return '';
+  const current = state.draft || {};
+  const diffs = [];
+  collectRevisionDiff(revision.document, current, '', diffs);
+  const rows = diffs.map((item) => {
+    const label = describeRevisionPath(item.path, revision.document, current);
+    return `<tr><td>${esc(label)}<br><code>${esc(item.path)}</code></td><td>${esc(revisionDiffValue(item.before))}</td><td>${esc(revisionDiffValue(item.after))}</td></tr>`;
+  }).join('') || `<tr><td colspan="3" class="muted">当前草稿与 v${esc(revision.version)} 完全一致</td></tr>`;
+  return `<div class="cmsw-history-diff">
+    <div class="cms-panel-head"><strong>修订对比：v${esc(revision.version)} → 当前草稿</strong><button type="button" class="btn btn-sm" data-history-action="back">返回版本列表</button></div>
+    <div class="cmsw-diff-table-wrap"><table class="cmsw-diff-table"><thead><tr><th>字段</th><th>v${esc(revision.version)}</th><th>当前草稿</th></tr></thead><tbody>${rows}</tbody></table></div>
+  </div>`;
+}
+
+function renderHistoryModal() {
+  const modal = view.historyModal;
+  if (!modal) return;
+  const body = modal.querySelector('#cmsw-history-body');
+  if (!body) return;
+  body.innerHTML = view.revisionCompare ? historyDiffHTML() : historyListHTML();
+}
+
+function closeHistoryModal() {
+  if (!view.historyModal) return;
+  view.historyModal.remove();
+  if (view.historyKeyHandler) document.removeEventListener('keydown', view.historyKeyHandler);
+  view.historyModal = null;
+  view.historyKeyHandler = null;
+  view.revisionCompare = null;
+}
+
+async function openHistoryModal() {
+  if (!state.page) return;
+  closeHistoryModal();
+  const modal = document.createElement('div');
+  modal.className = 'cmsw-modal-mask';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', '页面历史版本');
+  modal.innerHTML = `<div class="card cmsw-modal cmsw-history-modal">
+    <div class="cms-panel-head"><strong>历史版本 · ${esc(state.page.title || state.page.route)}</strong><button type="button" class="btn btn-sm" data-history-action="close">关闭</button></div>
+    <div class="cms-inline-hint">选择版本可对比当前草稿差异，或恢复到该版本（会生成一个新的当前版本）。</div>
+    <div id="cmsw-history-body">${historyListHTML()}</div>
+  </div>`;
+  const onKey = (event) => { if (event.key === 'Escape') closeHistoryModal(); };
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) { closeHistoryModal(); return; }
+    const button = event.target.closest('[data-history-action]');
+    if (!button) return;
+    const action = button.dataset.historyAction || '';
+    const version = Number(button.dataset.version || 0);
+    if (action === 'close') { closeHistoryModal(); return; }
+    if (action === 'back') { view.revisionCompare = null; renderHistoryModal(); return; }
+    if (action === 'compare' && version) { void comparePageRevision(version, { modal: true }); return; }
+    if (action === 'restore' && version) {
+      void restorePageRevision(version).then(() => {
+        if (!view.historyModal) return;
+        view.revisionCompare = null;
+        void loadRevisions().then(() => { if (view.historyModal) renderHistoryModal(); });
+      });
+    }
+  });
+  document.addEventListener('keydown', onKey);
+  view.historyModal = modal;
+  view.historyKeyHandler = onKey;
+  document.body.appendChild(modal);
+  void loadRevisions().then(() => { if (view.historyModal) renderHistoryModal(); });
 }
 
 function collectionBlockLabel(key) {
@@ -1352,9 +1625,9 @@ function compositionStageHTML() {
   const data = compositionData(false);
   if (!data) {
     return `<div class="card cmsw-form-card cmsw-composition-empty">
-      <div class="cms-editor-head"><div><strong>结构化页面组合</strong><span class="muted"> 组件、Section 与属性均经过 JSON Schema 校验</span></div></div>
-      <p class="muted">当前页面尚未启用结构化组合。启用后将优先使用组件组合渲染，并可在真实预览中查看效果。</p>
-      <div><button type="button" class="btn btn-primary btn-sm" data-action="create-composition"${isWritable() ? '' : ' disabled'}>创建结构化组合</button></div>
+      <div class="cms-editor-head"><div><strong>页面组合</strong><span class="muted"> 组件、Section 与属性均经过 JSON Schema 校验</span></div></div>
+      <p class="muted">当前页面尚未启用页面组合。启用后将优先使用组件组合渲染，并可在真实预览中查看效果。</p>
+      <div><button type="button" class="btn btn-primary btn-sm" data-action="create-composition"${isWritable() ? '' : ' disabled'}>创建页面组合</button></div>
     </div>`;
   }
   const sections = state.sections || [];
@@ -1378,8 +1651,8 @@ function compositionStageHTML() {
       <div class="cmsw-comp-tree-list">${tree}</div>
     </aside>
     <div class="card cmsv-preview cmsw-comp-preview">
-      <iframe id="cmsw-comp-frame" title="结构化页面预览" sandbox="allow-same-origin"></iframe>
-      <div class="cmsv-tip">保存草稿后，结构化预览更新；公开站点在发布审批通过后使用同一 Renderer 切换版本</div>
+      <iframe id="cmsw-comp-frame" title="页面组合预览" sandbox="allow-same-origin"></iframe>
+      <div class="cmsv-tip">${releaseApprovalEnabled() ? '保存草稿后，页面组合预览更新；公开站点在发布审批通过后使用同一 Renderer 切换版本' : '保存后页面组合预览与公开站点同步更新（当前未启用发布审批流程）'}</div>
     </div>
     <aside class="card cmsv-panel cmsw-comp-inspector" id="cmsw-comp-inspector" aria-label="组件属性">${compositionInspectorHTML()}</aside>
   </div>`;
@@ -1505,6 +1778,8 @@ function renderStage(force) {
   if (view.lastStageRoute && view.lastStageRoute !== route) {
     view.revisionCompare = null;
     view.compositionSelected = '';
+    view.pageJsonDirty = false;
+    closeHistoryModal();
   }
   view.lastStageRoute = route;
   const modeKey = state.viewMode + '|' + route + '|' + state.locale;
@@ -1533,9 +1808,12 @@ function renderStage(force) {
     return;
   }
   stage.innerHTML = `<div class="card cmsw-form-card">
-    <div class="cms-editor-head"><div><strong>页面 JSON</strong><span class="muted"> 完整页面文档；应用后点击顶部“保存草稿”</span></div></div>
+    <div class="cms-editor-head"><div><strong>页面 JSON</strong><span class="muted"> 完整页面文档；应用后点击顶部“${esc(saveButtonLabel())}”</span></div></div>
     <textarea id="cmsw-page-json" class="cmsw-json-editor" rows="24" spellcheck="false"${isWritable() ? '' : ' disabled'}>${esc(JSON.stringify(state.draft, null, 2))}</textarea>
-    <div class="cmsw-json-actions"><button type="button" class="btn btn-sm" data-action="apply-json"${isWritable() ? '' : ' disabled'}>应用 JSON 到页面</button></div>
+    <div class="cmsw-json-actions">
+      <em class="cmsv-dirty${view.pageJsonDirty ? '' : ' cmsw-hidden'}" id="cmsw-page-json-dirty">高级 JSON 已修改，尚未应用</em>
+      <button type="button" class="btn btn-sm" data-action="apply-json"${isWritable() ? '' : ' disabled'}>应用 JSON 到页面</button>
+    </div>
   </div>`;
 }
 
@@ -1560,6 +1838,11 @@ function bindVisualStage() {
 
 function render() {
   if (!view.host) return;
+  if (view.lastProject && view.lastProject !== state.project) {
+    view.templateDirtyCollections.clear();
+    view.pageJsonDirty = false;
+  }
+  view.lastProject = state.project;
   renderPageList();
   renderBar();
   const before = view.renderedMode;
@@ -1589,6 +1872,8 @@ function handleClick(event) {
   if (action === 'view-mode') {
     const mode = button.dataset.mode || 'visual';
     if (mode === state.viewMode) return;
+    if (view.pageJsonDirty && !window.confirm('高级 JSON 有未应用修改，切换编辑方式后会丢失这些修改，确定继续吗？')) return;
+    view.pageJsonDirty = false;
     if (state.viewMode === 'form') syncFormDraft();
     state.viewMode = mode;
     view.renderedMode = '';
@@ -1596,6 +1881,7 @@ function handleClick(event) {
     render();
     return;
   }
+  if (action === 'open-history') { void openHistoryModal(); return; }
   if (action === 'viewport') { setViewport(button.dataset.viewport || 'desktop'); return; }
   if (action === 'select-block') { selectBlock(button.dataset.key || '', { scrollFrame: true }); return; }
   if (action === 'select-slot') { selectSlot(button.dataset.slot || ''); return; }
@@ -1614,11 +1900,8 @@ function handleClick(event) {
     return;
   }
   if (action === 'open-content') {
-    if (isDirty()) {
-      state.ctx.notify.error('请先保存或放弃当前修改，再前往内容管理');
-      return;
-    }
-    openContentEntry(button.dataset.route || (state.page && state.page.route) || '');
+    const route = button.dataset.route || (state.page && state.page.route) || '';
+    void guardAndOpenContent(() => openContentEntry(route));
     return;
   }
   if (action === 'collection-bind') {
@@ -1628,11 +1911,8 @@ function handleClick(event) {
   }
   if (action === 'collection-unbind') { void unbindCollectionBlock(button.dataset.key || ''); return; }
   if (action === 'collection-open-content') {
-    if (isDirty()) {
-      state.ctx.notify.error('请先保存或放弃当前修改，再前往内容管理');
-      return;
-    }
-    openContentCollection(button.dataset.collection || '');
+    const collection = button.dataset.collection || '';
+    void guardAndOpenContent(() => openContentCollection(collection));
     return;
   }
   if (action === 'create-composition') {
@@ -1730,6 +2010,10 @@ function handleClick(event) {
 
 function handleSectionAction(action, button) {
   if (!state.draft) return;
+  if (view.pageJsonDirty) {
+    state.ctx.notify.error('高级 JSON 有未应用修改，请先点击“应用 JSON 到页面”');
+    return;
+  }
   syncFormDraft();
   const target = localizedDocTarget(state.draft);
   if (!target || !Array.isArray(target.sections)) return;
@@ -1760,6 +2044,11 @@ function handleSectionAction(action, button) {
   renderStage(true);
 }
 
+function syncPageJsonDirtyUI() {
+  const flag = view.host && view.host.querySelector('#cmsw-page-json-dirty');
+  if (flag) flag.classList.toggle('cmsw-hidden', !view.pageJsonDirty);
+}
+
 function applyJson() {
   const textarea = view.host.querySelector('#cmsw-page-json');
   if (!textarea) return;
@@ -1768,11 +2057,13 @@ function applyJson() {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('页面 JSON 必须是对象');
     if (!Array.isArray(parsed.sections)) throw new Error('页面 JSON 必须包含 sections 数组');
     state.draft = parsed;
+    view.pageJsonDirty = false;
     markPageDirty();
     view.renderedMode = '';
     render();
-    state.ctx.notify.success('已应用到草稿，请点击顶部“保存草稿”提交');
+    state.ctx.notify.success('已应用到页面，请点击顶部“' + saveButtonLabel() + '”提交');
   } catch (err) {
+    syncPageJsonDirtyUI();
     state.ctx.notify.error('JSON 无效：' + errorText(err));
   }
 }
@@ -1780,6 +2071,12 @@ function applyJson() {
 function handleInput(event) {
   const target = event.target;
   if (!target) return;
+  if (target.id === 'cmsw-page-json') {
+    view.pageJsonDirty = true;
+    syncPageJsonDirtyUI();
+    updateDirtyUI();
+    return;
+  }
   if (target.dataset && target.dataset.templateText) {
     onTemplateTextInput(target.dataset.templateText, target.value);
     return;
@@ -1877,9 +2174,14 @@ function handleChange(event) {
     updateDirtyUI();
     return;
   }
-  if (target.id === 'cmsw-locale' || target.id === 'cmsw-form-locale') {
+  if (target.id === 'cmsw-page-filter') {
+    view.pageFilter = target.value || '';
+    renderPageList();
+    return;
+  }
+  if (target.id === 'cmsw-locale') {
     if (state.viewMode === 'form') syncFormDraft();
-    setLocale(target.value);
+    if (!setLocale(target.value)) target.value = state.locale;
     return;
   }
   if (target.matches && target.matches('input[type="file"][data-action="slot-upload"]')) {
@@ -1906,9 +2208,26 @@ export function mount(host) {
   view.slotSearch = '';
   view.templateTextSearch = '';
   view.templateSaving = false;
-  view.templateDirty = false;
+  view.templateDirtyCollections = new Set();
+  view.templatePanelOpen = false;
   view.compositionSelected = '';
   view.compositionSection = '';
+  view.pageFilter = '';
+  view.pageJsonDirty = false;
+  view.lastProject = '';
+  const extraCheck = () => anyTemplateDirty() || view.pageJsonDirty;
+  const saveCheck = () => {
+    if (!view.pageJsonDirty) return false;
+    state.ctx.notify.error('高级 JSON 有未应用修改，请先点击“应用 JSON 到页面”');
+    return true;
+  };
+  const afterReload = () => {
+    view.templateDirtyCollections.clear();
+    view.pageJsonDirty = false;
+  };
+  state.extraDirtyCheck = extraCheck;
+  state.beforeSaveCheck = saveCheck;
+  state.afterReload = afterReload;
 
   host.innerHTML = shellHTML();
   host.addEventListener('click', handleClick);
@@ -1924,6 +2243,10 @@ export function mount(host) {
     host.removeEventListener('click', handleClick);
     host.removeEventListener('input', handleInput);
     host.removeEventListener('change', handleChange);
+    if (state.extraDirtyCheck === extraCheck) state.extraDirtyCheck = null;
+    if (state.beforeSaveCheck === saveCheck) state.beforeSaveCheck = null;
+    if (state.afterReload === afterReload) state.afterReload = null;
+    closeHistoryModal();
     if (view.resizeObserver) { view.resizeObserver.disconnect(); view.resizeObserver = null; }
     view.frameSeq += 1;
     view.host = null;

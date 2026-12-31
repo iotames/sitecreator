@@ -73,7 +73,7 @@ function render() {
   const approvalEnabled = releaseApprovalEnabled();
   if (createButton) createButton.disabled = view.busy || !isWritable() || !approvalEnabled;
   if (!approvalEnabled) {
-    if (activeHost) activeHost.textContent = '当前已关闭发布审批流程：保存草稿即即时生效于公开站点。';
+    if (activeHost) activeHost.textContent = '当前已关闭发布审批流程：保存后即时生效于公开站点。';
     if (listHost) listHost.innerHTML = '<div class="cmsv-empty">如需启用“不可变 Release + 人工审批/发布/回滚”，请将配置 SITECREATOR_RELEASE_APPROVAL 设为 true。</div>';
     return;
   }
@@ -118,7 +118,7 @@ async function fetchReleases() {
 async function runReleaseAction(action, id) {
   if (view.busy) return;
   if (!releaseApprovalEnabled()) {
-    state.ctx.notify.error('当前未启用发布审批流程，保存草稿已即时生效');
+    state.ctx.notify.error('当前未启用发布审批流程，保存已即时生效');
     return;
   }
   if (action === 'create' && !window.confirm('将当前工作区草稿固化为不可变发布候选并提交审批？')) return;

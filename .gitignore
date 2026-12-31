@@ -1,6 +1,8 @@
 /.idea/
 /.vscode/
 /bin/
+/sitecreator
+/sitecreator.exe
 /data/
 /tmp/
 *.log

@@ -1,11 +1,11 @@
 ﻿/**
  * 品牌与全局域：品牌套装（Logo / Favicon）+ 全部图片槽位 + 全站通用文案（页头/页脚）。
- * 槽位替换立即写入站点版本并同步预览；全局文案走顶部“保存草稿”。
+ * 槽位替换立即写入站点版本并同步预览；全局文案走顶部保存按钮。
  */
 import {
   state, esc, isWritable, defaultLocale, localeOptions, localeLabel, siteBlocks, translationOf,
   markSiteDirty, updateDirtyUI, onUiRefresh, emitUiRefresh, applySlotBinding, uploadAsset,
-  openAssetPicker, syncUrl,
+  openAssetPicker, syncUrl, hasMultipleLocales, saveButtonLabel,
 } from '../core.js';
 
 const view = { host: null, slotSearch: '', blockSearch: '' };
@@ -74,10 +74,13 @@ function siteBlockRowHTML(block, disabled) {
 function shellHTML() {
   const localeSelect = localeOptions().map((item) =>
     `<option value="${esc(item.code)}"${state.locale === item.code ? ' selected' : ''}>${esc(item.label || item.code)}（${esc(item.code)}）</option>`).join('');
+  const localeTool = hasMultipleLocales()
+    ? `<label class="cmsv-tool"><span>编辑语言</span><select id="cmsw-brand-locale" class="select cmsv-select">${localeSelect}</select></label>`
+    : '';
   return `<div class="cmsw-brand">
     <div class="cmsw-section-head">
-      <div><strong>品牌与全局</strong><span class="muted"> 一次替换全站生效：Logo、浏览器图标与全站图片槽位；全局文案修改后点击顶部“保存草稿”。</span></div>
-      <label class="cmsv-tool"><span>编辑语言</span><select id="cmsw-brand-locale" class="select cmsv-select">${localeSelect}</select></label>
+      <div><strong>品牌与全局</strong><span class="muted"> 一次替换全站生效：Logo、浏览器图标与全站图片槽位；全局文案修改后点击顶部“${esc(saveButtonLabel())}”。</span></div>
+      ${localeTool}
     </div>
     <div id="cmsw-brand-slots" class="cmsw-brand-grid"></div>
     <div class="card cmsw-block-card">
@@ -119,7 +122,12 @@ function render() {
       '<div class="cmsv-empty">没有匹配的图片槽位</div>';
   }
   const slotCount = host.querySelector('#cmsw-brand-slot-count');
-  if (slotCount) slotCount.textContent = `共 ${state.slots.length - brandSlots.length} 个 · 影响页面数从高到低`;
+  if (slotCount) {
+    const totalOther = state.slots.length - brandSlots.length;
+    const shown = Math.min(80, otherSlots.length);
+    const truncateHint = otherSlots.length > shown ? ` · 仅显示前 ${shown} 个（筛选结果共 ${otherSlots.length} 个，全部 ${totalOther} 个），请用搜索缩小范围` : '';
+    slotCount.textContent = `共 ${totalOther} 个 · 当前显示 ${shown} 个 · 影响页面数从高到低${truncateHint}`;
+  }
   const blocks = siteBlocks();
   const blockKeyword = view.blockSearch.trim().toLowerCase();
   const blockHost = host.querySelector('#cmsw-brand-blocks');

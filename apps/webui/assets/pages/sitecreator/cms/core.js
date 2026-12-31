@@ -49,6 +49,9 @@ export const state = {
   standaloneData: false,
   canvasNonce: 0,
   revisions: [],
+  extraDirtyCheck: null,
+  beforeSaveCheck: null,
+  afterReload: null,
 };
 
 export const VIEWPORT_WIDTHS = { desktop: 1440, tablet: 768, mobile: 390 };
@@ -108,6 +111,10 @@ export function releaseApprovalEnabled() {
   return !!(state.siteData && state.siteData.release_approval_enabled === true);
 }
 
+export function saveButtonLabel() {
+  return releaseApprovalEnabled() ? '保存草稿' : '保存并生效';
+}
+
 export function enabledLocaleCodes() {
   const raw = state.siteData && Array.isArray(state.siteData.enabled_locales) ? state.siteData.enabled_locales : [];
   const codes = [];
@@ -116,6 +123,10 @@ export function enabledLocaleCodes() {
     if (LOCALE_LABELS[code] && !codes.includes(code)) codes.push(code);
   });
   return codes.length ? codes : ['en-US'];
+}
+
+export function hasMultipleLocales() {
+  return enabledLocaleCodes().length > 1;
 }
 
 export function defaultLocale() {
@@ -256,6 +267,14 @@ export function isDirty() {
   return state.pageDirty || state.siteDirty || state.entryDirty;
 }
 
+export function extraDirty() {
+  return typeof state.extraDirtyCheck === 'function' ? !!state.extraDirtyCheck() : false;
+}
+
+export function anyDirty() {
+  return isDirty() || extraDirty();
+}
+
 const refreshHooks = new Set();
 
 export function onUiRefresh(fn) {
@@ -308,14 +327,28 @@ export function openContentCollection(collection) {
 export function updateDirtyUI() {
   const ctx = state.ctx;
   if (!ctx || !ctx.el) return;
+  const dirty = isDirty();
+  const extra = extraDirty();
   const flag = ctx.el.querySelector('#cmsw-dirty');
-  if (flag) flag.classList.toggle('cmsw-hidden', !isDirty());
+  if (flag) flag.classList.toggle('cmsw-hidden', !dirty && !extra);
   const save = ctx.el.querySelector('#cmsw-save');
-  if (save) save.disabled = !isWritable() || state.saving || !isDirty();
+  if (save) {
+    save.disabled = !isWritable() || state.saving || !dirty;
+    save.textContent = saveButtonLabel();
+    save.title = releaseApprovalEnabled()
+      ? '保存到工作区草稿，发布审批通过后上线'
+      : '保存后立即生效于公开站点';
+  }
   const contentSave = ctx.el.querySelector('[data-action="content-save"]');
-  if (contentSave) contentSave.disabled = !isWritable() || state.saving || !state.entryDirty;
+  if (contentSave) {
+    contentSave.disabled = !isWritable() || state.saving || !state.entryDirty;
+    contentSave.textContent = saveButtonLabel();
+    contentSave.title = releaseApprovalEnabled()
+      ? '保存到工作区草稿，发布审批通过后上线'
+      : '保存后立即生效于公开站点';
+  }
   const discard = ctx.el.querySelector('#cmsw-discard');
-  if (discard) discard.disabled = state.saving || !isDirty();
+  if (discard) discard.disabled = state.saving || (!dirty && !extra);
   const banner = ctx.el.querySelector('#cmsw-banner');
   if (banner) {
     banner.classList.toggle('cmsw-hidden', !state.conflict);
@@ -332,11 +365,22 @@ export function renderChrome() {
   const ctx = state.ctx;
   if (!ctx || !ctx.el) return;
   const select = ctx.el.querySelector('#cmsw-site-select');
+  const pick = ctx.el.querySelector('#cmsw-site-pick');
+  const staticSite = ctx.el.querySelector('#cmsw-site-static');
+  const currentSite = state.sites.find((site) => site.project_key === state.project) || state.sites[0] || null;
+  const multiSite = state.sites.length > 1;
   if (select) {
     select.innerHTML = state.sites.map((site) =>
       `<option value="${esc(site.project_key)}"${site.project_key === state.project ? ' selected' : ''}>${esc(site.name)} · ${esc(site.project_key)}</option>`).join('');
     select.disabled = state.sites.length <= 1;
   }
+  if (pick) pick.classList.toggle('cmsw-hidden', !multiSite);
+  if (staticSite) {
+    staticSite.classList.toggle('cmsw-hidden', !(state.sites.length === 1 && currentSite));
+    staticSite.textContent = currentSite ? `站点：${currentSite.name || currentSite.project_key}` : '';
+  }
+  const readonly = ctx.el.querySelector('#cmsw-readonly');
+  if (readonly) readonly.classList.toggle('cmsw-hidden', isWritable());
   ctx.el.querySelectorAll('[data-cmsw-tab]').forEach((button) => {
     const hidden = button.dataset.cmswTab === 'publish' && !releaseApprovalEnabled();
     button.hidden = hidden;
@@ -354,6 +398,12 @@ export function renderChrome() {
     const raw = (state.siteData && state.siteData.preview_url) || '';
     link.href = previewHref(raw);
     link.classList.toggle('cmsw-hidden', !raw);
+    link.textContent = '查看公开站点';
+    link.title = releaseApprovalEnabled()
+      ? (state.siteData && state.siteData.active_release
+        ? '打开公开站点（当前显示已发布版本，未发布的工作区修改不会显示）'
+        : '打开公开站点（尚未发布正式版本，当前直接显示工作区内容）')
+      : '打开公开站点（当前保存即生效）';
   }
   updateDirtyUI();
 }
@@ -390,10 +440,12 @@ function handleError(err, fallback) {
 
 export async function saveAll() {
   if (state.saving || !isWritable() || !isDirty()) return false;
+  if (typeof state.beforeSaveCheck === 'function' && state.beforeSaveCheck()) return false;
   state.saving = true;
   state.conflict = '';
   updateDirtyUI();
   const saved = [];
+  const draftLabel = releaseApprovalEnabled() ? '草稿已保存' : '已保存';
   try {
     if (state.siteDirty && state.siteDraft) {
       const data = await state.ctx.api.put('/api/sitecreator/cms/site', {
@@ -407,7 +459,7 @@ export async function saveAll() {
       state.siteDirty = false;
       const summary = state.sites.find((item) => item.project_key === state.project);
       if (summary) Object.assign(summary, { name: data.item.name, version: data.item.version });
-      saved.push('站点设置草稿已保存');
+      saved.push('站点设置' + draftLabel);
     }
     if (state.pageDirty && state.page && state.draft) {
       const data = await state.ctx.api.put('/api/sitecreator/cms/page', {
@@ -420,7 +472,7 @@ export async function saveAll() {
       state.draft = clone(data.item.document);
       state.pageDirty = false;
       updatePageSummary(data.item);
-      saved.push('页面草稿已保存');
+      saved.push('页面' + draftLabel);
     }
     if (state.entryDirty && state.entry && state.entryDraft) {
       const data = await state.ctx.api.put('/api/sitecreator/cms/content/entry', {
@@ -433,7 +485,7 @@ export async function saveAll() {
       applyEntryPayload(data.item);
       state.entryDirty = false;
       updatePageSummary(data.item);
-      saved.push('内容条目草稿已保存');
+      saved.push('内容条目' + draftLabel);
     }
     state.ctx.notify.success((saved.join('；') || '已保存') + publishHint());
     state.canvasNonce += 1;
@@ -462,7 +514,7 @@ export function updatePageSummary(item) {
 
 function publishHint() {
   if (!releaseApprovalEnabled()) {
-    return '；保存已即时生效于公开站点';
+    return '；已即时生效于公开站点';
   }
   if (state.siteData && state.siteData.active_release) {
     return '；公开站点仍渲染已发布版本，需在“发布与审批”中提交并审批';
@@ -693,6 +745,7 @@ export async function loadSites() {
 }
 
 export async function reloadFromServer() {
+  if (extraDirty() && !window.confirm('当前有未应用的模板设置或高级 JSON 修改，重新加载会放弃这些修改，确定继续吗？')) return;
   try {
     const entryRoute = state.entry ? state.entry.route : '';
     const [siteData, pageData, entryData] = await Promise.all([
@@ -723,6 +776,7 @@ export async function reloadFromServer() {
     state.selectedKey = '';
     state.selectedSlotKey = '';
     state.canvasNonce += 1;
+    if (typeof state.afterReload === 'function') state.afterReload();
     await Promise.all([loadSlots(), loadAssets(), loadTemplateGroups()]);
     renderChrome();
     emitUiRefresh();
@@ -733,9 +787,52 @@ export async function reloadFromServer() {
 }
 
 export async function discardAll() {
-  if (!isDirty() || state.saving) return;
-  if (!window.confirm('确定放弃所有未保存修改，恢复为服务器上的当前草稿吗？')) return;
+  if ((!isDirty() && !extraDirty()) || state.saving) return;
+  const suffix = releaseApprovalEnabled() ? '草稿' : '内容';
+  if (!window.confirm(`确定放弃所有未保存修改，恢复为服务器上的当前${suffix}吗？`)) return;
+  if (extraDirty() && typeof state.afterReload === 'function') state.afterReload();
   await reloadFromServer();
+}
+
+/**
+ * 未保存修改离开确认：返回 save / discard / cancel。
+ * 用于跨入口跳转（如页面装修 ↔ 数据管理）时避免只报错、强迫用户手动二次操作。
+ */
+export function askUnsavedChanges(text) {
+  return new Promise((resolve) => {
+    const modal = document.createElement('div');
+    modal.className = 'cmsw-modal-mask';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', '有未保存的修改');
+    modal.innerHTML = `<div class="card cmsw-modal cmsw-confirm-modal">
+      <div class="cms-panel-head"><strong>有未保存的修改</strong></div>
+      <p class="muted">${esc(text || '当前修改尚未保存，请选择接下来的操作。')}</p>
+      <div class="cmsw-confirm-actions">
+        <button type="button" class="btn btn-sm" data-choice="cancel">取消</button>
+        <button type="button" class="btn btn-sm cmsw-danger" data-choice="discard">放弃修改并继续</button>
+        <button type="button" class="btn btn-primary btn-sm" data-choice="save">保存并继续</button>
+      </div>
+    </div>`;
+    let closed = false;
+    const close = (choice) => {
+      if (closed) return;
+      closed = true;
+      modal.remove();
+      document.removeEventListener('keydown', onKey);
+      resolve(choice);
+    };
+    const onKey = (event) => { if (event.key === 'Escape') close('cancel'); };
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) { close('cancel'); return; }
+      const button = event.target.closest('[data-choice]');
+      if (button) close(button.dataset.choice || 'cancel');
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(modal);
+    const primary = modal.querySelector('[data-choice="save"]');
+    if (primary) primary.focus();
+  });
 }
 
 export async function restorePageRevision(version) {

@@ -1,10 +1,10 @@
 /**
- * 数据管理层：按集合（产品 / 产品分类 / 文章 / 单页）管理结构化条目。
+ * 数据管理层：按集合（产品 / 产品分类 / 文章 / 单页）管理内容条目。
  * 独立菜单 /sitecreator/data 与站点装修并列；与页面模板共用同一份页面记录与保存/冲突机制。
  */
 import {
   state, esc, formatTime, isWritable, onUiRefresh, emitUiRefresh, loadEntry, loadPage, markEntryDirty,
-  updateDirtyUI, syncUrl, switchTab, errorText, saveAll,
+  updateDirtyUI, syncUrl, switchTab, errorText, saveAll, releaseApprovalEnabled, saveButtonLabel, askUnsavedChanges,
 } from '../core.js';
 
 const view = {
@@ -43,6 +43,7 @@ function shellHTML() {
       <div class="cmsw-content-tools">
         <input id="cmsw-content-search" class="input" type="search" placeholder="搜索标题或路由" autocomplete="off" aria-label="搜索条目">
         <button type="button" class="btn btn-primary btn-sm" id="cmsw-content-new">新建条目</button>
+        <div class="cms-inline-hint cmsw-hidden" id="cmsw-content-new-hint">单页请在“站点装修”中维护，此处不新建。</div>
       </div>
       <div id="cmsw-content-list" class="cmsv-page-list" role="listbox" aria-label="条目列表"></div>
       <div id="cmsw-content-pager" class="cmsw-content-pager" aria-label="分页"></div>
@@ -64,6 +65,15 @@ function renderCollections() {
     `<button type="button" class="cmsw-collection${item.key === active ? ' active' : ''}" role="tab" aria-selected="${item.key === active ? 'true' : 'false'}" data-content-collection="${esc(item.key)}" title="${esc(item.description || '')}">
       <span>${esc(item.label)}</span><small>${esc(item.count)}</small>
     </button>`).join('');
+  const newButton = host.querySelector('#cmsw-content-new');
+  const newHint = host.querySelector('#cmsw-content-new-hint');
+  const pagesCollection = active === 'pages';
+  if (newButton) {
+    newButton.classList.toggle('cmsw-hidden', pagesCollection);
+    newButton.disabled = pagesCollection || !isWritable();
+    newButton.title = pagesCollection ? '单页请在“站点装修”中维护' : '';
+  }
+  if (newHint) newHint.classList.toggle('cmsw-hidden', !pagesCollection);
 }
 
 function renderList() {
@@ -118,6 +128,11 @@ function renderBar() {
   if (publicURL) {
     try { publicHref = new URL(entry.route.replace(/^\//, ''), publicURL.endsWith('/') ? publicURL : publicURL + '/').href; } catch (err) { publicHref = publicURL; }
   }
+  const publicHint = releaseApprovalEnabled()
+    ? (state.siteData && state.siteData.active_release
+      ? '打开公开站点（当前显示已发布版本，未发布的工作区修改不会显示）'
+      : '打开公开站点（尚未发布正式版本，当前直接显示工作区内容）')
+    : '打开公开站点（当前保存即生效）';
   bar.innerHTML = `<div class="cmsv-bar-main">
       <div class="cmsv-page-meta"><strong id="cmsw-entry-heading">${esc(state.entryDraft.title || '未命名条目')}</strong>
         <code>${esc(entry.route)} · v${esc(entry.version)} · ${esc(entry.collection_label || collectionLabelOf(entry.collection))}</code></div>
@@ -125,9 +140,9 @@ function renderBar() {
     </div>
     <div class="cmsv-bar-tools">
       <button type="button" class="btn btn-sm" data-action="content-open-visual">在页面装修中编辑排版与正文</button>
-      ${isWritable() ? `<button type="button" class="btn btn-primary btn-sm" data-action="content-save"${state.entryDirty && !state.saving ? '' : ' disabled'}>保存草稿</button>` : ''}
-      <a class="btn btn-sm" href="/api/sitecreator/cms/preview?project=${encodeURIComponent(state.project)}&route=${encodeURIComponent(entry.route)}" target="_blank" rel="noopener">预览页面</a>
-      ${publicHref ? `<a class="btn btn-sm" href="${esc(publicHref)}" target="_blank" rel="noopener">打开公开页</a>` : ''}
+      ${isWritable() ? `<button type="button" class="btn btn-primary btn-sm" data-action="content-save"${state.entryDirty && !state.saving ? '' : ' disabled'} title="${releaseApprovalEnabled() ? '保存到工作区草稿，发布审批通过后上线' : '保存后立即生效于公开站点'}">${esc(saveButtonLabel())}</button>` : ''}
+      <a class="btn btn-sm" href="/api/sitecreator/cms/preview?project=${encodeURIComponent(state.project)}&route=${encodeURIComponent(entry.route)}" target="_blank" rel="noopener" title="只读预览当前编辑内容，不对外公开">预览草稿</a>
+      ${publicHref ? `<a class="btn btn-sm" href="${esc(publicHref)}" target="_blank" rel="noopener" title="${esc(publicHint)}">查看公开站点</a>` : ''}
       ${entry.deletable ? '<button type="button" class="btn btn-sm cmsw-danger" data-action="content-delete">删除条目</button>' : (entry.delete_block_reason ? `<span class="cmsv-inline-hint" title="${esc(entry.delete_block_reason)}">不可删除：${esc(entry.delete_block_reason)}</span>` : '')}
     </div>`;
 }
@@ -147,10 +162,14 @@ function renderEditor() {
   if (!editor) return;
   if (!state.entry || !state.entryDraft) {
     const key = activeCollectionKey();
+    const liveCopy = releaseApprovalEnabled()
+      ? '保存后站点装修与预览同步读取，公开站点在发布审批通过后更新。'
+      : '保存后公开站点立即生效。';
+    const createHint = key === 'pages' ? '单页请在“站点装修”中维护。' : '如需新增，点击左侧“新建条目”。';
     editor.innerHTML = `<div class="card cmsw-content-empty">
       <h3>${esc(collectionLabelOf(key))}</h3>
-      <p class="muted">${esc(collectionDescriptionOf(key) || '集中管理该集合下的结构化条目。')}</p>
-      <p>从左侧选择一个条目进行编辑；如需新增，点击左侧“新建条目”。这里只维护结构化数据（标题、摘要、参数），页面版式与模板由并列的“站点装修”统一管理，保存后公开站点立即生效。</p>
+      <p class="muted">${esc(collectionDescriptionOf(key) || '集中管理该集合下的内容条目。')}</p>
+      <p>从左侧选择一个条目进行编辑；${createHint}这里只维护内容数据（标题、摘要、参数），页面版式与模板由并列的“站点装修”统一管理，${liveCopy}</p>
     </div>`;
     return;
   }
@@ -161,7 +180,10 @@ function renderEditor() {
       <label for="cmsw-entry-field-${esc(field.key)}">${esc(field.label || field.key)}</label>
       ${fieldInputHTML(field)}
       ${field.original && field.original !== (state.entryDraft.fields[field.key] || '') ? `<span class="cmsv-inline-hint">原文：${esc(field.original)}</span>` : ''}
-    </div>`).join('') : '<div class="cmsv-empty">本条目没有额外的结构化字段；标题与摘要可直接修改。</div>';
+    </div>`).join('') : '<div class="cmsv-empty">本条目没有额外的内容字段；标题与摘要可直接修改。</div>';
+  const syncCopy = releaseApprovalEnabled()
+    ? '保存后站点装修与预览同步读取，公开站点在发布审批通过后更新'
+    : '保存后站点装修、预览与公开站点同步读取';
   editor.innerHTML = `<div class="card cmsw-entry-card">
     <div class="cmsw-entry-grid">
       <div class="cmsw-entry-field">
@@ -174,10 +196,10 @@ function renderEditor() {
       </div>
     </div>
     <div class="cmsv-divider"></div>
-    <div class="cmsv-panel-head"><strong>结构化字段</strong><span class="muted">${fields.length ? '仅放常用参数；其余模板文案、图片与排版在站点装修中维护' : ''}</span></div>
+    <div class="cmsv-panel-head"><strong>内容字段</strong><span class="muted">${fields.length ? '仅放常用参数；其余模板文案、图片与排版在站点装修中维护' : ''}</span></div>
     <div class="cmsw-entry-fields">${fieldsHTML}</div>
     <div class="cmsv-divider"></div>
-    <div class="cmsv-notice">数据层与视图模板层分离：这里的修改只作用于当前条目，保存后站点装修、预览与公开站点同步读取；所有商品共用同一套商品详情模板，不在此处修改版式。</div>
+    <div class="cmsv-notice">这里只修改当前条目的内容数据，${syncCopy}；所有商品共用同一套商品详情模板，不在此处修改版式。</div>
     <div class="cmsw-entry-foot">
       <span class="muted">最后更新：${esc(formatTime(entry.updated_at))}${entry.updated_by ? ' · ' + esc(entry.updated_by) : ''}</span>
       <button type="button" class="btn btn-sm" data-action="content-open-visual">在站点装修中打开此页面 →</button>
@@ -274,6 +296,9 @@ function openCreateModal() {
     return;
   }
   const routePrefix = { products: '/product/', 'product-categories': '/product-category/', articles: '/blog/' }[collection] || '/';
+  const liveCopy = releaseApprovalEnabled()
+    ? '生成独立访问页面，提交发布并审批通过后上线；'
+    : '生成独立访问页面并立即生效于公开站点；';
   const modal = document.createElement('div');
   modal.className = 'cmsw-modal-mask';
   modal.setAttribute('role', 'dialog');
@@ -290,7 +315,7 @@ function openCreateModal() {
       <input class="input" id="cmsw-create-slug" type="text" maxlength="60" placeholder="例如：new-jacquard-knit" autocomplete="off">
       <span class="cmsv-inline-hint" id="cmsw-create-route">访问路径：${esc(routePrefix)}…</span>
     </div>
-    <div class="cmsv-notice">新条目会基于同集合中已有页面复制一份模板与文案，生成独立访问页面并立即上线；创建后可在此修改结构化字段，并前往页面装修完善正文与图片。已在页面装修中绑定集合区块的列表页（如首页产品区、博客列表）会自动收录新条目，无需手工加卡片；未绑定的静态列表可在页面装修 → 表单 →「集合区块（动态列表）」一键绑定。</div>
+    <div class="cmsv-notice">新条目会基于同集合中已有页面复制一份模板与文案，${liveCopy}创建后可在此修改内容字段，并前往页面装修完善正文与图片。已在页面装修中绑定集合区块的列表页（如首页产品区、博客列表）会自动收录新条目，无需手工加卡片；未绑定的静态列表可在页面装修 → 表单 →「集合区块（动态列表）」一键绑定。</div>
     <div class="cmsw-create-foot">
       <button type="button" class="btn btn-sm" data-create-close>取消</button>
       <button type="button" class="btn btn-primary btn-sm" id="cmsw-create-submit">创建条目</button>
@@ -377,11 +402,27 @@ async function deleteCurrentEntry() {
   }
 }
 
+function resetEntryDraftFromEntry() {
+  const entry = state.entry;
+  if (!entry) return;
+  const fields = {};
+  (Array.isArray(entry.fields) ? entry.fields : []).forEach((field) => { fields[field.key] = field.value || ''; });
+  state.entryDraft = { title: entry.title || '', description: entry.description || '', fields };
+  state.entryDirty = false;
+}
+
 async function openInVisualEditor() {
   if (!state.entry) return;
   if (state.entryDirty) {
-    state.ctx.notify.error('请先保存当前修改（顶部“保存草稿”），再前往页面装修');
-    return;
+    const choice = await askUnsavedChanges('当前条目有未保存修改，是否保存后再前往页面装修？');
+    if (choice === 'cancel') return;
+    if (choice === 'save') {
+      const ok = await saveAll();
+      if (!ok) return;
+    } else if (choice === 'discard') {
+      resetEntryDraftFromEntry();
+      updateDirtyUI();
+    }
   }
   const route = state.entry.route;
   if (state.standaloneData) {
