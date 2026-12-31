@@ -16,3 +16,4 @@ lib/easyadmin/
 default.env
 __pycache__/
 *.pyc
+*.zip
